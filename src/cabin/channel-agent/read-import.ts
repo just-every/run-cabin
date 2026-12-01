@@ -74,7 +74,9 @@ function freshSource(old:ReadSource|undefined,observedAt:string,hash:string){
 function anchor(p:Profile,a:ReadAction,id:string,observedAt:string,hash:string):ReadSource{
  return {id,accountId:accountIdFor(p),propertyId:p.propertyId,profileId:p.id,generation:p.generation,channel:p.channel,kind:a.kind,observedAt,fingerprint:hash}
 }
-async function transferredHistory(c:Context,p:Profile,saved:ReadSource[],kind:string,reference:string,hash:string){
+export class ListingHistoryConflict extends Error {}
+
+async function transferredHistory(c:Context,p:Profile,saved:ReadSource[],kind:string,reference:string,hash?:string){
  if(!p.transfer)return false
  const previous=saved.filter(row=>row.profileId===p.id&&row.generation!==p.generation)
  const generations=[...new Set(previous.map(row=>row.generation))]
@@ -83,8 +85,11 @@ async function transferredHistory(c:Context,p:Profile,saved:ReadSource[],kind:st
  if(matches.some(row=>c.data.bookings.some(b=>b.id===row.bookingId&&b.guestErasedAt))){
   throw Object.assign(new Error('Guest identity was erased; source reads cannot restore it'),{status:409,discardChannelEvidence:true})
  }
- need(matches.every(row=>row.fingerprint===hash),'Source record predates this listing connection and changed; reconcile it with the previous account before importing',409)
- return matches.length>0
+ const latest=matches.sort((a,b)=>Date.parse(b.observedAt)-Date.parse(a.observedAt))[0]
+ if(latest&&latest.fingerprint!==hash){
+  throw new ListingHistoryConflict('A source record from before the listing transfer changed. Compare it with the previous account before queuing a fresh read.')
+ }
+ return !!latest
 }
 async function observation(c:Context,p:Profile,a:ReadAction,payload:ReadPayload){
  const recordHashes=await Promise.all(payload.records.map(fingerprint))
@@ -97,12 +102,19 @@ async function reservations(c:Context,p:Profile,a:ReadAction,payload:ReadPayload
  for(const raw of payload.records){
   await guardInquirySource(c,p,raw.reservationId)
   try{await assertContactsAllowed(c.db,[raw.guestEmail,raw.guestPhone])}catch(error){throw Object.assign(error as Error,{discardChannelEvidence:true})}
-  if(raw.status.toLowerCase()==='inquiry'){const id=await captureInquiry(c,p,a,raw,payload.observedAt);need(!seen.has(id),'Repeated source inquiry ID');seen.add(id);ids.push(id);continue}
+  if(raw.status.toLowerCase()==='inquiry'){
+   await transferredHistory(c,p,saved,'reservation',raw.reservationId)
+   const id=await captureInquiry(c,p,a,raw,payload.observedAt);need(!seen.has(id),'Repeated source inquiry ID');seen.add(id);ids.push(id);continue
+  }
   const r:Record<string,string>={...raw,status:raw.status.toLowerCase()};need(r.status==='confirmed'||r.status==='cancelled','Source reservation status must be confirmed or cancelled')
   date(r.start,'Arrival');date(r.end,'Checkout');need(r.start<r.end&&Date.parse(r.end)-Date.parse(r.start)<=365*86400000,'Source stay must hold 1 to 365 nights')
   const ref=await sourceKey(p,'reservation',r.reservationId),id='channel-read-source:'+ref,hash=await fingerprint(r),old=saved.find(s=>s.id===id)
   need(!seen.has(id),'Repeated source reservation ID');seen.add(id);freshSource(old,payload.observedAt,hash)
   if(!old&&await transferredHistory(c,p,saved,'reservation',r.reservationId,hash))continue
+  if(!old&&p.transfer&&c.data.bookings.some(b=>b.propertyId===p.propertyId&&b.channel===p.channel&&
+   (b.channelRef===r.reservationId||b.lifecycle?.sourceId===r.reservationId))){
+   throw new ListingHistoryConflict('A source reservation matches existing history for this listing. Compare that stay with the previous account before queuing a fresh read.')
+  }
   let b=sourceBooking(c,p,old)
   if(old?.fingerprint===hash){save(c,READ_SOURCE,{...old,observedAt:payload.observedAt});if(b)ids.push(b.id);continue}
   need(!old||old.status!=='cancelled','Cancelled source reservation changed; owner review required',409)
@@ -181,9 +193,6 @@ export async function importChannelRead(env:Bindings,actor:Actor,action:ReadActi
     const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),hash=await fingerprint(r),old=saved.find(s=>s.id===id)
     freshSource(old,payload.observedAt,hash);need(!old||old.fingerprint===hash,'Source settlement changed; owner review required',409)
     if(!old&&await transferredHistory(c,profile,saved,'transaction',r.transactionId,hash))continue
-    need(!profile.transfer||!c.data.payouts.some(line=>line.source===profile.channel&&line.propertyId===profile.propertyId&&
-     line.transactionId===r.transactionId&&line.channelAccountId&&line.channelAccountId!==accountIdFor(profile)),
-    'This settlement belongs to an earlier account for this listing; reconcile it before importing',409)
     records.push(r)
    }
    return records

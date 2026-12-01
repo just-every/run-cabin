@@ -44,7 +44,7 @@ export async function listingTransfer(c:Context,name:string,input:Record<string,
 
  for(const action of actions.filter(row=>row.profileId===profile.id)){
   if(['queued','running','needs_you'].includes(action.status)){
-   const mayHaveWritten=action.status==='running'&&(action.kind==='close'||action.kind==='open')
+   const mayHaveWritten=action.status!=='queued'&&(action.kind==='close'||action.kind==='open')
    action.status=mayHaveWritten?'uncertain':'cancelled'
    action.detail=mayHaveWritten?'Listing moved to another account. Check any already started change at the channel.':'Listing moved to another account. This work was cancelled.'
    action.completedAt=c.now

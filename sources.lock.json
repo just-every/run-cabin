@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a52f19e30eb5665bd91073868c76b102605a2ce17e897b368b83df366154e62b",
+      "sha256": "f8f4512e3e0405a10d8068f09e640dc1836c24d7696127f2b0e91d6c9024ae09",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1e5424f4b94d245868d58a68c54e5d6d061ffa6776a003d8ea330d31538a21cc",
+      "sha256": "d1aee5cc794299034f613c037fb39b4640f0bad805cdc9e652432f03aa508549",
       "executable": false
     },
     "DEMO.md": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "docs/channel-agent.md": {
-      "sha256": "61586bb1b513b76546b673d8cda043175589eb79443b8d3f9730f142df7709ca",
+      "sha256": "8349b1265bfcbd7ad1da8ebb6128bba995f77aabea53aa38bfea8f5c789f587f",
       "executable": false
     },
     "docs/channel-calendars.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "2c3e72c4e3266fbe70536446fcd64cda3e3b342e3d19f7497a8cd3d1c6178860",
+      "sha256": "25d7df6fb27d50d494999c01821dbc4fdaf9039c2c33ab13fd22ac18f9f8b140",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -1088,7 +1088,7 @@
       "executable": false
     },
     "scripts/channel-agent/runner.mjs": {
-      "sha256": "36b9731dc053b9c8ed672567e978111c3e1406fe7a0b0fedcd6fe1664e86e308",
+      "sha256": "6dc6cfcb4f7f601866caf993d332ccae28e1ce2e15a126c44944328e290d25dc",
       "executable": false
     },
     "scripts/channel-agent/viewer-page.mjs": {
@@ -2128,7 +2128,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/read-import.ts": {
-      "sha256": "8f793b89bceb6083af9a96a07ae847f187474e92792c1e1b6d6f95489263c694",
+      "sha256": "2d8fd89308d91bb33e2dfb659840e9cfc8718e3c2935f1663fb0c8cacb888b2a",
       "executable": false
     },
     "src/cabin/channel-agent/read-types.ts": {
@@ -2140,7 +2140,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/runner.ts": {
-      "sha256": "a3c562301a3953cbeb7ea16c7efecf87c8792f527067b06b56549110d434a914",
+      "sha256": "03fc5d12d800a72bc5f302c3119e8d6f458955336f50110681c66632d54264b4",
       "executable": false
     },
     "src/cabin/channel-agent/store.ts": {
@@ -2152,7 +2152,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/transfers.ts": {
-      "sha256": "5324fc309712009d2c79a066d9e358dd15a9e0f621eb95e06859cd0f2cc357e0",
+      "sha256": "6a38bde6d6adc325e0af7ebf8ada6d0f8fc68b24d80e46c94e737832a2a5d0f6",
       "executable": false
     },
     "src/cabin/channel-agent/types.ts": {
@@ -2160,7 +2160,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/ui.ts": {
-      "sha256": "e14797fa12342d233fafc0cd6ba721031fd26187e31467101c3a8d084663c904",
+      "sha256": "85945072336c6b8ac89156c2d2d7a1037a33d94956414542b0eded87f6d54cde",
       "executable": false
     },
     "src/cabin/channels.ts": {
@@ -2496,7 +2496,7 @@
       "executable": false
     },
     "src/cabin/finance/import.ts": {
-      "sha256": "e876a33e38ee9a3be23201ed20fa4e6dbf3e3064714134b38d1031aa99f593e6",
+      "sha256": "8fa9237d2d30fff82da941369fdfc9313ad597d7f85455c94970eef6bebbef31",
       "executable": false
     },
     "src/cabin/finance/month-close.ts": {
@@ -2556,7 +2556,7 @@
       "executable": false
     },
     "src/cabin/finance/sources.ts": {
-      "sha256": "b7a974b07da4be660a197d3c19d40f4e8dda1a2fc15756c9ee223d9185cd5924",
+      "sha256": "393083bd18ee84644d9376cf92e2039338df768688342e83aa34bccebc8ef276",
       "executable": false
     },
     "src/cabin/finance/types.ts": {
@@ -6180,7 +6180,7 @@
       "executable": false
     },
     "tests/archive-records.mjs": {
-      "sha256": "e83c0d3111d10e8e37822c1fd1c62038a3ecde15e801bb9b992ee76f2a2a9533",
+      "sha256": "0632df017c18e37e94150a19334b16133aa668acb8502731685b61d565765903",
       "executable": false
     },
     "tests/archive.test.mjs": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "tests/channel-agent.test.mjs": {
-      "sha256": "455d41c9f98fe3b3f2962b224127795fade4ed39795ea81517f92a3f18a57b40",
+      "sha256": "798de7f6366e66afc99f22d1a2d8ff7e8fef5ce64a31697fa71c0d48ded0a3b9",
       "executable": false
     },
     "tests/cleaner-mobile.test.mjs": {

@@ -17,7 +17,7 @@ export function channelAgentPanel(s:any,result?:any){
  const profiles=agent.profiles.map((p:Profile&{accountId:string})=>{
   const destinations=agent.accounts.filter((a:ChannelAccount)=>a.status==='active'&&a.channel===p.channel&&a.id!==p.accountId)
   if(p.status==='disconnected'&&!p.transfer?.reconnectRequired&&(!p.listingId||!destinations.length))return ''
-  return profileCard(s,p,accountName(p.accountId),destinations)
+  return profileCard(s,p,accountName(p.accountId),destinations,agent.accounts.some((a:ChannelAccount)=>a.id===p.accountId&&a.status==='active'))
  }).join('')
  const transfer=result?.transferReview?transferReview(result.transferReview):''
  const connect=channelTerms()+form('channelAgent.connect','channels',select('propertyId','Home',s.properties.map((p:any)=>[p.id,p.name]))+select('channel','Channel',[['airbnb','Airbnb'],['vrbo','Vrbo'],['booking.com','Booking.com']])+select('accountId','Owning account',[['','New isolated account for this listing'],...agent.accounts.filter((a:any)=>a.status==='active').map((a:any)=>[a.id,channelName(a.channel)+' · '+a.nickname])]).replace(' required','').replace('<option value="">Choose…</option>','')+field('listingId','Channel listing ID','text','','required maxlength="160"')+field('listingUrl','Host listing page','url','','placeholder="https://…"')+'<p class="muted">Connect each room and whole-home listing separately, using its own listing ID and host page without query parameters. Each home has one listing per channel.</p>'+channelGrant,'Connect isolated profile')
@@ -36,11 +36,11 @@ function transferReview(review:ListingTransferReview){
  return `<article class="record"><h3>Review listing transfer</h3>${identity}${accounts}${effects}${form('channelAgent.transfer.apply','channels',fields+'<label class="check"><input type="checkbox" name="confirm" value="yes" required>Move this listing to the destination account.</label>','Move listing')}</article>`
 }
 
-function profileCard(s:State,p:Profile&{accountId:string},accountName:string,destinations:ChannelAccount[]){
+function profileCard(s:State,p:Profile&{accountId:string},accountName:string,destinations:ChannelAccount[],canReconnect:boolean){
  const status={needs_you:'Needs you',connecting:'Waiting for sign-in in the runner',connected:'Connected',
   disconnected:p.transfer?.reconnectRequired?'Fresh connection required':'Disconnected'}[p.status]
  const challenge=p.challenge?` · ${h(p.challenge==='uncertain'?'Check the channel before taking another action':p.challenge)}`:''
- const reconnect=p.status==='needs_you'||!p.grantedAt
+ const reconnect=canReconnect&&(p.status==='disconnected'||p.status==='needs_you'||!p.grantedAt)
  const label=p.status==='disconnected'?'Reconnect listing':'Resume sign-in'
  const connectionFields=hidden('propertyId',p.propertyId)+hidden('accountId',p.accountId)+hidden('channel',p.channel)+hidden('listingUrl',p.listingUrl)
   +(p.listingId?hidden('listingId',p.listingId):field('listingId','Channel listing ID','text','','required'))

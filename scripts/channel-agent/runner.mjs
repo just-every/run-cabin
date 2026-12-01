@@ -21,7 +21,7 @@ export async function readPrivateConfig(path) {
 
 export async function runnerRequest(config, body) {
   const response = await fetch(`${config.origin}/api/cabin/channel-agent/runner`, { method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${config.token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify(body) });
-  if (!response.ok) throw new Error('Cabin runner request rejected');
+  if (!response.ok) throw Object.assign(new Error('Cabin runner request rejected'), { status: response.status });
   return response.json();
 }
 
@@ -90,8 +90,15 @@ export async function runRunner(configPath, { once = false, signal, log = messag
         if (context) await context.close().catch(() => {});
       }
       for (const key of ['before', 'after']) if (completion[key]?.length > 650000) delete completion[key];
-      // No automatic transport retry: if receipt is ambiguous, the lease expires uncertain.
-      await runnerRequest(config, { op: 'complete', id: job.id, lease: job.lease, ...completion });
+      // A conflict can retire this job while the runner still has its lease.
+      // Leave its outcome to Cabin and keep serving other listings.
+      try {
+        await runnerRequest(config, { op: 'complete', id: job.id, lease: job.lease, ...completion });
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        log('Cabin channel job: completion refused. Review this job in Cabin.');
+        continue;
+      }
       log(`Cabin channel job: ${completion.outcome}`);
     } while (!once && !signal?.aborted);
   } finally { if (browser) await browser.close(); }

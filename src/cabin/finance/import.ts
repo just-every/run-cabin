@@ -59,13 +59,23 @@ export async function financeImport(env:Bindings,actor:Actor,name:string,input:R
  return mutate(env.DB,actor,name,async c=>{
   if(channelRead)await channelRead.check(c)
   const profiles=await rows<Profile>(c.db,PROFILE)
-  const accounts=new Set(profiles.filter(p=>p.propertyId===propertyId&&p.channel===input.source).map(accountIdFor))
+  const mappedProfiles=profiles.filter(p=>p.propertyId===propertyId&&p.channel===input.source)
+  const accounts=new Set(mappedProfiles.map(accountIdFor))
   const accountId=channelRead?.accountId??(accounts.size===1?[...accounts][0]:undefined)
+  const transferred=mappedProfiles.some(p=>p.transfer&&accountIdFor(p)===accountId)
   const accountName=(await accountRows(c.db,profiles)).find(a=>a.id===accountId)?.nickname
   if(propertyId)need(c.data.properties.some(p=>p.id===propertyId),'Home not found',404)
   const imported:Payout[]=[],duplicates:string[]=[]
   for(const sourceLine of lines){
    const line={...sourceLine,...(accountId?{channelAccountId:accountId,channelAccountName:accountName}:{})}
+   // Older Airbnb/Vrbo rows may carry the transaction ID only in externalId.
+   // Same-home replays across a transfer must preserve the first posting.
+   const previous=transferred&&c.data.payouts.find(r=>r.source===line.source&&r.propertyId===propertyId&&
+    r.externalId===line.externalId&&r.channelAccountId&&r.channelAccountId!==accountId)
+   if(previous){
+    need(unchanged(previous,line),'This settlement changed after import under a previous account. Reconcile the original line before posting.',409)
+    duplicates.push(previous.id);continue
+   }
    const old=c.data.payouts.find(r=>r.source===line.source&&r.externalId===line.externalId&&(r.channelAccountId===accountId||!r.channelAccountId&&r.propertyId===propertyId))
    if(old){
     need(unchanged(old,line),'A provider line changed after import; reconcile the source report before posting',409)

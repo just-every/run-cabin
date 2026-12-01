@@ -2,9 +2,13 @@ import { rooms, sourceRoom } from './capacity-support.mjs'
 import { channelScreens } from './linked-channel-browser.mjs'
 import { erase } from './privacy-flow.mjs'
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { join } from 'node:path'
 import test from 'node:test'
 import { harness } from './harness.mjs'
 import { channelEdge,provision } from './channel-agent-edge.mjs'
+import { runRunner } from '../scripts/channel-agent/runner.mjs'
 const dates={start:'2026-12-10',end:'2026-12-13'}
 
 test('channel agent connects isolated profiles, closes other channels from an iCal booking, and safely reopens its own closures',async()=>{
@@ -395,6 +399,18 @@ test('SYNC-010: reviewed listing transfer fences old jobs, keeps history and lea
   const message=history.messages.find(m=>m.bookingId===booking.id&&m.direction==='in')
   const payout=history.payouts.find(p=>p.bookingId===booking.id)
   assert.ok([booking,message,payout].every(row=>row.channelAccountId===source.id))
+  assert.ok(payout.transactionId)
+  // A pre-transfer CSV import has no channel read anchor. Its legacy payout
+  // can have a transaction ID in externalId only.
+  const manualCsv=(gross='125.00',net='120.00')=>[
+   'Transaction ID,Payout ID,Confirmation code,Date,Currency,Gross earnings,Host service fee,Amount,Type',
+   `MANUAL-TX,MANUAL-PAYOUT,${booking.channelRef},2026-01-06,USD,${gross},5.00,${net},Reservation`
+  ].join('\n')
+  const importCsv=(csv,status=200)=>h.cmd('payout.import',{source:'airbnb',propertyId:home.id,csv},h.owner,status)
+  const {imported:[manualPayout]}=await importCsv(manualCsv())
+  assert.equal(manualPayout.transactionId,'MANUAL-TX')
+  delete manualPayout.transactionId
+  await h.db.prepare('UPDATE cb_records SET data=? WHERE id=?').bind(JSON.stringify(manualPayout),manualPayout.id).run()
 
   const proposal={id:initial.id,toAccountId:destination.id},manager=await h.person('TransferManager','manager')
   await h.cmd('channelAgent.transfer.prepare',proposal,manager.cookie,403)
@@ -453,7 +469,12 @@ test('SYNC-010: reviewed listing transfer fences old jobs, keeps history and lea
   await screens.reconnectTransferredListing(home,destination.nickname)
   const {job:reconnect}=await runner({op:'claim'})
   assert.equal(reconnect.kind,'connect');assert.equal(reconnect.accountId,destination.id);assert.equal(reconnect.storageState,null)
-  await finish(reconnect,{human:true})
+  await runner({op:'complete',id:reconnect.id,lease:reconnect.lease,outcome:'failed'})
+  assert.equal((await profileFor(home)).status,'needs_you')
+  await h.cmd('channelAgent.connect',connectInput(home.id,destination.id,moved.listingId))
+  const {job:retryConnect}=await runner({op:'claim'})
+  assert.equal(retryConnect.kind,'connect');assert.equal(retryConnect.storageState,null)
+  await finish(retryConnect,{human:true})
   const reconnected=await profileFor(home)
   assert.equal(reconnected.status,'connected')
   await h.cmd('channelAgent.undo',{id:oldClosure.id},h.owner,409)
@@ -462,8 +483,13 @@ test('SYNC-010: reviewed listing transfer fences old jobs, keeps history and lea
   assert.notEqual(freshClosure.id,oldQueuedClosure.id)
   assert.equal((await finish(freshClosure)).status,'succeeded')
   for(const kind of ['reservations','messages','payouts'])assert.equal((await read(reconnected,kind)).status,'succeeded')
+  const replay=await importCsv(manualCsv())
+  assert.deepEqual(replay.duplicates,[manualPayout.id]);assert.deepEqual(replay.imported,[])
+  assert.match((await importCsv(manualCsv('150.00','145.00'),409)).error,/previous account/)
   edge.sourceEdits={end:'2026-12-14'}
-  assert.equal((await read(reconnected,'reservations')).status,'needs_you')
+  const changed=await read(reconnected,'reservations')
+  assert.equal(changed.status,'needs_you')
+  assert.match((await state()).actions.find(a=>a.id===changed.id).detail,/before the listing transfer changed/)
   edge.sourceEdits={reservationId:'AFTER-TRANSFER',start:'2026-12-17',end:'2026-12-20'}
   assert.equal((await read(reconnected,'reservations')).status,'succeeded')
   const final=await h.state(),stays=final.bookings.filter(b=>b.propertyId===home.id&&b.channel==='airbnb')
@@ -471,7 +497,38 @@ test('SYNC-010: reviewed listing transfer fences old jobs, keeps history and lea
   assert.deepEqual(stays.find(b=>b.id===booking.id),booking)
   assert.equal(stays.find(b=>b.channelRef==='AFTER-TRANSFER').channelAccountId,destination.id)
   assert.deepEqual(final.messages.filter(m=>m.bookingId===booking.id&&m.direction==='in'),[message])
-  assert.deepEqual(final.payouts.filter(p=>p.propertyId===home.id),[payout])
+  assert.deepEqual(final.payouts.filter(p=>p.propertyId===home.id),[payout,manualPayout])
   await runner({op:'complete',...oldLease,...oldReadResult},409)
  }finally{await screens.close();await edge.close();await h.close()}
+})
+
+test('the channel runner continues to another listing after Cabin refuses a completion',{timeout:30000},async()=>{
+ const dir=await mkdtemp(join(process.cwd(),'node_modules','.channel-runner-'))
+ const controller=new AbortController(),completions=[]
+ let claims=0
+ const server=createServer(async (request,response)=>{
+  let raw=''
+  for await(const body of request)raw+=body
+  const body=JSON.parse(raw)
+  response.setHeader('content-type','application/json')
+  if(body.op==='claim'){
+   // No provider navigation is needed to test the runner's receipt handling.
+   response.end(JSON.stringify({job:{id:++claims===1?'moved':'other',kind:'connect'}}))
+  }else{
+   completions.push(body.id)
+   if(body.id==='moved')response.statusCode=409
+   else controller.abort()
+   response.end('{}')
+  }
+ })
+ try{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  const config=join(dir,'config.json')
+  await writeFile(config,JSON.stringify({origin:`http://127.0.0.1:${server.address().port}`,token:crypto.randomUUID()}),{mode:0o600})
+  await runRunner(config,{signal:controller.signal,log:()=>{}})
+  assert.deepEqual(completions,['moved','other'])
+ }finally{
+  await new Promise(resolve=>server.close(resolve))
+  await rm(dir,{recursive:true,force:true})
+ }
 })

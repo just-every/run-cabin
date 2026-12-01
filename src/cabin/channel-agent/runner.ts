@@ -1,4 +1,4 @@
-import { importChannelRead } from './read-import'
+import { importChannelRead, ListingHistoryConflict } from './read-import'
 import { authorizeEffect } from './authorization'
 import type { Bindings } from '../../auth.server'
 import { need,sha,newId,type Actor,type Context } from '../model'
@@ -43,7 +43,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
  }
  // Read imports reuse Cabin domain transactions. A durable source identity makes
  // replay safe if transport fails between the import and this job receipt.
- let readImported:number|undefined,readError=false,discardReadEvidence=false
+ let readImported:number|undefined,readError=false,discardReadEvidence=false,readConflict:string|undefined
  if(p.op==='complete'&&p.outcome==='succeeded'){
   const action=(await rows<Action>(env.DB,ACTION)).find(a=>a.id===p.id),profile=(await rows<Profile>(env.DB,PROFILE)).find(r=>r.id===action?.profileId)
   if(action?.kind.startsWith('read-')){
@@ -51,7 +51,10 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
    await authorizeEffect(env,action,profile)
    need(p.result==='read','Expected a source read')
    try {const result=await importChannelRead(env,actor,{...action,kind:action.kind as 'read-reservations'|'read-messages'|'read-payouts',readUrl:action.readUrl!,profileGeneration:action.profileGeneration!},profile,p.read);readImported=result.count}
-   catch(error) {readError=true;discardReadEvidence=!!(error as {discardChannelEvidence?:boolean})?.discardChannelEvidence}
+   catch(error) {
+    readError=true;discardReadEvidence=!!(error as {discardChannelEvidence?:boolean})?.discardChannelEvidence
+    if(error instanceof ListingHistoryConflict)readConflict=error.message
+   }
   }
  }
  return mutate(env.DB,actor,'channelAgent.runner',async c=>{
@@ -89,7 +92,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
   need(['succeeded','needs_you','failed','uncertain'].includes(String(p.outcome)),'Invalid browser outcome')
   const outcome=(readError?'needs_you':p.outcome) as Action['status']
   const isRead=a.kind.startsWith('read-')
-  if(isRead&&outcome==='needs_you'&&!p.challenge)a.detail='Source records could not be reconciled. Check identifiers, dates, settlement amounts and any Cabin changes, then queue a fresh read. Nothing was sent to a guest or bank.'
+  if(isRead&&outcome==='needs_you'&&!p.challenge)a.detail=readConflict??'Source records could not be reconciled. Check identifiers, dates, settlement amounts and any Cabin changes, then queue a fresh read. Nothing was sent to a guest or bank.'
   if(readImported!==undefined)a.imported=readImported
   if(p.storageState!==undefined)profile.stateSealed=await seal(env.SESSION_SECRET,`channel-profile:${profile.id}`,stateValue(p.storageState,profile.channel))
   if(outcome==='succeeded'){
@@ -109,8 +112,8 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
     delete a.beforeSealed;delete a.afterSealed
    }
    a.canUndo=false
-   if((outcome==='needs_you'||outcome==='uncertain')&&!(isRead&&outcome==='needs_you'&&!p.challenge)){
-    profile.status='needs_you';profile.challenge=['signin','2fa','captcha','bot','terms'].includes(String(p.challenge))?p.challenge as Profile['challenge']:'uncertain'
+   if(a.kind==='connect'||(outcome==='needs_you'||outcome==='uncertain')&&!(isRead&&outcome==='needs_you'&&!p.challenge)){
+    profile.status='needs_you';profile.challenge=['signin','2fa','captcha','bot','terms'].includes(String(p.challenge))?p.challenge as Profile['challenge']:a.kind==='connect'?'signin':'uncertain'
    }
   }
   a.status=outcome;a.completedAt=c.now;a.performedBy=actor.email||actor.id;delete a.lease;delete a.leaseUntil

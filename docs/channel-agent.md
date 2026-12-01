@@ -75,7 +75,10 @@ Choose **Reconnect to the owning account** and sign in to the destination
 account in the runner before sync can resume. The reconnect uses the same
 listing ID and host URL. Unchanged historical source rows already imported
 under a previous connection are skipped. A changed historical row requires
-reconciliation before import.
+reconciliation before import, with the reason in the channel action log.
+Reimporting an unchanged settlement under the destination account keeps its
+original posting and account. If Cabin refuses a retired job's completion, the
+runner moves on to work for other listings.
 
 Revoke account forgets every associated session and fences pending reads,
 including stale runner completions. It retains business history and leaves
