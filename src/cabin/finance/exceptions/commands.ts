@@ -6,6 +6,7 @@ import { debit,credit } from '../../ledger/types'
 import { financialCases,saveCase } from './store'
 import { caseEvidence } from './evidence'
 import { allocatedFeePlan } from './allocated'
+import { refundPlan } from './refunds'
 import type { FinancialCase } from './types'
 export async function financialCaseCommand(c:Context,name:string,p:Record<string,unknown>){
  if(!name.startsWith('financeCase.'))return undefined
@@ -39,21 +40,30 @@ export async function financialCaseCommand(c:Context,name:string,p:Record<string
    if(request.kind==='refund')need('grossCents'in amounts&&amounts.grossCents<0,'This record is not a refund settlement',409)
    request.evidenceId=id;request.resolvedBy=c.actor.id
    row.status=row.requests.some(r=>!r.evidenceId)?'awaiting_records':'investigating'
-  }else if(name==='financeCase.propose'){
+  }else if(name==='financeCase.propose'||name==='financeCase.proposeRefund'){
    need(evidence.sourceState==='available','The reservation moved or is unavailable. Reconcile its scope before proposing a correction.',409)
    need(!row.proposals.some(v=>v.status==='proposed'),'Approve or reject the existing proposal first',409)
    const payout=evidence.payouts.find(v=>v.id===p.payoutId);need(payout,'Matched settlement source not found',404)
-   const original=evidence.journals.find(j=>j.sourceKey==='payout:'+payout.id)
-   need(original&&original.lines.every(l=>['cash','ownerLiability','channelFees'].includes(l.account))&&!evidence.journals.some(j=>j.reversalOf===original.id),'This source needs accountant review: no unreversed native payout journal exists',409)
-   const proof=text(p.evidence,'retained provider record reference',500),csv=text(p.csv,'corrected provider CSV',2_000_000),lines=parsePayoutCsv(payout.source,csv,proof)
-   need(lines.length===1,'Propose exactly one identified settlement correction')
-   const source=lines[0]
-   need(source.externalId===payout.externalId&&source.reference===payout.reference&&source.payoutId===payout.payoutId,'The corrected provider row must identify the same transaction, reservation and payout',409)
-   need(source.grossCents!==payout.grossCents||source.feeCents!==payout.feeCents||source.netCents!==payout.netCents,'The provider evidence has no changed amount',409)
    need(p.baseline===evidence.digest,'Source evidence changed. Review it before proposing.',409)
-   const id=newId(),effectiveDate=text(p.effectiveDate,'open correction date',10),sourceDigest=await sha(csv.replace(/\r\n?/g,'\n'))
-   const allocated=await allocatedFeePlan(c,evidence,payout,source,id,sourceDigest,effectiveDate)
-   row.proposals.push({...allocated,id,status:'proposed',payoutId:payout.id,originalJournalId:original.id,source,csv,evidence:proof,sourceDigest,baseline:evidence.digest,effectiveDate,why:text(p.why,'source-grounded explanation',1000),proposedBy:c.actor.id,at:c.now});row.status='proposed'
+   const id=newId(),proof=text(p.evidence,'retained provider record reference',500)
+   const proposal={id,status:'proposed' as const,payoutId:payout.id,evidence:proof,baseline:evidence.digest,why:text(p.why,'source-grounded explanation',1000),proposedBy:c.actor.id,at:c.now}
+   if(name==='financeCase.proposeRefund'){
+    need(p.rentOnly==='yes','Confirm the refund evidence identifies a rent-only adjustment')
+    const plan=await refundPlan(c,row,evidence,payout)
+    row.proposals.push({...proposal,...plan,source:payout,sourceDigest:await sha(JSON.stringify(payout))})
+   }else{
+    const original=evidence.journals.find(j=>j.sourceKey==='payout:'+payout.id)
+    need(original&&original.lines.every(l=>['cash','ownerLiability','channelFees'].includes(l.account))&&!evidence.journals.some(j=>j.reversalOf===original.id),'This source needs accountant review: no unreversed native payout journal exists',409)
+    const csv=text(p.csv,'corrected provider CSV',2_000_000),lines=parsePayoutCsv(payout.source,csv,proof)
+    need(lines.length===1,'Propose exactly one identified settlement correction')
+    const source=lines[0]
+    need(source.externalId===payout.externalId&&source.reference===payout.reference&&source.payoutId===payout.payoutId,'The corrected provider row must identify the same transaction, reservation and payout',409)
+    need(source.grossCents!==payout.grossCents||source.feeCents!==payout.feeCents||source.netCents!==payout.netCents,'The provider evidence has no changed amount',409)
+    const effectiveDate=text(p.effectiveDate,'open correction date',10),sourceDigest=await sha(csv.replace(/\r\n?/g,'\n'))
+    const allocated=await allocatedFeePlan(c,evidence,payout,source,id,sourceDigest,effectiveDate)
+    row.proposals.push({...proposal,...allocated,originalJournalId:original.id,source,csv,sourceDigest,effectiveDate})
+   }
+   row.status='proposed'
   }else if(name==='financeCase.reject'||name==='financeCase.approve'){
    const proposal=row.proposals.find(v=>v.id===p.proposalId&&v.status==='proposed');need(proposal,'Pending correction not found',409)
    if(name==='financeCase.approve'){
@@ -61,7 +71,13 @@ export async function financialCaseCommand(c:Context,name:string,p:Record<string
     // Conservative default: installation owner approves this exact local posting only.
     owner(c.actor);need(p.confirm==='yes','Explicit approval of this exact correction is required')
     need(proposal.baseline===evidence.digest,'Reservation, settlement, bank, agreement or statement evidence changed. Reject and propose again.',409)
-    if(proposal.journalGroup){
+    if(proposal.refund){
+     const payout=evidence.payouts.find(v=>v.id===proposal.payoutId);need(payout,'Recorded refund is missing',409)
+     const plan=await refundPlan(c,row,evidence,payout)
+     need(plan.effectiveDate===proposal.effectiveDate&&JSON.stringify(plan.refund)===JSON.stringify(proposal.refund),'The next open statement period or refund adjustment changed. Reject and propose again.',409)
+     proposal.journalIds=[]
+     for(const input of proposal.refund.postings)proposal.journalIds.push((await post(c,input)).id)
+    }else if(proposal.journalGroup){
      need(evidence.statements.every(s=>proposal.effectiveDate.slice(0,7)>s.month),'Use a correction period after every affected frozen statement; original statement periods cannot be rewritten.',409)
      const ids:string[]=[]
      for(const item of proposal.journalGroup){

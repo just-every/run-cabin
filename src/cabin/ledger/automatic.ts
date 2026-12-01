@@ -1,3 +1,4 @@
+import { isAllocatedRefund } from '../finance/exceptions/refund-source'
 import { promotionPayout } from '../promotions/settlement'
 import { type Context, sha } from '../model'
 import { post, contextJournals } from './store'
@@ -21,7 +22,7 @@ export async function syncLedger(c:Context) {
  for(const s of direct)await paymentLedger(c,s)
  for(const s of c.data.statements.filter(s=>s.source==='recovery'&&s.status==='approved'))await postRecovery(c,s)
  for(const p of c.data.payouts.filter(p=>p.match==='matched'&&p.bookingId&&p.propertyId&&configured.has(p.propertyId)&&!postedKeys.has('payout:'+p.id))){
-  if(!p.grossCents)continue
+  if(!p.grossCents||isAllocatedRefund(c.data.financialAllocations,p))continue
   if(await promotionPayout(c,p))continue
   const signed=(account:Parameters<typeof dr>[0],n:number,side:'dr'|'cr')=>n===0?[]:[(n>0===(side==='dr')?dr:cr)(account,Math.abs(n))]
   const processor=p.source==='stripe'&&direct.some(s=>s.bookingId===p.bookingId&&s.paymentId===p.paymentId)

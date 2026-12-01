@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "fad65b500a295094fe2fcdb62710afe8114e61e059f51cd1ddd860135939d2d1",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "f0ae295bafb8bea33d77ceae6c236f643cc60573025a6cd610a7773e46f0b09f",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "baf8a36b27907dd9d7adee8cfa6b8a5fed08282b25b8045196cc04f8653bc1f7",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/financial-exceptions.md": {
-      "sha256": "dbdadc330267b16d2528dfb1693f2b45437cb74b9cd68b6abe5636887dabae97",
+      "sha256": "711942519c2c17c4df7754c4e2f432db353411ca157bda3d5d9ad628fabef439",
       "executable": false
     },
     "docs/free-source.md": {
@@ -2468,15 +2468,23 @@
       "executable": false
     },
     "src/cabin/finance/exceptions/commands.ts": {
-      "sha256": "3f612d1f9cfaf6a487537d4c42c57aa75afaaf9bb3d930f91d18fdaeb00e79b4",
+      "sha256": "14da7826defaa807cd86f3e1c0e5199ea65a79ab29b0e58d59ded3bb916fcd79",
       "executable": false
     },
     "src/cabin/finance/exceptions/evidence.ts": {
       "sha256": "e148e9153cfcf8e06a144532b5a63e6747b3e328996a81eb6bd6166c99af37bc",
       "executable": false
     },
+    "src/cabin/finance/exceptions/refund-source.ts": {
+      "sha256": "9c6684ad5a9b7c19db44cef311073a178d4234f8b540b2e975fba0937376fa0b",
+      "executable": false
+    },
+    "src/cabin/finance/exceptions/refunds.ts": {
+      "sha256": "fcb3f7740f4cf44ede5e9d3c6e9ae94ff8a6a70cab3b2548d7a784dd0947558e",
+      "executable": false
+    },
     "src/cabin/finance/exceptions/source-guards.ts": {
-      "sha256": "40d053edcbd027be27229181f3e3b7386989e0b15b580e3776d9262c3f204b91",
+      "sha256": "c185de8bccf75ad576d73424993da06440faa1dbe3b181577ea7539765bc35a1",
       "executable": false
     },
     "src/cabin/finance/exceptions/store.ts": {
@@ -2484,11 +2492,11 @@
       "executable": false
     },
     "src/cabin/finance/exceptions/types.ts": {
-      "sha256": "6ce99f0f73a774f168830ea812bf34a31e899fa6777f67825bc36423c42b235b",
+      "sha256": "b92af43cf50d1640980443d24630a94850fafc0083ef00bc5e94cd4e026409dc",
       "executable": false
     },
     "src/cabin/finance/exceptions/ui.ts": {
-      "sha256": "5be0645ce2bf6ce3c79d0c25c861b897566cd268901cce7d654bcd533169518e",
+      "sha256": "c593e6713a67b59c78a99b72adec251f644230fe7a50d5dca3729c7382813c9e",
       "executable": false
     },
     "src/cabin/finance/import.ts": {
@@ -2496,7 +2504,7 @@
       "executable": false
     },
     "src/cabin/finance/month-close.ts": {
-      "sha256": "dac0ff0dd35ad0eb2eb1321cdb20a89ae4db9f860bbe86ee61a03c3eb9c347c1",
+      "sha256": "407cdbdc818e2e36bed0422d9f527d6833d23ef0d05dc9fe29b55e7ad275db61",
       "executable": false
     },
     "src/cabin/finance/pantry-client.ts": {
@@ -2768,7 +2776,7 @@
       "executable": false
     },
     "src/cabin/ledger/automatic.ts": {
-      "sha256": "c6aa65404f832d6b8c41397b0040a020695a22e1717fdf65b0a8fea584c72ca7",
+      "sha256": "60f6981cf13b54677c56eed8e9355044137e4b2c15222b81b3b59bf9c07ebaba",
       "executable": false
     },
     "src/cabin/ledger/commands.ts": {
@@ -3284,7 +3292,7 @@
       "executable": false
     },
     "src/cabin/reports/read.ts": {
-      "sha256": "ac585c2e42c373f6bce207f210d1fef00c5604713121378067743959225c6cfa",
+      "sha256": "f3071da1b22e101da97aeea8d9e30420ecdf38c8695e7ceaecb9830b25d810fb",
       "executable": false
     },
     "src/cabin/reports/sharing/commands.ts": {
@@ -6168,7 +6176,7 @@
       "executable": false
     },
     "tests/allocated-exceptions-support.mjs": {
-      "sha256": "ee3deaa4e73e875c07acdc2e4f575063ee463fbd88142b34f8306ffa11d36fa4",
+      "sha256": "3fda2c6a73301957d8a652a976247bb7ecc99829a554d2e5c4339c0c6cb90e07",
       "executable": false
     },
     "tests/allocations.test.mjs": {
@@ -6448,7 +6456,7 @@
       "executable": false
     },
     "tests/ledger.test.mjs": {
-      "sha256": "61918c68f05541d81c7d621858d1301c3861adf8563e8e889b44ad1996e6d647",
+      "sha256": "6350c79e40d9b8c23dab56889c30d0f483e0ba31631ef4b9e51976f9d10e9348",
       "executable": false
     },
     "tests/lifecycle.test.mjs": {

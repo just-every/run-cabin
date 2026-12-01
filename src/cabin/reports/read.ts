@@ -108,6 +108,12 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
   let expensesCents=included?promotionOwner||promotionRefund?vendor:['expense','maintenance-expense','agreement-expense','owner-use-cleaning','recovery'].includes(type)?-owner:0:0
   let commissionCents=included&&(type==='commission'||promotionOwner||promotionRefund)?managerRevenue:0
   let taxCents=included&&(type==='direct-payment'||type==='direct-refund'||promotionOwner||promotionRefund)?tax:0
+  if(type==='allocated-refund'||type==='allocated-refund-clearing'){
+   const direction=type==='allocated-refund'?sign:-sign
+   refundsCents=-(original.settlement?.grossCents??0)*direction
+   feesCents=(original.settlement?.feeCents??0)*direction
+   commissionCents=f.basis==='accrual'?managerRevenue:0
+  }
   const allocation=type==='agreement-allocation'?allocationsById.get(original.sourceId):undefined
   if(allocation){
    const source=original.sourceKey.endsWith(':source'),part=allocation.parts[Number(original.sourceKey.split(':').at(-1))]

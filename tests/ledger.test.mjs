@@ -76,3 +76,100 @@ test('ledger transaction names reject inherited properties through the signed-in
  assert.equal(registered.status,200,'a registered transaction still works for a signed-in manager')
  assert.ok(registered.value.result?.sourceType==='deposit'&&registered.value.result.lines?.length===2,'the registered handler posts its balanced ledger lines')
 }))
+
+test('AGENT-002: a recorded late refund adjusts both frozen owner shares in the next open statement period once',{timeout:120000},()=>run(async h=>{
+ const {allocatedExceptionFixture}=await import('./allocated-exceptions-support.mjs')
+ const {home,terms,booking,allocation,row}=await allocatedExceptionFixture(h,'Review a late partial rent refund')
+ const owners=['synthetic-cabin-101@stay.example','synthetic-cabin-102@stay.example']
+ const prepare=(email,month)=>h.cmd('statement.close.prepare',{propertyId:home.id,month,statementOwnerEmail:email})
+ const approve=s=>h.cmd('statement.approve',{id:s.id,revision:s.revision})
+ const download=async(id,ext)=>{
+  const r=await h.mf.dispatchFetch(h.origin+'/api/cabin/statements/'+id+'.'+ext,{headers:{cookie:h.owner}})
+  assert.equal(r.status,200)
+  return Buffer.from(await r.arrayBuffer())
+ }
+ const frozen=[]
+ for(const email of owners){
+  const draft=await prepare(email,'2026-10'),s=await approve(draft)
+  frozen.push({statement:s,csv:await download(s.id,'csv'),pdf:await download(s.id,'pdf')})
+ }
+ const manager=await h.person('RefundManager','manager')
+ await h.cmd('property.terms',{propertyId:home.id,propertyRevision:home.revision,effectiveFrom:'2026-11-01',ownerName:terms.ownerName,ownerEmail:terms.ownerEmail,commissionBps:5000,terms:'Later contract split',allocation:{...terms.allocation,owners:terms.allocation.owners.map((o,i)=>({...o,bps:i===0?1000:9000}))}})
+ await h.cmd('ledger.close',{month:'2026-10'})
+ const original=(await h.state()).ledger.journals
+ const csv='Date,Type,Confirmation code,Currency,Gross earnings,Host service fee,Amount,Payout ID,Transaction ID\n2026-11-04,Refund,synthetic-cabin-101,USD,-123.47,-3.47,-120.00,late-payout,late-refund\n'
+ const importRefund=()=>h.cmd('payout.import',{propertyId:home.id,source:'airbnb',csv})
+ const refund=(await importRefund()).imported[0]
+ assert.equal(refund.bookingId,booking.id)
+ const current=async()=>(await h.state()).financialExceptions.find(r=>r.id===row.id)
+ const proposalInput=async()=>{const state=await current();return {id:row.id,revision:state.revision,baseline:state.evidence.digest,payoutId:refund.id,evidence:'Provider refund record late-refund',why:'Partial refund of rent with returned channel fee',rentOnly:'yes'}}
+ const propose=async()=>{
+  const url=h.origin+'/app/action?name=financeCase.proposeRefund&returnTo=%2Fapp%2Fledger'
+  const response=await h.mf.dispatchFetch(url,{method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(await proposalInput()).toString()})
+  assert.equal(response.status,200)
+  assert.match(await response.text(),/Financial case updated/)
+  return (await current()).proposals.at(-1)
+ }
+ const decision=async proposal=>({id:row.id,revision:(await current()).revision,proposalId:proposal.id,confirm:'yes',reason:'Compared the refund and the frozen ownership agreement'})
+ let page=await h.send('/app/ledger',undefined,h.owner)
+ assert.equal(page.status,200)
+ assert.match(page.text,/Review a recorded refund/)
+ await h.cmd('statement.close.prepare',{propertyId:home.id,month:'2026-11',statementOwnerEmail:owners[0]},h.owner,409)
+ await h.cmd('financeCase.proposeRefund',{...await proposalInput(),rentOnly:''},h.owner,400)
+ let proposal=await propose()
+ assert.equal(proposal.effectiveDate,'2026-11-04')
+ await h.cmd('financeCase.approve',await decision(proposal),manager.cookie,403)
+ assert.deepEqual((await h.state()).ledger.journals,original)
+ await h.cmd('ledger.close',{month:'2026-11'})
+ await h.cmd('financeCase.approve',await decision(proposal),h.owner,409)
+ await h.cmd('financeCase.reject',await decision(proposal))
+ assert.deepEqual((await h.state()).ledger.journals,original)
+ proposal=await propose()
+ assert.equal(proposal.effectiveDate,'2026-12-01')
+ assert.equal(proposal.refund.agreementId,terms.id)
+ assert.deepEqual(proposal.refund.parts.map(p=>[p.ownerEmail,p.shareBps,p.grossCents,p.channelFeeCents,p.managementFeeCents,p.reserveCents,p.payableCents]),[
+  [owners[0],6000,-7409,-208,-1440,-576,-5185],
+  [owners[1],4000,-4938,-139,-960,-384,-3455]
+ ])
+ page=await h.send('/app/ledger',undefined,h.owner)
+ assert.match(page.text,/Exact owner refund adjustments/)
+ assert.match(page.text,/Cedar Owner[^<]*\$51\.85/)
+ assert.match(page.text,/Pine Owner[^<]*\$34\.55/)
+
+ await h.restart()
+ const input=await decision(proposal)
+ const responses=await Promise.all([1,2].map(()=>h.send('/api/cabin/command',{name:'financeCase.approve',input},h.owner)))
+ assert.deepEqual(responses.map(r=>r.status).sort(),[200,409],responses.map(r=>r.text).join('\n'))
+ const after=await h.state(),posted=after.ledger.journals.filter(j=>!original.some(o=>o.id===j.id))
+ assert.deepEqual(after.financialAllocations.find(a=>a.id===allocation.id),allocation)
+ assert.equal(posted.length,4)
+ assert.ok(posted.every(j=>j.effectiveDate==='2026-12-01'&&j.sourceId===refund.id&&j.bookingId===booking.id&&j.propertyId===home.id))
+ const net=(account,journals=posted)=>journals.flatMap(j=>j.lines).filter(l=>l.account===account).reduce((n,l)=>n+l.creditCents-l.debitCents,0)
+ assert.deepEqual(['cash','ownerLiability','managerRevenue','ownerReserves','taxes','allocationClearing'].map(a=>net(a)),[12000,-8640,-2400,-960,0,0])
+ for(const j of posted)assert.equal(j.lines.reduce((n,l)=>n+l.debitCents-l.creditCents,0),0)
+ const replay=await importRefund()
+ assert.deepEqual(replay.duplicates,[refund.id])
+ await h.cmd('financeCase.proposeRefund',await proposalInput(),h.owner,409)
+ assert.deepEqual((await h.state()).ledger.journals,after.ledger.journals)
+ for(const [i,delta] of [-5185,-3455].entries()){
+  const {statement,csv,pdf}=frozen[i]
+  assert.deepEqual(await download(statement.id,'csv'),csv)
+  assert.deepEqual(await download(statement.id,'pdf'),pdf)
+  const close=await prepare(owners[i],'2026-12')
+  assert.equal(close.close.openingCents,statement.netCents)
+  assert.equal(close.close.movementCents,delta)
+  assert.equal(close.close.refundsCents,-delta)
+  assert.equal(close.netCents,statement.netCents+delta)
+  assert.deepEqual(close.close.adjustsStatementIds,[statement.id])
+  const receipt=close.close.receipts.find(r=>r.id===refund.id)
+  assert.deepEqual([receipt.grossCents,receipt.feeCents,receipt.netCents],i===0?[-7409,-208,-7201]:[-4938,-139,-4799])
+  await approve(close)
+ }
+ for(const basis of ['cash','accrual']){
+  const report=(await h.send('/api/cabin/reports.json?'+new URLSearchParams({property:home.id,from:'2026-10-01',until:'2027-01-01',basis}),undefined,h.owner)).value
+  assert.equal(report.totals.grossCents,120001)
+  assert.equal(report.totals.refundsCents,12347)
+  assert.equal(report.totals.feesCents,2653)
+  assert.equal(report.totals.cashMovementCents,105001)
+ }
+},{assets:true,now:'2026-10-15T12:00:00Z',outbound:()=>assert.fail('Recorded refund must perform no outbound action')}))

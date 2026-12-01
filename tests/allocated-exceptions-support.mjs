@@ -3,7 +3,7 @@ import { harness } from './harness.mjs'
 const address=n=>['synthetic-cabin-'+n,'stay.example'].join('@')
 export const allocatedCorrectionDate='2026-11-04'
 const csv=(id,gross,fee,net)=>`Date,Type,Confirmation code,Currency,Gross earnings,Host service fee,Amount,Payout ID,Transaction ID\n2026-10-06,Reservation,synthetic-cabin-101,USD,${gross},${fee},${net},synthetic-cabin-102,${id}\n`
-export async function allocatedExceptionFixture(h){
+export async function allocatedExceptionFixture(h,reason='Explicit missing fee on an unchanged allocated native settlement'){
  const home=await h.cmd('property.save',{name:'Allocated Cedar Review',ownerName:'Cedar Owner',ownerEmail:address(101),commissionBps:2000})
  await h.cmd('ledger.configure',{propertyId:home.id,legalEntity:'Cedar Allocated Trust'})
  const terms=await h.cmd('property.terms',{propertyId:home.id,propertyRevision:home.revision,effectiveFrom:'2026-01-01',ownerName:home.ownerName,ownerEmail:home.ownerEmail,commissionBps:2000,terms:'Frozen signed allocation agreement',allocation:{commissionBase:'netRent',fixedFeeCents:1000,reserveBps:1000,ownerUseCleaningCents:0,passThrough:'owner',taxExpense:'owner',owners:[{name:'Cedar Owner',email:address(101),bps:6000},{name:'Pine Owner',email:address(102),bps:4000}],mapping:{owner:'Owner payable',manager:'Manager income',reserve:'Owner reserves',tax:'Tax payable',vendor:'Vendor payable',reviewedBy:'Synthetic accountant'}}})
@@ -15,7 +15,7 @@ export async function allocatedExceptionFixture(h){
  const allocation=await h.cmd('allocation.prepare',{bookingId:booking.id,rentCents:100001,passThroughCents:10000,taxCents:10000,evidence:'synthetic-cabin-105: retained gross and tax basis'})
  await h.cmd('allocation.approve',{id:allocation.id,revision:allocation.revision})
  const frozenAllocation=(await h.state()).financialAllocations.find(a=>a.id===allocation.id)
- let row=await h.cmd('financeCase.open',{bookingId:booking.id,reason:'Explicit missing fee on an unchanged allocated native settlement'})
+ let row=await h.cmd('financeCase.open',{bookingId:booking.id,reason})
  const input=async(extra={})=>({id:row.id,revision:(await h.state()).financialExceptions.find(r=>r.id===row.id).revision,payoutId:payout.id,baseline:(await h.state()).financialExceptions.find(r=>r.id===row.id).evidence.digest,csv:csv('synthetic-cabin-103','600.01','15.01','585.00'),effectiveDate:allocatedCorrectionDate,evidence:'synthetic-cabin-106: explicit provider fee record',why:'Add the missing 1501-cent fee under the original terms; preserve gross and tax basis.',...extra})
  return {home,terms,booking,payout,allocation:frozenAllocation,row,input,csv}
 }
