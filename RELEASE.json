@@ -1,10 +1,13 @@
 {
   "version": "0.1.2",
   "date": "2026-12-01",
-  "publicReleaseNotes": "Use the setup name in the workspace, owner portal and staff emails. Long workspace names wrap on phones.",
+  "publicReleaseNotes": "Use the setup name in the workspace, owner portal and staff emails. Long workspace names wrap on phones. Pins rer 0.2.158 and refreshes the company agent door and Business settings: a Business token is refused until the Business's first signed policy binds it, linked executions keep only their decision's Business membership, and erasing a person retires them from the Business roster. Migrations: 0070_agent_door_relay_privacy.sql, 0071_business_retired.sql.",
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": [
+    "migrations/core/0070_agent_door_relay_privacy.sql",
+    "migrations/core/0071_business_retired.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json when updating to the tagged source, then rebuild. No database migrations are required.",
+  "agentUpdateInstructions": "Back up first (OPERATIONS.md: a local export or the hosted backup). Preserve src/branding.json when updating to the tagged source, then pnpm install --frozen-lockfile and rer setup locally or rer deploy --environment <name> hosted: two new migrations apply forward only in filename order. 0070_agent_door_relay_privacy.sql recreates the agent door's relay membership triggers and removes only provable cross-Business execution memberships; 0071_business_retired.sql adds the bs_retired table only. @runeditrun/rer moves from 0.2.134 to 0.2.158.",
   "previousVersion": "0.1.1"
 }

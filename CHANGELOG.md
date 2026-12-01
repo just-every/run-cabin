@@ -4,6 +4,7 @@
 
 - The workspace, owner portal and staff mail use the setup name. The workspace wordmark wraps on small screens.
 - Pin rer 0.2.158 (from 0.2.134): `rer setup` then `rer deploy` publishes the setup name with no commit step.
+- The company agent door and Business settings move to Base f2a1828c (rer 0.2.158): a Business token is refused until the Business's first signed policy binds it, linked executions keep only their decision's Business membership, and erasing a person retires them from the Business roster. Back up first; migrations `0070_agent_door_relay_privacy.sql` and `0071_business_retired.sql` apply forward only.
 
 ## 0.1.1 (27 Nov 2026)
 
