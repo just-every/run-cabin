@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "999738aedbe2c2eb58e63b309f0ff8b0ee948da36700bd98c4f35b6cdb31e9b0",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2968,7 +2968,7 @@
       "executable": false
     },
     "src/cabin/permissions/commands.ts": {
-      "sha256": "3497cbd49c8c8b1c1f614f9314a669406453007e076f668831fb94b6aa074e00",
+      "sha256": "02df7822403677be16c210bcdd9e64b741949298e94d55079daf8e2e256e7a79",
       "executable": false
     },
     "src/cabin/permissions/grants.ts": {
@@ -2984,7 +2984,7 @@
       "executable": false
     },
     "src/cabin/permissions/policy.ts": {
-      "sha256": "c7b0c3fe9c3cceb5cfdac03a7d7cb84f7af2339cc3e1ac1efdde2811c6b44719",
+      "sha256": "914ff04d5a8b45753ba2ae746a127872dad2d5a1ba9f7b79ff87f6aa8694469c",
       "executable": false
     },
     "src/cabin/permissions/projection.ts": {
@@ -2992,7 +2992,7 @@
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
-      "sha256": "ca6937526cc340a750dc0a7b2bdbe7e7a301cfb46d7f9a5e317a465b7afcb572",
+      "sha256": "6b08a19301574616d638d0b8e9273c929189b12fe53fea0682c2e56999fd3569",
       "executable": false
     },
     "src/cabin/permissions/rental-owner.ts": {
@@ -3396,15 +3396,15 @@
       "executable": false
     },
     "src/cabin/taxes/calculate.ts": {
-      "sha256": "3abb11058e570dc4a5f46bf07fa893abeaf1ba0fae45490876a829eb8018662a",
+      "sha256": "d868ef30d6d03bff739b10fbd05c9490d50a4bc894992d9147f2e8522b26974b",
       "executable": false
     },
     "src/cabin/taxes/commands.ts": {
-      "sha256": "acef7f1b4b36d2f657eea7d6101a0689bfada5169e18c18410cb01483034eb14",
+      "sha256": "0c615a0f558a6e64a72a9a7a1526549d97f5c5d6eb04b589099368f2212e0ed8",
       "executable": false
     },
     "src/cabin/taxes/delivery.ts": {
-      "sha256": "15f2036be02d240a9fd9489c2bc331a36a95f6c18ba344f1f9ff8c72b4a9da9c",
+      "sha256": "68955691aacbdb1dd693eff100bde865336b7051e6713e15f6dd1954d1629cff",
       "executable": false
     },
     "src/cabin/taxes/direct.ts": {
@@ -3412,11 +3412,11 @@
       "executable": false
     },
     "src/cabin/taxes/export.ts": {
-      "sha256": "cc8007d10d55fd40fe08c635cf7a8f9462b24bffedd9ac646199772ae2316d00",
+      "sha256": "071e7a1299a5577bd6a62841635d1717044d869400ac9115b3e3cbf1ee7937b4",
       "executable": false
     },
     "src/cabin/taxes/reports.ts": {
-      "sha256": "b26f919efdaaf7f4edd35f7c47f18ae342691f81401dfc22028bd72957eb8775",
+      "sha256": "e13f58954f1d7fb4860f5adf1ff623e535b6073756e9fd0dba3c90749fada57c",
       "executable": false
     },
     "src/cabin/taxes/sources.ts": {
@@ -3428,11 +3428,11 @@
       "executable": false
     },
     "src/cabin/taxes/types.ts": {
-      "sha256": "a3071a2fc643fc4354e3833ceebc3e6ebae41caebfefb8163866c73ed3282515",
+      "sha256": "a39a73f24cfd5f0a9a986c536444d0d3c444fd1e153f2c7e494b296a942a9c4e",
       "executable": false
     },
     "src/cabin/taxes/ui-setup.ts": {
-      "sha256": "8bcc159abf09c1ba54e5bf45bc7d2b9939e0a3f0c4f93856ae00d33aef67c412",
+      "sha256": "19d4f7a8cb62710d8ea8ec270f1b5856c6739d45415e3ad8e4fb3ec1d8cc3c54",
       "executable": false
     },
     "src/cabin/taxes/ui-sources.ts": {
@@ -3440,7 +3440,7 @@
       "executable": false
     },
     "src/cabin/taxes/ui.ts": {
-      "sha256": "600cea48b13a8e9eb51757d59077d7363beab54ed0050e2a84d0df0b03811190",
+      "sha256": "5113ac3a849fa8e44166ba1fd00b789434315e9189fdc58227cd7e9275cd0c2e",
       "executable": false
     },
     "src/cabin/turnover-window.ts": {
@@ -6624,7 +6624,7 @@
       "executable": false
     },
     "tests/taxes.test.mjs": {
-      "sha256": "e2bf506901926c800c739edc4e4e56bcc5d56a1d9e6320b9374d4f14625ad62b",
+      "sha256": "69a700e533e41e4497e1a7538f937032a7928d48301acd8b0f1e2c1050217889",
       "executable": false
     },
     "tests/turnovers.test.mjs": {

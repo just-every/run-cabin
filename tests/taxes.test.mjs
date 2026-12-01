@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {run} from './harness.mjs'
+import {taxPeriods} from './tax-periods-support.mjs'
 
 // Source corrections and tax payment journals belong to the October review fixture.
 test('monthly lodging tax keeps separate levies, source-recorded channel collection, exempt/refunded tax, exact reviews and external evidence',()=>run(async h=>{
@@ -76,7 +78,6 @@ test('monthly lodging tax keeps separate levies, source-recorded channel collect
 
 // One money journey covers period selection, overlapping approval, corrections and immutable ledger evidence.
 test('quarterly jurisdiction reviews conserve monthly levies across boundaries, overlap, late refunds and restart',()=>run(async h=>{
- const {taxPeriods}=await import('./tax-periods-support.mjs')
  const f=await taxPeriods(h),[state,county]=f.jurisdictions
  const totals=r=>r.obligations.map(o=>[o.jurisdiction.level,o.taxCents,o.channelCents,o.hostCents])
  // Registration evidence must cover the quarter's last date, including a month with no new sources.
@@ -159,4 +160,82 @@ test('quarterly jurisdiction reviews conserve monthly levies across boundaries, 
  await f.approve(nextYear,manager.cookie,403)
  assert.equal((await h.send(`/api/cabin/taxes/${q1.id}.json`,undefined,manager.cookie)).status,403)
  assert.deepEqual((await h.state()).taxes,beforeRevoked)
+},{now:'2026-10-28T12:00:00Z'}))
+
+test('manual tax filing with mail disabled records and pays only the acknowledged jurisdiction',()=>run(async h=>{
+ const f=await taxPeriods(h),[state,county]=f.jurisdictions
+ const staff=await h.cmd('member.save',{name:'Filing Accountant',email:'filings@stay.example',pmsRole:'accountant',propertyIds:[f.home.id],actions:['finance:read','tax.report.handoff','tax.evidence.record'],active:true})
+ await h.cmd('member.invite',{id:staff.id})
+ const cookie=await h.signIn(staff.email)
+ const other=await h.cmd('property.save',{name:'Other tax cabin',ownerName:'Other Owner',ownerEmail:'other@stay.example',commissionBps:2000})
+ const otherReview=await h.cmd('tax.report.prepare',{propertyId:other.id,month:'2026-01'})
+ await h.restart({auth:{MAIL_PROVIDER:'none',MAIL_FROM:''},productionMail:true})
+ const outboxCount=async()=>await h.db.prepare('SELECT count(*) AS total FROM rer_mail_development_outbox').first('total')
+ const initialMail=await outboxCount()
+ for(const j of f.jurisdictions)await h.cmd('tax.jurisdiction.save',{...j,recipient:''})
+ const report=await f.prepare('2026-01','month')
+ const packetPath=`/api/cabin/taxes/${report.id}/packets/${state.id}.json`
+ const target={id:report.id,revision:report.revision,jurisdictionId:state.id,confirm:'yes'}
+ const handoff={...target,destination:'Maine filing authority',method:'Authority portal',date:'2026-10-28',reference:'STATE-HANDOFF'}
+ const evidence={...target,date:'2026-10-28',document:'External document in the finance archive'}
+ const acknowledge={...evidence,kind:'acknowledgement',reference:'STATE-ACK'}
+ const payment={...evidence,kind:'payment',reference:'STATE-PAYMENT',amountCents:1000}
+ const balances=async()=>Object.fromEntries((await f.exported(report)).balances.map(r=>[r.jurisdictionId,r]))
+ assert.equal((await h.send(packetPath,undefined,cookie)).status,409)
+ await h.cmd('tax.report.handoff',handoff,cookie,409)
+ await f.approve(report)
+ const page=await h.send('/app/taxes',undefined,cookie)
+ assert.equal(page.status,200)
+ assert.ok(page.text.includes(packetPath))
+ assert.match(page.text,/Record manual handoff/)
+ assert.doesNotMatch(page.text,/Email reviewed tax packets/)
+ assert.equal((await h.send(packetPath)).status,401)
+ assert.equal((await h.send(`/api/cabin/taxes/${otherReview.id}/packets/${state.id}.json`,undefined,cookie)).status,404)
+ await h.cmd('tax.report.handoff',{...handoff,id:otherReview.id,revision:otherReview.revision},cookie,404)
+ await h.cmd('tax.report.handoff',{...handoff,revision:'stale'},cookie,409)
+ const packet=await h.send(packetPath,undefined,cookie)
+ assert.equal(packet.status,200)
+ assert.match(packet.headers.get('content-disposition'),/^attachment;/)
+ assert.equal(packet.value.revision,report.revision)
+ assert.equal(packet.value.obligation.jurisdiction.id,state.id)
+ assert.ok(packet.value.rules.length)
+ assert.ok(packet.value.sources.length)
+ assert.ok(packet.value.sources.flatMap(s=>s.rules).every(rule=>rule.jurisdictionId===state.id))
+ assert.equal((await balances())[state.id].filingStatus,'not-filed')
+ await h.cmd('tax.evidence.record',acknowledge,cookie,409)
+ const submitted=await h.mf.dispatchFetch(h.origin+'/app/action?name=tax.report.handoff&returnTo=%2Fapp%2Ftaxes',{
+  method:'POST',headers:{origin:h.origin,cookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(handoff)
+ })
+ assert.equal(submitted.status,200)
+ const handedOffPage=await submitted.text()
+ assert.match(handedOffPage,/Filing status · Awaiting filing acknowledgement/)
+ assert.doesNotMatch(handedOffPage,/Bank \/ remittance payment/)
+ const delivered=(await f.exported(report)).deliveries
+ assert.equal(delivered.length,1)
+ assert.equal(delivered[0].status,'handed-off')
+ assert.equal(delivered[0].by,(await h.state(cookie)).actor.id)
+ assert.equal(delivered[0].reference,handoff.reference)
+ assert.equal(delivered[0].digest,createHash('sha256').update(packet.text).digest('hex'))
+ assert.equal((await balances())[state.id].filingStatus,'awaiting-acknowledgement')
+ await h.cmd('tax.report.handoff',handoff,cookie,409)
+ await h.cmd('tax.evidence.record',payment,cookie,409)
+ await h.cmd('tax.evidence.record',{...acknowledge,jurisdictionId:county.id},cookie,409)
+ await h.cmd('tax.evidence.record',acknowledge,cookie)
+ assert.equal((await balances())[state.id].filingStatus,'filed')
+ assert.match((await h.send('/app/taxes',undefined,cookie)).text,/Bank \/ remittance payment/)
+ const posted=await h.cmd('tax.evidence.record',payment,cookie)
+ await h.cmd('tax.evidence.record',payment,cookie,409)
+ await h.restart()
+ assert.deepEqual((await balances())[state.id],{jurisdictionId:state.id,hostCents:1000,paidCents:1000,remainingCents:0,filingStatus:'filed'})
+ assert.deepEqual((await balances())[county.id],{jurisdictionId:county.id,hostCents:200,paidCents:0,remainingCents:200,filingStatus:'not-filed'})
+ const ledger=(await h.state()).ledger.journals
+ const reviewedJournals=new Set(report.obligations.flatMap(o=>o.lines.map(line=>line.ledgerId)))
+ const journals=ledger.filter(j=>reviewedJournals.has(j.id))
+ const payments=ledger.filter(j=>j.sourceType==='lodging-tax-payment')
+ assert.deepEqual(payments.map(j=>j.id).sort(),[...posted.ledgerIds].sort())
+ assert.deepEqual(new Set(payments.map(j=>j.sourceId)),new Set([posted.id]))
+ assert.equal(payments.flatMap(j=>j.lines).filter(l=>l.account==='cash').reduce((n,l)=>n+l.creditCents,0),payment.amountCents)
+ assert.equal([...journals,...payments].flatMap(j=>j.lines).filter(l=>l.account==='taxes').reduce((n,l)=>n+l.creditCents-l.debitCents,0),200)
+ assert.equal((await h.send(packetPath,undefined,cookie)).text,packet.text)
+ assert.equal(await outboxCount(),initialMail)
 },{now:'2026-10-28T12:00:00Z'}))
