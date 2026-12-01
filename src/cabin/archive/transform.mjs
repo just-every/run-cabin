@@ -67,7 +67,7 @@ export function exportRow(table, row) {
   return {...row,plan:JSON.stringify(plan),inventory:inventory?JSON.stringify(inventory):null}
  }
  if (table !== 'cb_records') return row
- const kind = row.kind, stripped = scrub(JSON.parse(row.data)), data = ['messages','notices','scheduled','threadCases'].includes(kind) ? redact(stripped) : stripped
+ const kind = row.kind, stripped = scrub(JSON.parse(row.data)), data = ['messages','notices','scheduled','threadCases','hostReviews','hostReviewPolicies'].includes(kind) ? redact(stripped) : stripped
  if (['messages','notices'].includes(kind) && typeof data.text === 'string') data.text = text(data.text)
  if(kind==='messages'&&data.control)delete data.control.baseline
  if(kind==='inquiries')data.restorePaused=true
@@ -92,7 +92,7 @@ export function exportRow(table, row) {
  if (kind === 'codes') { data.code = ''; data.link = null; data.status = 'revoked'; data.reason = pause; data.lock = {state:'manual',providerId:null,error:null,at:null} }
  if (kind === 'inbox') data.ai = null
  if (kind === 'promotionOffers') { data.restorePaused=true; data.tokenHash=null; delete data.tokenSealed; delete data.checkoutUrl }
- if (kind === 'promotionPolicies') data.enabled=false
+ if (kind === 'promotionPolicies' || kind === 'hostReviewPolicies') data.enabled=false
  if (kind === 'staffQuotes') { if(data.status==='issued')data.status='expired'; data.tokenHash=null; delete data.tokenSealed }
  if (kind === 'guestOffers') { data.status = 'revoked'; data.tokenHash = 'restored:'+data.id }
  if (kind === 'recoveries') { data.restorePaused = true; data.offerUrl = undefined; data.proposal = undefined }

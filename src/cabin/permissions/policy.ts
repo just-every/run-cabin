@@ -3,15 +3,16 @@ export const roleNames = {
  manager:'Portfolio manager', reservation:'Reservation staff', guest_service:'Guest-service staff', accountant:'Accountant', inspector:'Inspector', cleaner:'Cleaner', maintenance:'Maintenance vendor', rental_owner:'Rental owner'
 } as const
 export type PmsRole=keyof typeof roleNames
-const reservation=['reservation.create','reservation.request','reservation.move','reservation.end','reservation.cancel','reservation.reconcile','reservation.amend','booking.details','quote.issue','quote.revise','quote.expire']
+const hostReviews=['hostReview.pause','hostReview.resume','hostReview.edit','hostReview.reviewed']
+const reservation=[...hostReviews,'reservation.create','reservation.request','reservation.move','reservation.end','reservation.cancel','reservation.reconcile','reservation.amend','booking.details','quote.issue','quote.revise','quote.expire']
 const inbox=['message.compose','message.send','message.retry','message.discard','thread.accept','thread.assign','thread.claim','thread.handover','thread.note','thread.promise.done','thread.template','thread.triage','message.arrival.approve']
 const operations=['turnover.prepare','turnover.approve','turnover.assign','turnover.offers','turnover.accept','turnover.decline','turnover.checkout','turnover.complete','task.raise','task.assign','task.close','work.configure','work.accept','work.decline','work.quote','work.approveQuote','work.invoice','work.approveInvoice','work.complete','work.inspect','readiness.plan','readiness.attest','readiness.chase','portal.guide','portal.link.rotate','portal.sessions.end','portal.guide.file.add','portal.guide.file.remove','issue.accept','issue.dispatch','issue.followup','issue.open','issue.propose','issue.troubleshoot']
 const finance=['bank.account.create','bank.statement.import','bank.assign','bank.match','bank.reconcile','direct.manual.receive','direct.collection.create','direct.collection.revise','direct.collection.refresh','direct.collection.retry','ledger.post','ledger.reverse','ledger.close','statement.prepare','statement.approve','statement.close.prepare','statement.deliver','payout.import','payout.match','tax.report.prepare','tax.report.approve','tax.report.deliver']
 const reports=['report.save','report.schedule','report.pause','report.followup.resolve']
 export const roleActions:Record<PmsRole,string[]>={
- manager:['calendar:read','reservations:read','inbox:read','operations:read','finance:read','reports:read','owners:read','access:read','identity:read',...reservation,...inbox,...operations,...finance,...reports,'calendar.prepare','calendar.approve','question.investigate'],
+ manager:['calendar:read','reservations:read','inbox:read','operations:read','finance:read','reports:read','owners:read','access:read','identity:read',...reservation,...inbox,...operations,...finance,...reports,'calendar.prepare','calendar.approve','question.investigate','hostReview.configure'],
  reservation:['calendar:read','reservations:read',...reservation],
- guest_service:['calendar:read','reservations:read','inbox:read','operations:read','access:read',...inbox,'booking.details','portal.link.rotate','portal.sessions.end','task.raise','issue.open','issue.followup'],
+ guest_service:['calendar:read','reservations:read','inbox:read','operations:read','access:read',...inbox,...hostReviews,'booking.details','portal.link.rotate','portal.sessions.end','task.raise','issue.open','issue.followup'],
  accountant:['finance:read','reports:read',...finance,...reports],
  inspector:['operations:read','access:read','work.inspect','task.raise'],
  cleaner:['operations:read','access:read','turnover.accept','turnover.decline','turnover.checkout','turnover.complete','task.raise','task.close'],

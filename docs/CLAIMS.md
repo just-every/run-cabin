@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:GUEST-004:start -->
+GUEST-004 · Automated host reviews of Airbnb guests · partial.
+
+Evidence: `src/cabin/reservations/host-reviews.ts`; `src/cabin/reservations/host-reviews-ui.ts`; `tests/reservations.test.mjs` (GUEST-004 frozen-clock Cron, command API and Reservations forms).
+
+Remaining: Staff see Airbnb review deadlines and can pause preparation, edit and copy a draft, or record a review they submitted on Airbnb. Cabin prepares one draft per eligible reservation using its home's approved template, configured delay, star ratings and optional private note. Remaining work includes a template pool, detecting reviews directly from Airbnb, authorized posting and acknowledgment, and assigning refused posts before the deadline.
+<!-- contract-status:GUEST-004:end -->

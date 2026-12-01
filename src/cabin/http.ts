@@ -87,6 +87,11 @@ function savedMessage(name:string|null,who:Actor,state:any,record:string|null){
  return undefined
 }
 function actionMessage(name:string,result:any,local:boolean,state:any){
+ if(name==='hostReview.configure')return 'Host review template approved. Its preparation settings are saved.'
+ if(name==='hostReview.pause')return 'Host review preparation paused for this stay.'
+ if(name==='hostReview.resume')return 'Host review preparation resumed for this stay.'
+ if(name==='hostReview.edit')return 'Host review draft saved.'
+ if(name==='hostReview.reviewed')return 'Your Airbnb review was recorded in Cabin.'
  if(name.startsWith('financeCase.'))return 'Financial case updated. Review its source records, missing evidence and exact correction below; no funds were sent.'
  if(name==='question.investigate')return 'Investigation approved and assigned. Open the task below to follow its outcome.'
  if(name==='privacy.review')return 'Erasure review saved. Read the exact retention holds and external deletion steps before confirming below.'
