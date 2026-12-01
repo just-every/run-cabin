@@ -28,6 +28,7 @@ import { documentDownload } from './agreements/ui'
 import { agreementOf } from './agreements/records'
 import { taxCommand } from './taxes/commands'
 import { taxExport } from './taxes/export'
+import { downloadWorkpaper, readWorkpapers, requireWorkpapers, workpaperCommand, workpaperPage } from './taxes/workpapers'
 import { importHistory } from './audit/imports'
 import { history, exportHistory } from './audit/read'
 import { record } from './audit/write'
@@ -65,9 +66,10 @@ import { inboxCommand } from './inbox/commands'
 import { smsResponse } from './inbox/sms'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
-const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/books','/app/taxes','/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/recovery','/app/recovery/setup','/app/signin'])
+const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/books','/app/taxes','/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/recovery','/app/recovery/setup','/app/signin',workpaperPage])
 const AGENT_COMMANDS=['calendar.prepare','turnover.prepare','statement.prepare']
 async function execute(request:Request,env:Bindings,who:Actor,name:string,input:Record<string,unknown>){
+ if(name.startsWith('tax.workpaper.'))return workpaperCommand(env.DB,who,name,input)
  if(name==='rentalOwner.perform')name='rentalOwner.'+String(input.action??'')
  await commandScope(env.DB,who,name,input)
  if(name.startsWith('rentalOwner.'))return ownerAction(env,who.email,name.slice('rentalOwner.'.length),input,who)
@@ -201,6 +203,14 @@ async function signInSettings(request:Request,env:Bindings){
  const r=await authResponse(new Request(new URL('/auth/settings/identity',request.url),{headers}),env)
  return r?.ok?await r.json() as {idpSignIn?:boolean}:null
 }
+async function renderWorkpapers(env:Bindings,who:Actor,params:URLSearchParams,error?:string){
+ requireWorkpapers(who)
+ await assertLive(env.DB,who)
+ const data=await load(env.DB)
+ const workpapers=await readWorkpapers(env.DB,who,params.get('year'),data)
+ const state=await snapshot(env,who,{data,balanceBookingIds:[]})
+ return renderApp(state,workpaperPage,{workpapers,error})
+}
 export async function cabinResponse(request:Request,original:Bindings):Promise<Response|null>{
  const url=new URL(request.url),path=url.pathname
  if(path.startsWith('/offers/'))return promotionGuestResponse(request,runtimeBindings(original))
@@ -225,6 +235,12 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(path==='/api/cabin/qbo/callback'&&request.method==='GET'){await qboCallback(env,who,url);return new Response(null,{status:303,headers:{...headers,location:'/app/books'}})}
   if(path==='/api/cabin/qbo/state'&&request.method==='GET'){await import('./finance/qbo/store').then(m=>m.requireOwner(env.DB,who!));return json(await qboState(env,who))}
   if(request.method==='GET'){
+   if(path===workpaperPage)return await renderWorkpapers(env,who,url.searchParams)
+   const workpaper=path.match(/^\/api\/cabin\/workpapers\/([\w-]+)\.csv$/)
+   if(workpaper){
+    const file=await downloadWorkpaper(env.DB,who,workpaper[1])
+    return new Response(file.csv,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="cabin-1099-${file.year}-${workpaper[1]}.csv"`}})
+   }
    await readScope(env.DB,who,url)
    if(path==='/app/owners/preview'){manager(who);const state=await snapshot(env,who),home=state.properties.find(p=>p.id===url.searchParams.get('property'));need(home,'Home not found',404);return portalPage(await portalState(env,home.ownerEmail),true)}
    const preview=path.match(/^\/api\/cabin\/promotions\/([\w-]+)\/preview$/)
@@ -263,9 +279,11 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    return renderApp(await snapshot(env,who),'/app/questions',{questionAnswer:answer})
   }else if(path==='/app/action'){
    const input=await inputBody(request),name=url.searchParams.get('name')??'',result=await execute(request,env,who,name,input)
+   if(name.startsWith('tax.workpaper.'))return new Response(null,{status:303,headers:{...headers,location:workpaperPage+'?year='+encodeURIComponent((result as {year:string}).year)}})
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
+   if(back===workpaperPage)return await renderWorkpapers(env,who,new URLSearchParams(returnQuery))
    const state=await snapshot(env,who);return renderApp(state,back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),result,thread})
   }else if(path==='/api/cabin/command'||path==='/api/cabin/agent/command'){
    const body=await inputBody(request);need(typeof body.name==='string'&&body.input&&typeof body.input==='object'&&!Array.isArray(body.input),'Provide a command name and input object')
@@ -276,8 +294,9 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  }catch(error){
   const status=Number((error as any)?.status)||500,message=(error as any)?.status?(error as Error).message:'Could not complete this request. Refresh and try again.'
   if(who&&request.method==='POST'){try{await assertLive(env.DB,who);await record(env.DB,who,'command.denied',{result:status===403?'denied':'refused'})}catch{}}
+  if(path==='/app/action'&&status===403&&url.searchParams.get('name')?.startsWith('tax.workpaper.'))return json({error:message},403)
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
-  if(path==='/app/action'&&who){try{return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
+  if(path==='/app/action'&&who){try{if(back===workpaperPage)return await renderWorkpapers(env,who,new URLSearchParams(returnQuery),message);return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
   return json({error:message},status)
  }

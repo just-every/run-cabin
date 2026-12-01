@@ -5,6 +5,14 @@ const pending = new WeakMap<Context,Journal[]>()
 export async function journals(db:D1Database):Promise<Journal[]> {
  return (await db.prepare('SELECT data FROM cb_ledger_journals ORDER BY posted_at,id').all<{data:string}>()).results.map(r=>JSON.parse(r.data))
 }
+/** Include linked reversals in their own effective year, with the original evidence reference. */
+export async function distributionJournals(db:D1Database,year:string):Promise<{journal:Journal; reference:string}[]> {
+ const {results}=await db.prepare(`SELECT j.data, COALESCE(original.source_id,j.source_id) AS reference
+  FROM cb_ledger_journals j LEFT JOIN cb_ledger_journals original ON original.id=j.reversal_of
+  WHERE j.effective_date BETWEEN ? AND ? AND (j.source_type='distribution' OR original.source_type='distribution')
+  ORDER BY j.effective_date,j.id`).bind(`${year}-01-01`,`${year}-12-31`).all<{data:string;reference:string}>()
+ return results.map(row=>({journal:JSON.parse(row.data),reference:row.reference}))
+}
 export async function contextJournals(c:Context){let rows=pending.get(c);if(!rows){rows=await journals(c.db);pending.set(c,rows)}return rows}
 export async function post(c:Context,input:{settlement?:Journal['settlement'];manualReceipt?:Journal['manualReceipt'];sourceKey:string;propertyId:string;bookingId:string;effectiveDate:string;sourceType:string;sourceId:string;sourceRevision:string;lines:Leg[];correctionOf?:string;reversalOf?:string;ownerKey?:string;legalEntity?:string}) {
  const rows=await contextJournals(c)

@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:FIN-009:start -->
+FIN-009 · US owner and contractor tax reporting · partial.
+
+Evidence: `src/cabin/taxes/workpapers.ts`; `src/cabin/taxes/workpapers-ui.ts`; `migrations/core/0070_1099_workpapers.sql`; `tests/taxes.test.mjs` — company-wide review of owner distributions, reversals, verified contractor payments and exclusions. The year-end journey reconciles the frozen accountant CSV to paid evidence and verifies cleaner and property-limited access restrictions. Workpapers stay out of ordinary archives..
+
+Remaining: Restricted W-9 and tax ID custody, authorized e-file submission, partner acceptance and rejection, corrections, and recipient delivery remain open.
+<!-- contract-status:FIN-009:end -->
