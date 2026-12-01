@@ -11,7 +11,7 @@ import { directJournal,refundTaxLines,paymentLedger } from '../direct/settlement
 /** Imports the actual frozen paid quote; never recalculates a historical receipt with today's rate. */
 export async function directSource(c:Context,data:TaxData,p:Record<string,unknown>){
  const receipt=await stay(c.db,text(p.stayId,'paid direct stay'))
- need(receipt.paymentId&&['confirmed','cancelled'].includes(receipt.phase),'Only a provider-confirmed paid direct reservation can supply tax evidence',409)
+ need(receipt.paymentId&&!receipt.demoPayment&&['confirmed','cancelled'].includes(receipt.phase),'Only a provider-confirmed paid direct reservation can supply tax evidence',409)
  const quote=receipt.quote as Quote&{taxConfiguration?:Config[];taxConfigurationDigest?:string},frozen=quote.taxConfiguration,config=frozen?.length?frozen:data.config.filter(r=>r.propertyId===receipt.propertyId)
  if(frozen?.length)need(quote.taxConfigurationDigest===await sha(JSON.stringify(config)),'The paid receipt rule snapshot does not match its digest',409)
  const assessed=assess(config,receipt.propertyId,receipt.start,receipt.end,receipt.quote.rentCents+receipt.quote.cleaningCents+receipt.quote.extraGuestCents,0)

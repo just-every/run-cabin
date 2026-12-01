@@ -427,3 +427,11 @@ Evidence: `tests/cabin.test.mjs` — “linked physical rooms preserve independe
 
 Remaining: Native physical-unit inventory and automatic room assignment for staff bookings are built. Still requires an authorized actual OTA room sale and cancellation, whole-home sale, accepted room closures and reconciled acknowledgments from every connected channel. Synthetic source calendars, browser edges and exports do not prove those receipts.
 <!-- contract-status:RES-005:end -->
+
+<!-- contract-status:SITE-002:start -->
+SITE-002 · Hosted vacation-rental demo · partial.
+
+Evidence: `src/demo.ts`; `src/cabin/demo/`; `src/modules/demo/`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/site/shell/links.ts`; `tests/demo.test.mjs`; `tests/demo-booking-browser.test.mjs`.
+
+Remaining: Fictional rental data, demo effect suppression, a hosted-demo workflow and a direct homepage demo URL exist. In the local demo Worker, desktop and phone visitors can open Laurel Ridge Cabin from Calendar, sign its rental agreement and simulate payment. The booked nights close in that sandbox alone, with zero Stripe requests from the browser or Worker. Repeating confirmation retains one booking and receipt. Simulated receipts are ineligible for processor journals, provider refunds and tax filing evidence. Public host availability, scheduled sandbox expiry with storage/log/backup erasure and the full hosted visitor journey remain unverified.
+<!-- contract-status:SITE-002:end -->

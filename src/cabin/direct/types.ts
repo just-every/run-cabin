@@ -34,7 +34,7 @@ export interface DirectStay {
  start:string; end:string; guestName:string; email:string; quote:Quote; createdAt:string; holdUntil:string;
  signature:{name:string; at:string; version:string; text:string; sha256:string; consent:string};
  requireIdentity:boolean; identity?:{id:string; status:string}; checkoutId?:string; checkoutUrl?:string;
- paymentId?:string; customerId?:string; paymentMethod?:string; paymentMode?:'test'|'live';
+ paymentId?:string; customerId?:string; paymentMethod?:string; paymentMode?:'test'|'live'; demoPayment?:true;
  bookingLinkSealed?:string; timeZone?:string; arrivalAt?:string; departureAt?:string; depositDueAt?:string; depositAttempt?:string;
  depositCheckout?:{id:string;url:string;attempt:string;status:'open'|'complete'|'expired'};
  depositRequestedAt?:string; depositUncertain?:boolean; depositCheckoutPending?:{attempt:string;at:string};
