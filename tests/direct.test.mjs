@@ -229,6 +229,11 @@ test('RES-004: property weekdays govern guest checkout and staff quotes without 
   const other=await h.cmd('property.save',{name:'Other Cabin',ownerName:'Morgan Owner',ownerEmail:'morgan@stay.example',commissionBps:2000})
   await h.cmd('direct.configure',{...h.cfg,propertyId:other.id,slug:'other-cabin'})
   assert.equal((await h.send('/book/other-cabin/quote',blockedArrival)).status,200,'rules are saved per property')
+  const staff=await h.person('StayRulesStaff','manager')
+  await h.cmd('member.save',{id:staff.id,revision:staff.revision,name:staff.name,email:staff.email,pmsRole:'reservation',propertyIds:[h.p.id],actions:['reservations:read','quote.issue','quote.revise'],active:true})
+  const staffCookie=await h.signIn(staff.email)
+  await h.cmd('quote.issue',{...h.input,...dates,propertyId:other.id},staffCookie,404)
+  await h.cmd('direct.configure',{...config,revision:active.revision,checkInWeekdays:[3]},staffCookie,403)
 
   const signed={homeRevision:active.revision,guestName:h.input.guestName,email:h.input.email,signature:h.input.guestName,consent:'yes'}
   const arrivalReason=/Check-in is unavailable on Wednesday.*Tuesday, Thursday/
@@ -239,7 +244,7 @@ test('RES-004: property weekdays govern guest checkout and staff quotes without 
     assert.equal(result.status,400,result.text)
     assert.match(result.value.error,reason)
    }
-   const rejected=await h.cmd('quote.issue',{...h.input,...input},manager.cookie,400)
+   const rejected=await h.cmd('quote.issue',{...h.input,...input},staffCookie,400)
    assert.match(rejected.error,reason)
   }
   const refusedPage=await h.mf.dispatchFetch(h.origin+listing+'/quote',{
@@ -254,9 +259,9 @@ test('RES-004: property weekdays govern guest checkout and staff quotes without 
   assert.equal(h.creates,0)
 
   const staffDates={...h.input,start:quoteDay(tuesday+7),end:quoteDay(tuesday+10)}
-  const issued=await h.cmd('quote.issue',staffDates,manager.cookie),link=await h.link(issued)
+  const issued=await h.cmd('quote.issue',staffDates,staffCookie),link=await h.link(issued)
   assert.equal((await h.send(link)).status,200)
-  const revised=await h.cmd('quote.revise',{...staffDates,id:issued.id,revision:issued.revision,end:quoteDay(tuesday+11)},manager.cookie,400)
+  const revised=await h.cmd('quote.revise',{...staffDates,id:issued.id,revision:issued.revision,end:quoteDay(tuesday+11)},staffCookie,400)
   assert.match(revised.error,checkoutReason)
   const openQuote=(await h.state()).staffQuotes.find(quote=>quote.id===issued.id)
   assert.equal(openQuote.revision,issued.revision)
@@ -274,6 +279,8 @@ test('RES-004: property weekdays govern guest checkout and staff quotes without 
   const before=await h.state(),stay=before.direct.stays.find(row=>row.id===booked.value.id)
   const booking=before.bookings.find(row=>row.id===stay.bookingId)
 
+  const staleDates={...dates,start:quoteDay(tuesday+14),end:quoteDay(tuesday+17)}
+  assert.equal((await h.send(listing+'/quote',staleDates)).status,200)
   await h.cmd('direct.configure',{...h.cfg,revision:active.revision,checkInWeekdays:[3]},manager.cookie)
   await h.restart()
   const after=await h.state()
@@ -285,6 +292,12 @@ test('RES-004: property weekdays govern guest checkout and staff quotes without 
   const newRefusal=await h.send(listing+'/quote',dates)
   assert.equal(newRefusal.status,400,newRefusal.text)
   assert.match(newRefusal.value.error,/Check-in is unavailable on Tuesday.*Wednesday/)
+  const staleCheckout=await h.send(listing+'/checkout',{...signed,...staleDates})
+  assert.equal(staleCheckout.status,400)
+  assert.match(staleCheckout.value.error,/Check-in is unavailable on Tuesday.*Wednesday/)
+  const stillAllowed=await h.send(listing+'/checkout',{...signed,...staleDates,start:quoteDay(tuesday+15)})
+  assert.equal(stillAllowed.status,409)
+  assert.match(stillAllowed.value.error,/terms changed/)
   for(const response of [await h.send(link),await h.accept(issued,link,{...staffDates,homeRevision:active.revision})]){
    assert.equal(response.status,400)
    assert.match(response.text,/Check-in is unavailable on Tuesday.*Wednesday/)

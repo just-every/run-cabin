@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "778d4b63823af61a1d9fc4ff0bbaeae0ef77a6067674b0d40228053aac30a22d",
+      "sha256": "7bd9211a974b56a4e25d9b36858a4e3748848aa390fb6c2a2353f0f62cd33faf",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "66211abe3dab7439ee6feb706056b9607adb8bf942c7ef4a25c161e214dd9305",
+      "sha256": "b9f0ce0cfe6faa42af486f785f8e31268467c1e40f50e526145d4b646c6b0d86",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "def7a0fe7f09b7d17455d7ebfdebf9d6892624848d57e7a51e3f9ffb580926d5",
+      "sha256": "e377d4f8b89355c23a149f9309d3633891b84dcec7c329b8799413f8da28c695",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/direct-bookings.md": {
-      "sha256": "fd25a6ac3fabeced85708080508673a50ad6a072a72d45a68b177ffa0ba9e403",
+      "sha256": "d42ea534d180503be95f8f3f9ccba62f036459f2c732b15749ab46c882235917",
       "executable": false
     },
     "docs/erasure.md": {
@@ -2236,7 +2236,7 @@
       "executable": false
     },
     "src/cabin/direct/checkout.ts": {
-      "sha256": "5484732a22bf0424c67bdeb934142cfa243f60342bcc72528aa3d1294a884f18",
+      "sha256": "8a29e1a1d1641d7735460d959fc10ed8ef92e0f18074b1e69d3b975b3550e439",
       "executable": false
     },
     "src/cabin/direct/collection-followup.ts": {
@@ -6260,11 +6260,11 @@
       "executable": false
     },
     "tests/direct-rules-browser.mjs": {
-      "sha256": "8314e5ab1882773e7a071c8fc922f2350a8b7732aa1cf17c73a174fbbf68a003",
+      "sha256": "8dc7ff97f86aa8224f53d7b34ff83bec035a9a139b160512381fa10bab3d5fd5",
       "executable": false
     },
     "tests/direct.test.mjs": {
-      "sha256": "f0cf1b86aa1d2b162b33a968a2338c29ee2225c567d2a2152fca05fa0932c8dc",
+      "sha256": "f306a9ddd62977f0bd41b46c9936d9a9d9f0f64878744029924cdcd9028237c3",
       "executable": false
     },
     "tests/dispatch.test.mjs": {
@@ -6532,7 +6532,7 @@
       "executable": false
     },
     "tests/quotes-archive.test.mjs": {
-      "sha256": "6e91d1cb0a8d6126777602154104087360132aa1c9a66e421d36871b5d438986",
+      "sha256": "a07bd9d351fdba52824f6bb6b798629064c483b3986b43e5f5bb98e8ea06a47f",
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
