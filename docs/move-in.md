@@ -1,8 +1,8 @@
-Cabin can move homes, owners, guests, reservations and opening owner balances from Guesty, Hostaway or OwnerRez exports. You preview a saved plan, import its accepted rows, compare source totals with the saved Cabin records, then sign off the cutover. The original homes-only property-register kit remains available under **Property-register CSV · homes only**.
+Cabin can move homes, owners, guests, reservations and opening owner balances from supported property-manager exports. You preview a saved plan, import its accepted rows, compare source totals with the saved Cabin records, then sign off the cutover. The original homes-only property-register kit remains available under **Property-register CSV · homes only**.
 
 ## Provider exports
 
-1. Sign in as the installation owner and open **Move in**. Select Guesty, Hostaway or OwnerRez and the cutover date used for future-night and opening-balance reconciliation.
+1. Sign in as the installation owner and open **Move in**. Select your provider and the cutover date used for future-night and opening-balance reconciliation.
 2. Select the original native exports together under **Native export files**. Add a supplementary cutover CSV for ownership, commissions, opening balances and iCal links missing from the exports. OwnerRez's Date Range export also needs supplementary reservation rows identifying channel and status. Use the exact supported report headings and cutover columns in [Move-in formats](/docs/move-in-formats); Cabin does not guess missing provider fields.
 3. Choose **Preview exports**. This stores the source mapping, accepted rows, row refusals and fingerprint without creating homes, guests or reservations.
 4. Review **Source → Cabin**, then expand the homes, reservations, guests and opening-balance tables. In a preview, the Cabin column represents the accepted plan. Refused rows show their file, row, record kind, source ID where available, and reason. Correct the files and preview again, or import the accepted records with the refusals explicitly excluded.

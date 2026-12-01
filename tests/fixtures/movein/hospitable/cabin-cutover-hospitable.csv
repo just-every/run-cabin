@@ -1,0 +1,6 @@
+Provider,Record type,Listing ID,Listing name,Owner name,Owner email,Commission percent,Balance ID,Opening balance,Currency,As of,Channel,iCal URL
+hospitable,home,546546,"Cabaña ""Luna"", Lake House",Diana Powell,diana@owner.example,18.50,,,,,,
+hospitable,home,546547,Juniper Loft,Marc Price,marc@owner.example,20,,,,,,
+hospitable,balance,546546,,,diana@owner.example,,oct-546546,312.45,USD,2026-10-17,,
+hospitable,balance,546547,,,marc@owner.example,,oct-546547,0.00,USD,2026-10-17,,
+hospitable,link,546546,,,,,,,,,airbnb,https://calendar.example.com/hospitable-546546.ics

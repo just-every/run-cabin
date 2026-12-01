@@ -1,4 +1,4 @@
-Verified against public provider documentation on 17 October 2026. These are specific report profiles, not a promise that every report from a provider has the same columns. The importer accepts UTF-8 CSV, semicolon CSV, and TSV, preserves IDs as strings, and reports physical source line numbers. XLSX/PDF must first be exported or saved as CSV. No spreadsheet formulas are evaluated.
+Each profile follows the columns of a specific report. The importer accepts UTF-8 CSV, semicolon CSV, and TSV, preserves IDs as strings, and reports physical source line numbers. XLSX/PDF must first be exported or saved as CSV. No spreadsheet formulas are evaluated.
 
 Upload the native report files together with a separate `cabin-cutover-PROVIDER.csv`. The latter is **Cabin's operator-supplied cutover inventory**, not a provider export. Owners, management agreements, financial balances and retained channel feeds must be checked against the source account before supplying it. Missing business terms have no defaults.
 
@@ -16,6 +16,12 @@ Use **Financial Reporting > Rental Activity > Download report > Reservations rep
 
 The report lacks stable listing IDs and guest contact columns. Match `Listing name` exactly to one supplemental home, supplying its real Hostaway listing ID there. Duplicate names are refused. Guest names import; missing email/phone remain empty. Native `new` and `modified` mean confirmed; `cancelled` means canceled. `ownerStay`, pending/payment/verification states and inquiries are refused. Account-defined financial formulas do not establish a portable opening owner balance. [API statuses and owner statement formulas](https://api.hostaway.com/documentation).
 
+### Hospitable
+
+In Hospitable, go to **Metrics → Exports → Reservations & Financials**. Select the properties and date range you are moving. Keep the `uuid`, `property_id`, `property_name`, `checkin_date`, `checkout_date`, `platform`, and `status` columns. Add `guest_first_name` and `guest_last_name`, and include `guest_uuid`, `guest_email`, `guest_phone`, and `code` when available. Download the **Full Reservation Details** CSV. The separate KPI CSV has only summary totals. [Hospitable export instructions and field list](https://help.hospitable.com/en/articles/5651284-reservations-financials-export).
+
+In Cabin, choose **Move in → Hospitable**, set the cutover date, and upload the report with `cabin-cutover-hospitable.csv`. Use `hospitable` in `Provider` and the report's `property_id` as `Listing ID` for the home, balance, and link rows. Preview, review the refusals and reconciled totals, then import the accepted records. Excel date serials and ISO dates are accepted. Cabin imports `accepted` stays as confirmed and `cancelled` stays as canceled when included in the report. Manual stays use Cabin's direct channel. Blank contact details are allowed. Use the cutover file for verified ownership, opening USD balances, and retained iCal links. The report's `payout` does not establish an opening balance.
+
 ### OwnerRez
 
 Use **Reports > Stay Reports > Date Range > Export**, covering the future stay window. This report includes booking, property, guest and contact information. Its [official PDF example](https://uc.orez.io/w/files/bbd5254243074a5da22b0c5360db4f0b) provides these exact display headers, used as the synthetic CSV header projection:
@@ -30,7 +36,7 @@ The OwnerRez fixture's canceled booking represents a report snapshot followed by
 
 ## Cabin supplemental cutover CSV
 
-The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, or `ownerrez`) and `Record type`. Header order is arbitrary; unused columns may be blank.
+The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez`, or `hospitable`) and `Record type`. Header order is arbitrary; unused columns may be blank.
 
 | Record type | Required columns | Meaning |
 | --- | --- | --- |
@@ -71,12 +77,12 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 
 ## Synthetic bundles and reproducing evidence
 
-[Each native CSV bundle](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) contains a native `reservations.csv` and an explicitly named Cabin cutover CSV; Guesty also includes `properties.csv`. At cutover `2026-10-17`, each bundle has 2 homes, 3 reservations (2 confirmed and 1 canceled), 7 future nights, 2 opening balance lines totaling USD 1750.42, 6 retained feeds, and zero parser refusals. `calendar.example.com` links are reserved-domain examples, not working provider connections.
+[The native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) include a reservation export and a separate Cabin cutover CSV. The Guesty, Hostaway, and OwnerRez fixtures each import two homes and three reservations with no refusals. The Hospitable report contains 17 reservation rows and imports nine stays. `calendar.example.com` links are reserved-domain examples.
 
 [API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain one response bundle per provider. The public move-in flow test includes recorded-response adapter assertions. From the application root, run:
 
 ```sh
-node --test tests/movein.test.mjs
+node --test tests/movein.test.mjs tests/hospitable-movein.test.mjs
 ```
 
 The adapter portion checks synthetic response shapes without contacting a provider. The public flow portion proves upload, preview, apply, reconciliation, signoff and undo against the test database.

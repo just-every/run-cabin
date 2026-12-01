@@ -1,5 +1,6 @@
 import { key, value } from './csv'
 import type { NativeHome, NativeStay, Provider, Table } from './types'
+import { hospitableRows } from './hospitable'
 
 export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string } {
   const columns = new Set(table.columns.map(key))
@@ -8,6 +9,7 @@ export function nativeRows(provider: Provider, table: Table): { homes: NativeHom
     if (!['Nickname', "Listing's nickname", 'Title', "Listing's title"].some(name => columns.has(key(name)))) throw new Error('Guesty properties report needs Listing ID and Nickname or Title')
     return { kind: 'Guesty properties report', stays: [], homes: table.rows.map(({ values: r, location }) => ({ id: value(r, 'Listing ID'), name: value(r, 'Nickname', "Listing's nickname", 'Title', "Listing's title"), location })) }
   }
+  if (provider === 'hospitable') return hospitableRows(table)
   const signature = provider === 'guesty' ? ['Confirmation code', 'Listing ID']
     : provider === 'hostaway' ? ['Reservation ID', 'Listing name', 'Arrival date', 'Departure date']
       : ['Booking #', 'Property', 'Arrival', 'Departure']

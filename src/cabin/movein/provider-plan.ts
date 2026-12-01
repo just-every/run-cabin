@@ -19,19 +19,20 @@ export async function providerPlan(db:D1Database,input:Record<string,unknown>):P
  }
  plan.homes=homes
  const guests=new Map<string,Normalized['guests'][number]>()
- for(const guest of plan.guests)if(!guests.has(guest.externalId))guests.set(guest.externalId,guest)
- plan.guests=[...guests.values()]
  const stays=[] as Normalized['stays'],ids=new Set<string>()
  for(const stay of plan.stays){
   if(!homes.some(h=>h.externalId===stay.listingId)){refuse('reservation',stay.externalId,`Listing ${stay.listingId} was refused or is missing.`,stay.location);continue}
-  if(!plan.guests.some(g=>g.externalId===stay.guestId)){refuse('reservation',stay.externalId,`Guest ${stay.guestId} was refused or is missing.`,stay.location);continue}
+  const guest=plan.guests.find(g=>g.externalId===stay.guestId&&g.location?.file===stay.location?.file&&g.location?.row===stay.location?.row)
+  if(!guest){refuse('reservation',stay.externalId,`Guest ${stay.guestId} was refused or is missing.`,stay.location);continue}
   if(ids.has(stay.externalId)){refuse('reservation',stay.externalId,'Duplicate source reservation ID.',stay.location);continue}
   ids.add(stay.externalId)
   const hit=stay.status==='confirmed'&&stays.find(s=>s.listingId===stay.listingId&&s.status==='confirmed'&&overlaps(s,stay))
   if(hit){refuse('reservation',stay.externalId,`Overlaps reservation ${hit.externalId}. Resolve this at the source before switching.`,stay.location);continue}
   stays.push(stay)
+  if(!guests.has(guest.externalId))guests.set(guest.externalId,guest)
  }
  plan.stays=stays
+ plan.guests=[...guests.values()]
  const balances=[] as Normalized['balances'],balanceIds=new Set<string>()
  for(const b of plan.balances){
   const home=homes.find(h=>h.externalId===b.listingId)

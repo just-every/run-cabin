@@ -5,7 +5,7 @@ import type { NativeHome, NativeStay, Normalized, Provider, Table, Upload } from
 export type { Location, Normalized, Provider, Refusal, SourceBalance, SourceGuest, SourceHome, SourceStay, Upload } from './types'
 
 export function normalizeProvider(provider: unknown, files: unknown, asOf: unknown): Normalized {
-  if (provider !== 'guesty' && provider !== 'hostaway' && provider !== 'ownerrez') throw new Error('Choose Guesty, Hostaway or OwnerRez')
+  if (provider !== 'guesty' && provider !== 'hostaway' && provider !== 'ownerrez' && provider !== 'hospitable') throw new Error('Choose a supported property manager')
   if (typeof asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(asOf) || !date(asOf)) throw new Error('Cutover date must be a valid YYYY-MM-DD date')
   if (!Array.isArray(files) || !files.length || files.length > 20) throw new Error('Upload 1 to 20 CSV files')
   const uploads: Upload[] = files.map(file => {
@@ -86,11 +86,12 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
       ...(channelRef ? { channelRef } : {}), ...(icalUid ? { icalUid } : {}), location: stay.location })
   }
   for (const [id, row] of supplemental.reservations) if (!usedSupplements.has(id)) out.refusals.push({ ...row.location, kind: 'reservation', externalId: id, reason: 'Supplemental Reservation ID has no matching native report row' })
-  if (!nativeStays.length) out.warnings.push('No native reservation rows were found. Export the full future date range, including cancellations, and check the source reservation count.')
+  if (!nativeStays.length) out.warnings.push('No native reservation rows were found. Check the source report date range, filters and reservation count.')
   if (!out.balances.length) out.warnings.push('No opening owner balances were supplied. Add explicit USD balance rows, including zero balances, reconciled to owner statements at cutover.')
   if (out.homes.some(home => !home.links.length)) out.warnings.push('Some homes have no retained channel iCal links. Provide each existing channel export URL in the Cabin cutover file.')
   if (provider === 'hostaway') out.warnings.push('Rental Activity does not include guest email/phone or native listing IDs. Homes match exact listing names; guest contact details remain empty where absent.')
   if (provider === 'ownerrez') out.warnings.push('Date Range Stay report lacks channel/status. Each reservation needs verified Channel and Status in the Cabin cutover file; blocks and pending holds are not imported as confirmed stays.')
   if (provider === 'guesty') out.warnings.push('Guesty reservations reports exclude owner stays. Export properties separately to include vacant homes; owner stays require separate handling.')
+  if (provider === 'hospitable') out.warnings.push('Hospitable excludes muted properties and may filter out cancellations. Check the export settings and compare the reservation count before cutover.')
   return out
 }
