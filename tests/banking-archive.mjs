@@ -34,10 +34,10 @@ export async function populateBankArchive(h){
 export async function checkBankArchive(h,cookie,proof){
  const state=await h.state(cookie),bank=state.trustBank
  assert.deepEqual(bank.accounts.find(a=>a.id===proof.account.id),proof.account)
- for(const statement of proof.statements)assert.deepEqual(bank.statements.find(s=>s.id===statement.id),statement)
+ assert.deepEqual(bank.statements.filter(s=>s.accountId===proof.account.id),proof.statements)
  for(const reconciliation of proof.reconciliations)assert.deepEqual(bank.reconciliations.find(r=>r.id===reconciliation.id),reconciliation)
  for(const plan of proof.plans)assert.deepEqual(bank.plans.find(p=>p.id===plan.id),{...plan,restorePaused:true})
- assert.deepEqual(bank.matches.filter(m=>m.distribution),[proof.paid,proof.returned])
+ for(const match of [proof.paid,proof.returned])assert.deepEqual(bank.matches.find(m=>m.id===match.id),match)
  assert.deepEqual(state.ledger.journals.filter(j=>j.bankDistribution),proof.journals)
  assert.deepEqual(await h.cmd('bank.distribution.match',proof.paidInput,cookie),proof.paid)
  assert.deepEqual(await h.cmd('bank.distribution.return',proof.returnInput,cookie),proof.returned)

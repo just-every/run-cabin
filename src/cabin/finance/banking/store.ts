@@ -8,6 +8,8 @@ export async function bankData(db:D1Database):Promise<BankData>{
  const keys=new Map(Object.entries(bankKinds).map(([key,kind])=>[kind,key as keyof BankData]))
  const rows=await db.prepare(`SELECT kind,data FROM cb_records WHERE kind IN (${Object.values(bankKinds).map(()=>'?').join(',')}) ORDER BY rowid`).bind(...Object.values(bankKinds)).all<{kind:typeof bankKinds[keyof typeof bankKinds];data:string}>()
  for(const row of rows.results)(result[keys.get(row.kind)!] as BankRecord[]).push(JSON.parse(row.data))
+ // Restore can insert records in ID order. Statements follow their bank periods.
+ result.statements.sort((a,b)=>a.until.localeCompare(b.until))
  return result
 }
 export function retain<K extends keyof BankData>(c:Context,data:BankData,key:K,row:BankData[K][number]){
