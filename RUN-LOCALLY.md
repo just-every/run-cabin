@@ -47,6 +47,38 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## First-launch recovery
+
+If the runner reports that it cannot fetch pinned Node or pnpm, and your
+environment can install from the npm registry, expose both exact versions to
+the same invocation. Read the pins from `.node-version` and `package.json`
+if you are on another revision.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev
+```
+
+The first owner-entry check downloads the checkout's Playwright headless
+Chromium before printing RER_READY. To provision it ahead of the next start
+after dependencies have installed, run `pnpm exec playwright install chromium-headless-shell`
+with the pinned tools available. Keep the RER_OPEN URL private.
+
+On Linux containers whose PID 1 does not reap orphaned children, setup can
+claim the owner and then fail at “Your application is running locally” while
+stopping the temporary Worker. If the process table shows an orphaned
+`workerd` in state `Z`, install Tini through your environment's package
+manager and retry under its subreaper. Keep this invocation running until you
+stop it.
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+If you also need the npm toolchain fallback, put `tini -s --` before the
+`npm exec` command above and add `--foreground` after `rer dev`. The retry
+keeps the saved owner and local records.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

@@ -1,6 +1,13 @@
+import { propertyTimeZone } from './customization'
+
 // Property-local wall times. Stays, turnover windows and door codes are kept as
 // 'YYYY-MM-DDTHH:MM' at the home, with the home's IANA time zone beside them.
 export const ZONES: [string, string][] = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']]
+export const defaultPropertyTimeZone = propertyTimeZone?.id ?? 'America/New_York'
+if (propertyTimeZone && !ZONES.some(([id]) => id === defaultPropertyTimeZone)) {
+ new Intl.DateTimeFormat('en', { timeZone: propertyTimeZone.id })
+ ZONES.push([propertyTimeZone.id, propertyTimeZone.label])
+}
 const formats = new Map<string, Intl.DateTimeFormat>()
 function parts(ms: number, zone: string) {
  let f = formats.get(zone)

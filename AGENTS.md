@@ -2,8 +2,7 @@
 
 ## Launch for review
 
-When asked to launch, run or review this app, run this from the checkout root
-and nothing else:
+When asked to launch, run or review this app, start from the checkout root:
 
 ```sh
 rer dev
@@ -12,8 +11,9 @@ rer dev
 - It installs and sets up a fresh checkout by itself and prints progress; a
   first launch can take several minutes. Give the shell tool at least 10
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
-- Never run install, setup, reset or deploy for this, and never ask for an
-  email, port, password or answers file.
+- The review launch supplies its own owner and port. If the toolchain or
+  container prevents startup, follow
+  [first-launch recovery](RUN-LOCALLY.md#first-launch-recovery) and retry.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
   nothing. `RER_OPEN` is a credential: share it only with the owner, in this
   chat.
@@ -97,11 +97,12 @@ flags, private state, deployment inputs and remote limitations.
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
 
-## Work on this foundation
+## Work on Cabin
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Cabin has a vacation-rental domain, Worker jobs and an edition-specific setup
+adapter. Start with [Adapting Cabin](docs/adapting.md) for the maintained
+customization points and the Brightpath example. Verify the workflow through
+the same routes and permissions its users rely on.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
@@ -124,8 +125,8 @@ the server and exit. Stop before build or verification.
 owner-account deploy applies declared D1 migrations and checks health. Local
 validation does not establish provider acceptance or remote health.
 
-Read `ONBOARDING.md` before changing the edition-owned answer manifest, branding
-or installer adapter. Keep `rer-setup.json` as the single setup manifest and
+Read `ONBOARDING.md` before changing the edition-owned answer manifest or
+installer adapter. Keep `rer-setup.json` as the single setup manifest and
 preserve the shared RER command path. The owner may change any source, core
 schema, UI, framework or infrastructure. Preserve owner requirements and
 applied migration history; choose any integration method and verify the result.

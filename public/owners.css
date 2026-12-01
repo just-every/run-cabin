@@ -1,3 +1,4 @@
+:root{--rer-accent:#0f3d2e;--rer-accent-text:#ffffff}
 /* The owner portal (src/cabin/owners/ui.ts) in the app's look: the badge, Inter,
    white cards with soft shadows on the cool white ground. Tokens: rer-theme.css. */
 *{box-sizing:border-box}

@@ -3,7 +3,7 @@ import { createServer } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { build } from 'esbuild'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { unstable_splitSqlQuery } from 'wrangler'
@@ -12,7 +12,16 @@ const bundles = new Map()
 export async function harness(options = {}) {
   // The demo entry keeps the app's own mail sender: a demo suppresses mail itself.
   const entry = options.entry ?? 'tests/worker.ts', plugins = options.entry ? [] : [{ name: 'mail-network-edge', setup(builder) { builder.onResolve({filter:/^(?:\.\.?\/)+mail\.server\.mjs$/}, () => ({path: join(process.cwd(),'tests/mail-edge.mjs')})) } }]
-  const key = JSON.stringify([options.entry ?? null, options.now ?? null])
+  if (options.installation) plugins.push({
+    name: 'installation-config',
+    setup(builder) {
+      builder.onLoad({ filter: /[\\/]src[\\/](branding|cabin[\\/]customization)\.json$/ }, async ({ path }) => ({
+        contents: await readFile(join(options.installation, basename(path)), 'utf8'),
+        loader: 'json',
+      }))
+    },
+  })
+  const key = JSON.stringify([options.entry ?? null, options.now ?? null, options.installation ?? null])
   const banner = options.now ? { js: `const RealDate = globalThis.Date; const pinnedNow = ${Date.parse(options.now)}; globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [pinnedNow])) } static now() { return pinnedNow } };` } : undefined
   if (!bundles.has(key)) bundles.set(key, await build({ banner, entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module','main'], conditions: ['workerd', 'worker', 'browser'], external: ['node:*', 'cloudflare:*'], target: 'es2023', plugins }))
   const bundle = bundles.get(key)

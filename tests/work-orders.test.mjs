@@ -59,3 +59,77 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
   const follow=await h.cmd('task.raise',{sourceTaskId:task.id,title:'Cabinet hinge loose',photos:[photo]},inspector.cookie);assert.equal(follow.assigneeId,vendor.id)
  }finally{await h.close()}
 })
+
+test('a business config brands the work register, classifies requests and defaults blocking work to inspection', async () => {
+ const h = await harness({ installation: 'examples/brightpath-physio', now: '2026-07-21T12:00:00Z', assets: true })
+ try {
+  const clinic = name => h.cmd('property.save', { name, ownerName: 'Brightpath Physio', ownerEmail: 'facilities@brightpath.example', commissionBps: 0 })
+  const headingley = await clinic('Brightpath Headingley')
+  const roundhay = await clinic('Brightpath Roundhay')
+  const settings = await h.cmd('home.settings', { propertyId: headingley.id, address: 'Headingley, Leeds', checklist: ['Check equipment'] })
+  assert.equal(settings.timeZone, 'Europe/London')
+  assert.equal((await h.send('/app', undefined, h.owner)).headers.get('location'), '/app/maintenance')
+  const page = await h.send('/app/maintenance', undefined, h.owner)
+  assert.match(page.text, /Brightpath Physio · Facilities for our four Leeds clinics/)
+  assert.match(page.text, /--rer-brand-accent:#13568A/)
+  assert.match(page.text, /Equipment category<select name="category"/)
+  assert.match((await h.send('/signin')).text, /Brightpath Physio/)
+
+  const title = 'Treatment plinth height control stuck'
+  const body = new FormData()
+  for (const [name, value] of Object.entries({ propertyId: headingley.id, title, category: 'treatment-equipment', blocking: 'on' })) body.set(name, value)
+  const created = await fetch(h.origin + '/app/action?name=task.raise&returnTo=%2Fapp%2Fmaintenance', {
+   method: 'POST', headers: { origin: h.origin, cookie: h.owner }, body,
+  })
+  assert.equal(created.status, 200)
+  const createdPage = await created.text()
+  assert.ok(createdPage.includes('Equipment category: Treatment equipment'), createdPage.match(/role="alert">([^<]+)/)?.[1])
+  let task = (await h.state()).tasks.find(row => row.title === title)
+  assert.equal(task.work.category, 'treatment-equipment')
+  assert.equal(task.work.inspectorId, 'installation-owner')
+  assert.equal(task.work.requiresInspection, true)
+  const nonBlocking = await h.cmd('task.raise', { propertyId: headingley.id, title: '=Replace ventilation filter', category: 'building-services' })
+  assert.equal(nonBlocking.work.requiresInspection, false)
+  await h.cmd('task.raise', { propertyId: headingley.id, title: 'Bad option', category: 'constructor' }, h.owner, 400)
+  await h.cmd('task.raise', { propertyId: roundhay.id, title: 'Adjust plinth guard', category: 'treatment-equipment' })
+  await h.cmd('task.raise', { propertyId: headingley.id, title: 'Uncategorised legacy-style task' })
+  await h.restart()
+
+  const query = '?category=treatment-equipment'
+  const filtered = await h.send('/app/maintenance' + query, undefined, h.owner)
+  assert.match(filtered.text, /Treatment plinth height control stuck/)
+  assert.match(filtered.text, /BST/)
+  assert.doesNotMatch(filtered.text, /Replace ventilation filter|Uncategorised legacy-style task/)
+  assert.match(filtered.text, /maintenance\.csv\?category=treatment-equipment/)
+  const csv = await h.send('/api/cabin/maintenance.csv' + query, undefined, h.owner)
+  assert.equal(csv.status, 200)
+  assert.match(csv.headers.get('content-type'), /text\/csv/)
+  assert.match(csv.text, /"Clinic","Task","Equipment category"/)
+  assert.match(csv.text, /"Brightpath Headingley","Treatment plinth height control stuck","Treatment equipment"/)
+  assert.match(csv.text, /Adjust plinth guard/)
+  assert.doesNotMatch(csv.text, /Replace ventilation filter/)
+  const all = await h.send('/api/cabin/maintenance.csv', undefined, h.owner)
+  assert.ok(all.text.includes("\"'=Replace ventilation filter\",\"Building services\""))
+  assert.match(all.text, /"Uncategorised legacy-style task",""/)
+  assert.equal((await h.send('/api/cabin/maintenance.csv')).status, 401)
+
+  const localManager = await h.person('Jo', 'manager')
+  await h.cmd('member.save', { id: localManager.id, revision: localManager.revision, name: localManager.name, email: localManager.email, pmsRole: 'manager', propertyIds: [headingley.id], actions: ['operations:read'], active: true })
+  const scoped = await h.send('/api/cabin/maintenance.csv' + query, undefined, await h.signIn(localManager.email))
+  assert.equal(scoped.status, 200)
+  assert.match(scoped.text, /Treatment plinth height control stuck/)
+  assert.doesNotMatch(scoped.text, /Adjust plinth guard|Brightpath Roundhay/)
+  const inspector = await h.person('Alex')
+  assert.equal((await h.send('/api/cabin/maintenance.csv', undefined, inspector.cookie)).status, 403)
+
+  task = await h.cmd('work.accept', { id: task.id, revision: task.revision })
+  const photo = (await readFile('tests/fixtures/checklist.png')).toString('base64')
+  task = await h.cmd('work.complete', { id: task.id, revision: task.revision, checks: ['Verify repair'], note: 'Height control replaced and tested', photos: [{ photo, mimeType: 'image/png' }] })
+  assert.equal(task.status, 'open')
+  task = await h.cmd('work.inspect', { id: task.id, revision: task.revision, note: 'Checked full height range', accepted: true })
+  assert.equal(task.status, 'closed')
+  assert.equal(task.work.category, 'treatment-equipment')
+ } finally {
+  await h.close()
+ }
+})
