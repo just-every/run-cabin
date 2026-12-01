@@ -60,21 +60,22 @@ function signoff(job: any) {
 
 function providerJob(s: any, job: any) {
   const plan: Normalized = job.plan
-  const name = providers.find(([id]) => id === job.provider)?.[1] ?? job.provider
+  const name = job.provider === 'lodgify' ? 'Lodgify' : providers.find(([id]) => id === job.provider)?.[1] ?? job.provider
   const unmapped = plan.mappings.flatMap((m: SourceMapping) => (m.unmapped ?? []).map(column => [h(m.file), h(column.column), h(column.populatedRows)]))
   const exclusions = plan.mappings.filter(m => m.unmappedColumns?.length)
   const refusals = plan.refusals.length ? `<div class="notice error"><strong>${plan.refusals.length} refused row${plan.refusals.length === 1 ? '' : 's'} — excluded from import</strong><p>Accepted rows can still be imported. Explain how every refused row is resolved before signing off.</p></div>${table('Refused rows', ['File', 'Row', 'Kind / source ID', 'Reason'], plan.refusals.map((r: any) => [h(r.file), h(r.row), `${h(r.kind)}${r.externalId ? `<small>${h(r.externalId)}</small>` : ''}`, h(r.reason)]))}` : '<p class="muted">No refused rows.</p>'
-  const accepted = plan.homes.length && (job.provider !== 'lodgify' || plan.stays.length)
+  const accepted = plan.homes.length && (job.provider !== 'lodgify' || plan.lodgifyMapped || plan.stays.length)
   return `<article class="record movein-job"><div class="record-title"><h3>${h(name)} move-in</h3>${badge(job.status)}</div><p class="muted">Cutover ${h(plan.asOf)} · Previewed ${h(atHome(s, null, job.createdAt))}</p>
     ${reconciliation(job)}${refusals}
     ${plan.warnings.length ? `<div class="notice"><strong>Review notes</strong><ul>${plan.warnings.map((w: string) => `<li>${h(w)}</li>`).join('')}</ul></div>` : ''}
     ${unmapped.length ? `<details class="movein-details" open><summary>Columns excluded from import · ${unmapped.length}</summary><p>Keep the source files for these values. Cabin does not save them when importing.</p>${table('Excluded columns', ['File', 'Column', 'Rows with a value'], unmapped)}</details>` : ''}
+    ${plan.lodgifyMapped && exclusions.length ? table('Columns excluded from import', ['File', 'Unmapped columns'], exclusions.map(m => [h(m.file), m.unmappedColumns!.map(h).join('<br>')])) : ''}
     ${records(plan)}
-    ${exclusions.length ? table('Source columns excluded from import', ['File', 'Columns'], exclusions.map(m => [h(m.file), m.unmappedColumns!.map(h).join(', ')])) : ''}
+    ${!plan.lodgifyMapped && exclusions.length ? table('Source columns excluded from import', ['File', 'Columns'], exclusions.map(m => [h(m.file), m.unmappedColumns!.map(h).join(', ')])) : ''}
     <details class="movein-details"><summary>Source mapping &amp; fingerprint</summary>${table('Source columns', ['File', 'Record kind', 'Columns'], plan.mappings.map(m => [h(m.file), h(m.kind), m.columns.map(h).join(', ')]))}
-    ${plan.mappings.map(m => m.fields ? table(`Field mapping for ${m.file}`, ['Source column', 'Cabin handling'], m.fields.map(f => [h(f.column), h(f.destination)])) : '').join('')}
+    ${plan.mappings.map(m => m.fields ? table(`Field mapping for ${m.file}`, ['Source column', 'Cabin handling'], m.fields.map(f => [h(f.column), h('destination' in f ? f.destination : f.field + ' ← ' + f.column)])) : '').join('')}
     <p>Job <code>${h(job.id)}</code></p><p>Fingerprint <code>${h(job.fingerprint)}</code></p></details>
-    ${job.status === 'review' ? accepted ? form('import.provider.apply', 'import', hidden('id', job.id) + hidden('fingerprint', job.fingerprint) + '<p>Import the accepted homes, guests, reservations and balances in this exact preview. Refused rows stay excluded.</p>', 'Import accepted records') : '<p>No accepted records to import. Correct the source files and preview again.</p>' : ''}
+    ${job.status === 'review' ? accepted ? form('import.provider.apply', 'import', hidden('id', job.id) + hidden('fingerprint', job.fingerprint) + '<p>Import the accepted homes, guests, reservations and balances in this exact preview. Refused rows stay excluded.</p>' + (plan.lodgifyMapped ? '<p>Automatic guest messages for imported homes start off. Enable them in Inbox after you stop the old schedule.</p>' : ''), 'Import accepted records') : '<p>No accepted records to import. Correct the source files and preview again.</p>' : ''}
     ${job.status === 'imported' ? signoff(job) : ''}
     ${job.signedOffAt ? `<p>Signed off ${h(atHome(s, null, job.signedOffAt))}.</p><details class="movein-details"><summary>Recorded explanations</summary><dl class="facts">${[...metrics, ['refusals', 'Refused rows']].filter(([key]) => job.explanations?.[key]).map(([key, label]) => `<dt>${h(label)}</dt><dd>${h(job.explanations[key])}</dd>`).join('') || '<dd>No differences or refused rows required explanations.</dd>'}</dl></details>` : ''}
     ${['imported', 'signed-off'].includes(job.status) ? form('import.provider.undo', 'import', hidden('id', job.id) + '<p class="muted">Undo removes this import only while its records are unchanged. Later edits or dependent work prevent undo.</p>', 'Undo provider import', 'class="danger"') : ''}
@@ -99,6 +100,16 @@ function legacyResult(result: any) {
   return panel('Property-register result', `${result.id ? `<p>Review <code>${h(result.id)}</code></p>` : ''}${registerReview(result)}${job.state || job.status ? `<p>${badge(job.state ?? job.status)}</p>` : ''}${job.total !== undefined ? `<p>${h(job.checkpoint ?? 0)} of ${h(job.total)} records processed.</p>` : ''}${messages.length ? `<ul>${messages.map(m => `<li>${h(describe(m))}</li>`).join('')}</ul>` : ''}${result.batches ? table('Import batches', ['Action', 'Start', 'End'], result.batches.map((b: any) => [h(b.action), h(b.position), h(b.endPosition)])) : ''}${result.originals ? table('Retained source files', ['File', 'Bytes', 'Availability'], result.originals.map((o: any) => [h(o.name), h(o.size), h(o.original.status)])) : ''}${result.report ? table('Undo report', ['Record', 'Disposition', 'Reason'], (result.report.dispositions ?? []).map((d: any) => [h(d.entity?.recordId ?? d.targetId), h(d.disposition), h(d.protectedBy?.length ? `${d.reason} · dependent property work retained` : d.reason)])) : ''}`)
 }
 
+function lodgifyUpload() {
+  return form('import.provider.preview', 'import', hidden('provider', 'lodgify') + hidden('mappings', '') +
+    field('asOf', 'Lodgify cutover date', 'date', new Date().toISOString().slice(0, 10)) +
+    '<label>Lodgify CSV files<input type="file" name="sourceFiles" accept=".csv,.tsv" multiple required aria-describedby="lodgify-files"></label>' +
+    '<p class="muted" id="lodgify-files">Choose your booking export and any listing or reconciled balance CSVs. Add a <code>cabin-cutover-lodgify.csv</code> file for missing ownership terms, balances or existing iCal links. <a href="/docs/move-in-formats#lodgify">Lodgify file and column guide</a></p>' +
+    '<button type="button" data-lodgify-map>Map CSV columns</button><p role="status" data-lodgify-status></p><div data-lodgify-reports></div>' +
+    '<noscript><p>Enable JavaScript to map your Lodgify columns.</p></noscript>',
+    'Preview Lodgify import', 'enctype="multipart/form-data" data-lodgify-upload') + '<script src="/movein-lodgify.js" type="module"></script>'
+}
+
 export function movein(s: any, extras: any) {
   const jobs = s.importJobs ?? []
   const upload = form('import.provider.preview', 'import', select('provider', 'Current property manager', providers) + field('asOf', 'Cutover date', 'date', new Date().toISOString().slice(0, 10)) +
@@ -108,6 +119,7 @@ export function movein(s: any, extras: any) {
   const legacy = `<details class="movein-details"><summary>Property-register CSV · homes only</summary><p>Use the original five-column kit to import homes, owners and commissions.</p>${form('import.preview', 'import', area('csv', 'Property register CSV', 'external_id,name,owner_name,owner_email,commission_bps\nhome-1,Seabreeze Cottage,Morgan Lee,morgan@property.example,1500') + '<p><a href="/docs/move-in">CSV shape and example fixture</a></p>', 'Preview move-in')}</details>`
   return heading('Move in with a review', 'Move in', 'Bring your homes, reservations, guests and opening owner balances into Cabin. Preview the exports, import the accepted records, then reconcile and sign off.') +
     panel('Preview provider exports', upload) +
+    panel('Import Lodgify CSVs', lodgifyUpload()) +
     '<div class="notice"><strong>Provider API not connected · exports work</strong><p>The documented API adapters have been exercised with recorded synthetic fixtures only. Live provider access needs owner accounts.</p><p>Imported reservations block Cabin’s shared calendar. iCal links are retained for ongoing calendar sync.</p>' + (s.managed ? '<p>On RER managed hosting, outbound iCal refresh is unavailable. Self-host Cabin for live iCal refresh; file imports still work here.</p>' : '<p>Self-hosted Cabin refreshes live iCal links. Review sync status in Calendar after move-in.</p>') + '</div>' +
     panel('Provider imports', jobs.filter((j: any) => j.provider).map((job: any) => providerJob(s, job)).join('') || empty('Preview your provider exports to see accepted records, refused rows and source totals here.')) +
     panel('Property-register kit', legacy) + legacyResult(extras.result?.result ?? extras.result) +

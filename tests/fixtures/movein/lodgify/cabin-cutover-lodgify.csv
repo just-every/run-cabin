@@ -1,7 +1,2 @@
-Record type,Provider,Listing ID,Listing name,Owner name,Owner email,Commission percent,Reservation ID,Channel,Channel reference,Balance ID,Opening balance,Currency,As of,iCal URL,Status
-home,lodgify,681426,"Cabaña Brisa, East",Marisol Duarte,marisol@example.com,18.50,,,,,,,,,
-home,lodgify,681427,River Glass Loft,Eddie Dawson,eddie@example.com,20,,,,,,,,,
-reservation,lodgify,,,,,,0714202,airbnb,HM-SYNTH-0714202,,,,,,
-balance,lodgify,681426,,,marisol@example.com,,,,,opening-681426,1250.50,USD,2026-10-17,,
-balance,lodgify,681427,,,eddie@example.com,,,,,opening-681427,0,USD,2026-10-17,,
-link,lodgify,681426,,,,,,airbnb,,,,,,https://calendar.example.com/airbnb/681426.ics,
+Provider,Record type,Listing ID,Listing name,Owner name,Owner email,Commission percent
+lodgify,home,010,Alder Retreat,Sam Reed,sam@owners.example,15.00

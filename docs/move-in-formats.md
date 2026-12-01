@@ -1,6 +1,6 @@
 Each profile follows the columns of a specific report. The importer accepts UTF-8 CSV, semicolon CSV, and TSV, preserves IDs as strings, and reports physical source line numbers. XLSX/PDF must first be exported or saved as CSV. No spreadsheet formulas are evaluated.
 
-Upload the native report files together with a separate `cabin-cutover-PROVIDER.csv`. The latter is **Cabin's operator-supplied cutover inventory**, not a provider export. Owners, management agreements, financial balances and retained channel feeds must be checked against the source account before supplying it. Missing business terms have no defaults.
+Upload the reports together. Add a `cabin-cutover-PROVIDER.csv` if the reports lack required information. This is **Cabin's operator-supplied cutover inventory**. Check owners, management agreements, financial balances and retained channel feeds against the source account before supplying them.
 
 ## Native report profiles
 
@@ -38,7 +38,7 @@ The OwnerRez fixture's canceled booking represents a report snapshot followed by
 
 ### Lodgify
 
-Open **Reservations** in Lodgify and click the download icon at the bottom of the left panel. In Cabin, choose **Move in → Lodgify**, upload that original booking CSV and `cabin-cutover-lodgify.csv`, then select **Preview exports** and review the rows before importing. Supply one cutover home per `House_Id` with its owner and commission, plus reconciled USD opening balances and any iCal links you want to retain. [Lodgify booking report instructions and sample headers](https://help.lodgify.com/hc/en-us/articles/360002880733-Download-an-Excel-file-of-your-bookings).
+Open **Reservations** in Lodgify and click the download icon at the bottom of the left panel. In Cabin, choose **Move in → Lodgify**, upload that original booking CSV and `cabin-cutover-lodgify-native.csv`, then select **Preview exports** and review the rows before importing. Supply one cutover home per `House_Id` with its owner and commission, plus reconciled USD opening balances and any iCal links you want to retain. [Lodgify booking report instructions and sample headers](https://help.lodgify.com/hc/en-us/articles/360002880733-Download-an-Excel-file-of-your-bookings).
 
 Cabin uses `Id` for the booking, `House_Id` and `HouseName` for the rental, `Name`, `Email` and `Phone` for the guest, and `DateArrival` and `DateDeparture` for day-first `DD/MM/YYYY` dates (ISO dates also work). Blank guest email or phone is allowed. `SourceText` takes precedence over `Source` so that a row marked `Manual,Airbnb` imports as Airbnb. Blank `SourceText` with a manual or website source maps to direct. `Type` must be `Booking`. `Booked` imports as confirmed. Lodgify can report canceled bookings and rejected or expired requests as `Declined`. Check the reason in Lodgify. For a verified cancellation, add a `reservation` row to the cutover file with its `Reservation ID` and `Status` set to `Cancelled`. Open and tentative records, unresolved declines, unsupported channels, and duplicates appear in the review. Apply requires at least one accepted reservation. [Lodgify booking and quote statuses](https://help.lodgify.com/hc/en-us/articles/360002852314-What-is-a-quote-status).
 
@@ -47,6 +47,21 @@ Expand **Source mapping & fingerprint** in the preview to see how Cabin handles 
 One preview accepts at most 500 source rows across the booking report and supplemental files, with at most 100 homes. If your report exceeds that limit, filter it in Lodgify before download. Plan separate batches around distinct rentals and their cutover rows because Move in refuses homes that already exist in Cabin.
 
 Review the imported stays and sign off before switching messaging systems. Stop Lodgify automations before saving a lifecycle schedule for each imported home in Cabin’s **Inbox**. Imported stays start with automatic messages paused. A home schedule can enable reminders for active and future stays. Cabin skips messages for stays that ended before import and skips automatic confirmation, payment, signature and identity messages on imported stays.
+### Lodgify with custom column mapping
+
+In Lodgify, open **Reservations** and use the download icon to export upcoming and historical bookings. In Cabin's **Move in** page, choose **Import Lodgify CSVs** and select the files together. Choose **Map CSV columns** and check the report type, original column headings and date order before preview. ISO `YYYY-MM-DD` works for each file. For slash dates, select day-first or month-first to match your export. [Lodgify booking export instructions](https://help.lodgify.com/hc/en-us/articles/360002880733-Download-an-Excel-file-of-your-bookings).
+
+| Report type | What to map |
+| --- | --- |
+| Reservations and guest contacts | Map the reservation ID, arrival, departure, guest name and either listing ID or an exact, unique listing name. Common headings include `Id`, `DateArrival`, `DateDeparture`, `Name`, `House_Id` and `HouseName`. Map guest email, phone and channel reference when available. Map `Status` and `Source` or supply verified status and channel in cutover reservation rows. The example export carries manually recorded channels in `SourceText`, which can be mapped as Channel detail. Map `Type` as Reservation type when present to exclude rows other than bookings. |
+| Listings | Map listing ID and name. Use an inventory CSV to include rentals without bookings. Map owner name, owner email and commission percent together when verified in that file, or supply the terms as cutover home rows. |
+| Reconciled opening owner balances | Prepare a CSV from reviewed owner statements and payments. Map a unique balance ID, listing ID, owner email, signed amount in decimal USD, currency and cutover date. Include explicit zero balances. You can also use cutover balance rows. |
+
+Lodgify `Booked` stays block Cabin's calendar. Cancellations import as history. Tentative stays and unsupported booking types appear as refusals. Confirm each supplied channel and use the same stable listing IDs in every file. Guest contacts are stored with their reservation. Reconcile statement periods, payments and any already paid amounts before preparing an opening balance file. [Lodgify owner statement instructions](https://help.lodgify.com/hc/en-us/articles/360013613860-Create-and-manage-owner-statements).
+
+Check **Columns excluded from import** on the preview for unmapped headings by file. Keep the original exports for those values. Cabin refuses conflicting rows with the same reservation ID and refuses name-only matches when the listing name is ambiguous. Correct those rows or map the stable listing ID and preview again.
+
+Imported opening balances are retained for cutover reconciliation in **Move in**. For Lodgify homes, automatic guest messages start off. After turning off the old schedule, open **Inbox → Lifecycle messages by home** and enable the messages you want Cabin to send.
 ### Uplisting
 
 In Uplisting, open **Insights → Reports → Access the old booking reports**. Select **Bookings**, choose the properties and date range, include canceled bookings, and request the report. Download the CSV from the report email. In Cabin, select **Uplisting** in **Move in**, set the cutover date, and upload the original CSV with a `cabin-cutover-uplisting.csv` file. Use the exact `Property ID` from the report for each home's owner terms, reconciled USD opening balance, and retained iCal links. [Uplisting Bookings Report and sample](https://support.uplisting.io/en/article/bookings-report-gx8vj/)
@@ -105,6 +120,8 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 ## Synthetic bundles and reproducing evidence
 
 [The native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) include the report and a Cabin cutover CSV. The Guesty, Hostaway, and OwnerRez fixtures each have two homes, three reservations, and no refusals. The Lodgify booking report has 17 data rows, with 10 accepted stays and seven refusals. The Hospitable report contains 17 reservation rows and imports nine stays. The Uplisting fixture is a synthetic Bookings Report and cutover CSV. `calendar.example.com` links are reserved-domain examples.
+
+The synthetic Lodgify bundle includes a booking report, a rental inventory, a reconciled balance CSV and supplemental owner terms for one rental. At the same cutover it has 2 homes, 3 reservations, 3 future nights and 2 opening balance lines totaling USD 1275.49.
 
 [API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain recorded-response examples for Guesty, Hostaway and OwnerRez. From the application root, run:
 

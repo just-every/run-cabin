@@ -1,5 +1,5 @@
 import { key } from './csv'
-import { lodgifyRows } from './lodgify'
+import { lodgifyRows } from './lodgify-native'
 import { hospitableRows } from './hospitable'
 import type { FieldMapping, NativeHome, NativeStay, Provider, Row, Table, UnmappedColumn } from './types'
 import { uplistingRows } from './uplisting'

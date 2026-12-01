@@ -1,77 +1,128 @@
 import { date, key, value } from './csv'
-import type { NativeStay, Row, Table } from './types'
+import type { NativeHome, NativeStay, Normalized, Row, Table } from './types'
 
-const requiredColumns = ['Id', 'Type', 'Source', 'SourceText', 'Name', 'DateArrival', 'DateDeparture', 'HouseName', 'House_Id', 'Status']
-
-const fieldMapping = new Map([
-  ['Id', 'Source reservation ID'],
-  ['Type', 'Used to select booking rows'],
-  ['Source', 'Booking channel when SourceText is blank'],
-  ['SourceText', 'Booking channel when present'],
-  ['Name', 'Guest name'],
-  ['DateArrival', 'Arrival date'],
-  ['DateDeparture', 'Checkout date'],
-  ['Nights', 'Cabin calculates nights from arrival and checkout'],
-  ['HouseName', 'Home name from the first usable booking for this rental ID'],
-  ['House_Id', 'Matches the rental to its cutover home'],
-  ['DateCreated', 'Excluded · booking creation date'],
-  ['TotalAmount', 'Excluded · booking price'],
-  ['AmountToPay', 'Excluded · outstanding guest balance'],
-  ['Currency', 'Excluded · booking currency. Cutover owner balances must be in USD.'],
-  ['PromotionCode', 'Excluded · booking promotion'],
-  ['Status', 'Booking status. Declined needs a verified cancellation in the cutover file.'],
-  ['Email', 'Guest email'],
-  ['Phone', 'Guest phone'],
-  ['CountryName', 'Excluded · guest country'],
-  ['IPCreated', 'Excluded · source IP address'],
-  ['IPCountry', 'Excluded · source IP country'],
-].map(([name, destination]) => [key(name), destination]))
-
-export const lodgifyWarnings = [
-  'Check the field mapping for excluded booking prices, currencies and outstanding guest balances. Reconcile those amounts in Lodgify and keep its booking and payment reports for reference.',
-  'Keep separate source records for listing content, media, rates, guest messages, agreements, refunds, tasks and website or domain redirects. This booking report cannot carry those records or the original guest booking links.',
-  'Cabin pauses automatic messages for imported stays. After stopping Lodgify automations, set up lifecycle messages for each home in Inbox to enable reminders for active and future stays.',
-]
-
-function stayDate(input: string): string {
-  const dayFirst = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input)
-  if (dayFirst) {
-    const [, day, month, year] = dayFirst
-    return date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`)
-  }
-  return date(input)
+const field = (name: string, required: boolean, ...aliases: string[]) => ({ name, required, aliases: [name, ...aliases] })
+const profiles = {
+  reservations: { label: 'Reservations and guest contacts', fields: [
+    field('Reservation ID', true, 'Id', 'Booking ID'), field('Listing ID', false, 'House_Id', 'Rental ID'),
+    field('Listing name', false, 'HouseName', 'Rental'), field('Arrival', true, 'DateArrival', 'Check-in'),
+    field('Departure', true, 'DateDeparture', 'Check-out'), field('Guest name', true, 'Name', 'Guest'),
+    field('Guest email', false, 'Email'), field('Guest phone', false, 'Phone'), field('Status', false),
+    field('Channel', false, 'Source'), field('Channel detail', false, 'SourceText'),
+    field('Reservation type', false, 'Type'), field('Channel reference', false),
+  ] },
+  listings: { label: 'Listings', fields: [
+    field('Listing ID', true, 'House_Id', 'Rental ID'), field('Listing name', true, 'HouseName', 'Rental'),
+    field('Owner name', false), field('Owner email', false), field('Commission percent', false),
+  ] },
+  balances: { label: 'Reconciled opening owner balances', fields: [
+    field('Balance ID', true), field('Listing ID', true, 'House_Id', 'Rental ID'), field('Owner email', true),
+    field('Opening balance', true), field('Currency', true), field('As of', true),
+  ] },
 }
 
-function booking({ values, location, error }: Row): NativeStay {
-  const listingId = value(values, 'House_Id')
-  const start = stayDate(value(values, 'DateArrival'))
-  const end = stayDate(value(values, 'DateDeparture'))
-  const type = key(value(values, 'Type'))
-  const rawStatus = value(values, 'Status')
-  const sourceStatus = key(rawStatus)
-  const source = value(values, 'SourceText') || value(values, 'Source')
-  const channel = key(source) === 'your websites' ? 'website' : source
+export const lodgifyProfiles = Object.entries(profiles).map(([kind, profile]) => ({ kind, ...profile }))
+type Kind = keyof typeof profiles
+type DateOrder = 'dmy' | 'mdy'
 
-  // The report can identify an OTA in SourceText even when Source says Manual.
-  const status = sourceStatus === 'booked' ? 'confirmed' : sourceStatus
-  if (!error) {
-    if (type !== 'booking') error = 'Lodgify Type must be Booking. Inquiries and blocks require separate review.'
-    else if (!listingId) error = 'Lodgify House_Id is missing. Export the rental ID to match this booking to a cutover home.'
-    else if (!start || !end || end <= start) error = 'Lodgify dates must be valid DD/MM/YYYY or YYYY-MM-DD dates, with departure after arrival.'
-    else if (!['booked', 'canceled', 'cancelled', 'declined'].includes(sourceStatus)) error = `Lodgify status ${rawStatus || '(blank)'} is unsupported. Verify the booking status in Lodgify.`
-  }
-
-  return {
-    id: value(values, 'Id'), listingId, listingName: value(values, 'HouseName'), guestId: '',
-    guestName: value(values, 'Name'), email: value(values, 'Email'), phone: value(values, 'Phone'),
-    start, end, channel, status: type === 'booking' ? status : '', channelRef: '', location, error,
-  }
+function sourceDate(raw: string, order: DateOrder) {
+  const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw)
+  if (parts && order === 'dmy') return date(`${parts[2]}/${parts[1]}/${parts[3]}`)
+  return date(raw)
 }
 
-export function lodgifyRows(table: Table) {
-  const columns = new Set(table.columns.map(key))
-  const missing = requiredColumns.filter(name => !columns.has(key(name)))
-  if (missing.length) throw new Error(`Unrecognized Lodgify Reservations booking report. Missing columns: ${missing.join(', ')}`)
-  const fields = table.columns.map(column => ({ column, destination: fieldMapping.get(key(column)) ?? 'Excluded · unsupported column' }))
-  return { kind: 'Lodgify Reservations booking report', homes: [], stays: table.rows.map(booking), fields }
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Choose a report type and map its Lodgify columns')
+  return value as Record<string, unknown>
+}
+
+export function lodgifyRows(tables: Table[], input: unknown, out: Normalized) {
+  if (typeof input === 'string') {
+    try { input = JSON.parse(input) } catch { throw new Error('Choose a report type and map its Lodgify columns') }
+  }
+  if (!Array.isArray(input) || input.length !== tables.length) throw new Error('Map each Lodgify CSV before previewing')
+  const byFile = new Map<string, Record<string, unknown>>()
+  const fileNames = new Set(tables.map(table => table.name))
+  for (const item of input) {
+    const mapping = object(item)
+    if (typeof mapping.file !== 'string' || !fileNames.has(mapping.file) || byFile.has(mapping.file)) throw new Error('Map each Lodgify CSV once using its uploaded file name')
+    byFile.set(mapping.file, mapping)
+  }
+
+  const homes: NativeHome[] = [], stays: NativeStay[] = [], cutover: Table[] = []
+  const seenListings = new Set<string>()
+  for (const table of tables) {
+    const mapping = byFile.get(table.name)!
+    const kind = mapping.kind as Kind
+    if (typeof kind !== 'string' || !Object.hasOwn(profiles, kind)) throw new Error(`Choose a report type for ${table.name}`)
+    const { fields, label } = profiles[kind]
+    const order = mapping.dateOrder ?? 'dmy'
+    if (order !== 'dmy' && order !== 'mdy') throw new Error(`Choose a date order for ${table.name}`)
+    const columns = new Map(table.columns.map(column => [key(column), column]))
+    const chosen = object(mapping.columns)
+    const mapped = new Map<string, string>()
+    const used = new Set<string>()
+    for (const [name, column] of Object.entries(chosen)) {
+      const original = typeof column === 'string' ? columns.get(key(column)) : undefined
+      if (!original || used.has(original) || !fields.some(field => field.name === name)) {
+        throw new Error(`Map ${name} to a distinct column in ${table.name}`)
+      }
+      mapped.set(name, original)
+      used.add(original)
+    }
+    const missing = fields.filter(field => field.required && !mapped.has(field.name)).map(field => field.name)
+    if (kind === 'reservations' && !mapped.has('Listing ID') && !mapped.has('Listing name')) missing.push('Listing ID or Listing name')
+    const terms = ['Owner name', 'Owner email', 'Commission percent']
+    if (kind === 'listings' && terms.some(name => mapped.has(name))) missing.push(...terms.filter(name => !mapped.has(name)))
+    if (missing.length) throw new Error(`Map these columns in ${table.name}: ${missing.join(', ')}`)
+    out.mappings.push({ file: table.name, kind: `Lodgify ${label.toLowerCase()}`, columns: table.columns,
+      fields: fields.flatMap(({ name }) => mapped.has(name) ? [{ field: name, column: mapped.get(name)! }] : []),
+      unmappedColumns: table.columns.filter(column => !used.has(column)),
+      ...(kind !== 'listings' ? { dateOrder: order } : {}) })
+
+    const rows: Row[] = []
+    for (const row of table.rows) {
+      const get = (name: string) => value(row.values, mapped.get(name) ?? '')
+      if (kind === 'reservations') {
+        const type = key(get('Reservation type'))
+        const source = get('Channel'), detail = get('Channel detail')
+        const channel = key(source) === 'manual' && detail ? detail : source || detail
+        const status = get('Status')
+        stays.push({
+          id: get('Reservation ID'), listingId: get('Listing ID'), listingName: get('Listing name'), guestId: '',
+          guestName: get('Guest name'), email: get('Guest email'), phone: get('Guest phone'),
+          start: sourceDate(get('Arrival'), order), end: sourceDate(get('Departure'), order),
+          channel: key(channel) === 'lodgify' ? 'direct' : channel, status: key(status) === 'booked' ? 'confirmed' : status,
+          channelRef: get('Channel reference'), location: row.location,
+          error: row.error || (type && type !== 'booking' ? 'Only Lodgify booking rows can become reservations' : undefined),
+        })
+        continue
+      }
+      if (kind === 'listings') {
+        const id = get('Listing ID'), name = get('Listing name')
+        const reason = row.error || (!id || id.length > 100 || !name || name.length > 160
+          ? 'Listing needs an ID up to 100 characters and a name up to 160 characters'
+          : seenListings.has(id) ? 'Duplicate Lodgify listing ID' : '')
+        if (reason) {
+          out.refusals.push({ ...row.location, kind: 'listing', ...(id ? { externalId: id } : {}), reason })
+          continue
+        }
+        seenListings.add(id)
+        homes.push({ id, name, location: row.location })
+        if (!terms.some(name => get(name))) continue
+      }
+      const values = Object.fromEntries([...mapped.keys()].map(name => [key(name), get(name)]))
+      values['provider'] = 'lodgify'
+      values['record type'] = kind === 'listings' ? 'home' : 'balance'
+      if (kind === 'balances') values['as of'] = sourceDate(get('As of'), order)
+      rows.push({ ...row, values })
+    }
+    if (rows.length) cutover.push({ ...table, rows })
+  }
+  const counts = new Map<string, number>()
+  for (const stay of stays) if (stay.id) counts.set(stay.id, (counts.get(stay.id) ?? 0) + 1)
+  for (const stay of stays) {
+    if ((counts.get(stay.id) ?? 0) > 1 && !stay.error) stay.error = 'Duplicate Lodgify reservation ID. Keep one verified row for this ID and preview again.'
+  }
+  return { homes, stays, cutover }
 }

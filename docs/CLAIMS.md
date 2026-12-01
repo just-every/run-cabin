@@ -287,9 +287,9 @@ Assessment: Exact original CSV bytes and source fingerprint accompany normalized
 <!-- contract-status:MIGRATE-005:start -->
 MIGRATE-005 · Migration from reservation source D · partial.
 
-Evidence: `src/cabin/movein/providers/lodgify.ts`; `tests/movein.test.mjs`; `docs/move-in-formats.md`.
+Evidence: `src/cabin/movein/providers/lodgify-native.ts`; `src/cabin/movein/providers/lodgify.ts`; `tests/movein.test.mjs`; `tests/movein-browser.mjs`; `docs/move-in-formats.md`.
 
-Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs, with supplemental owner terms, opening balances and feeds. The preview lists the handling of every CSV column and identifies missing artifacts. Imported stays require a home-specific schedule for automatic reminders and suppress historical messages. Refusals, reconciliation, replay protection, new Cabin guest links and installation isolation are tested with synthetic data. Property content and media, rates, messages, agreements, payment and refund history, tasks, website redirects and original guest links remain open.
+Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs, with supplemental owner terms, opening balances and feeds. A separate column-mapping form accepts listing and reconciled USD balance CSVs and preserves the chosen date order for review. The preview lists the handling of every CSV column and identifies missing artifacts. Imported stays require a home-specific schedule for automatic reminders and suppress historical messages. Refusals, reconciliation, replay protection, new Cabin guest links and installation isolation are tested with synthetic data. Property content and media, rates, messages, agreements, payment and refund history, tasks, website redirects and original guest links remain open.
 <!-- contract-status:MIGRATE-005:end -->
 
 <!-- contract-status:MIGRATE-006:start -->

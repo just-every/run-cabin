@@ -21,7 +21,7 @@ export function MovingIn() {
   return <section id="moving-in" className="stage side flip moving" aria-labelledby="moving-in-title">
     <div className="s-wrap side-row">
       <StageHead id="moving-in" eyebrow={['Moving in']} title={<>Bring your<br />homes with&nbsp;you.</>}>
-        Move from Guesty, Hostaway or OwnerRez with listings, reservations, guests and owner balances. Your channel listings and reviews stay where they are.
+        Bring listings, reservations, guest contacts and opening owner balances from Guesty, Hostaway, OwnerRez or Lodgify CSVs. Your channel listings and reviews stay where they are.
       </StageHead>
       <div className="moving-art">
         <div className="card import">

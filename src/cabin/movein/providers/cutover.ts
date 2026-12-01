@@ -9,14 +9,23 @@ export interface Cutover {
   balances: SourceBalance[]
 }
 export const isCutover = (name: string) => /(?:^|\/)cabin-cutover(?:-[a-z0-9_-]+)?\.(csv|tsv)$/i.test(name)
+const cutoverFields = new Set([
+  'Provider', 'Record type', 'Listing ID', 'Listing name', 'Owner name', 'Owner email', 'Commission percent',
+  'Balance ID', 'Opening balance', 'Currency', 'As of', 'Reservation ID', 'Channel', 'Status',
+  'Channel reference', 'iCal UID', 'iCal URL',
+].map(key))
 
-export function readCutover(provider: Provider, tables: Table[], out: Normalized): Cutover {
+export function readCutover(provider: Provider, tables: Table[], out: Normalized, mapped: Table[] = []): Cutover {
   const result: Cutover = { homes: new Map(), reservations: new Map(), links: [], balances: [] }
   const duplicates = new Set<string>()
   const reservationDuplicates = new Set<string>()
   const refuse = (row: Row, kind: string, reason: string, externalId?: string) => out.refusals.push({ ...row.location, kind, reason, ...(externalId ? { externalId } : {}) })
   for (const table of tables) {
-    out.mappings.push({ file: table.name, kind: 'Cabin supplemental cutover (operator supplied)', columns: table.columns })
+    out.mappings.push({ file: table.name, kind: 'Cabin supplemental cutover (operator supplied)',
+      columns: provider === 'lodgify' ? table.columns.filter(column => cutoverFields.has(key(column))) : table.columns,
+      ...(provider === 'lodgify' ? { unmappedColumns: table.columns.filter(column => !cutoverFields.has(key(column))) } : {}) })
+  }
+  for (const table of [...tables, ...mapped]) {
     for (const row of table.rows) {
       const r = row.values, kind = key(value(r, 'Record type')), id = value(r, 'Listing ID')
       // Reconciliation sees all parseable USD balances even if business validation refuses them.

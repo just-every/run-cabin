@@ -2,6 +2,7 @@ import { type Context, type InboxSettings, type MessageChannel, type ScheduleRul
 import { instant } from '../clock'
 import { homeSettings } from '../homes'
 import { DEFAULT_SCHEDULE, RULES, RULE_NAMES, stored, inboxSettings } from './settings'
+import { isLodgifyListing } from '../movein/provider-ids'
 export interface LifecycleHome {
  propertyId: string; revision: string; schedule: Record<ScheduleRule, ScheduleSetting>;
  quietFrom: string; quietUntil: string; channels: MessageChannel[]; managerEmail: string
@@ -11,8 +12,8 @@ export const lifecycleSettings = (inbox: InboxSettings): LifecycleSettings => in
 export function lifecycleHome(data: { inbox: InboxSettings[] }, propertyId: string): LifecycleHome {
  const inbox = inboxSettings(data), home = inbox.lifecycle?.homes.find(h => h.propertyId === propertyId)
  if (home) return home
- // Hospitable may still be sending for these stays. Only an explicit home schedule enables Cabin messages.
- const schedule = propertyId.startsWith('migrate:hospitable:')
+ // The original system may still be sending. Require an explicit home schedule.
+ const schedule = propertyId.startsWith('migrate:hospitable:') || isLodgifyListing(propertyId)
   ? Object.fromEntries(RULES.map(rule => [rule, { ...inbox.schedule[rule], enabled: false }])) as LifecycleHome['schedule']
   : inbox.schedule
  return { propertyId, revision: '', schedule, quietFrom: '', quietUntil: '', channels: ['email', 'sms', 'booking.com'], managerEmail: '' }
