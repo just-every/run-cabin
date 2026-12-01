@@ -5,7 +5,7 @@ export interface IssuePolicy {
  instructions:{id:string;category:IssueCategory;title:string;answer:string}[]; approvedBy:string; approvedAt:string
 }
 export interface ServiceIssue {
- category:IssueCategory; source:'portal'|'inbox'|'staff'; messageId?:string; assignedId:string; assignedName:string; assignedEmail:string
+ category:IssueCategory; source:'portal'|'inbox'|'staff'|'feedback'; messageId?:string; assignedId:string; assignedName:string; assignedEmail:string
  policyRevision:string; emergencyInstructions?:string
  troubleshooting?:{instructionId:string;title:string;answer:string;baseline:string;sources:string[];sentMessageId?:string}
  dispatch?:{vendorId:string;inspectorId:string;estimateCents:number;baseline:string;approvedBy?:string;approvedAt?:string}

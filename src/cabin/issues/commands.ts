@@ -69,7 +69,7 @@ export async function issueCommand(c:Context,name:string,p:Record<string,unknown
   need(plan.vendorId!==plan.inspectorId,'Choose an independent inspector before dispatch',409)
   let task=c.data.tasks.find(t=>t.id===i.taskId)
   if(task?.status==='closed'){i.previousTaskIds=[...i.previousTaskIds??[],task.id];task=undefined;delete i.workRevision;delete i.inspectedAt;delete i.confirmationMessageId;delete i.guestConfirmedAt;delete i.guestConfirmation;delete i.recurrenceDueAt;delete i.recurrenceRequestedAt;delete i.recurrenceConfirmedAt;delete i.recurrenceEvidence}
-  if(!task)task=await createMaintenanceTask(c,r.propertyId,r.turnoverId||null,{title:`${i.category}: ${r.reason.slice(0,95)}`,note:'Guest issue '+r.id,blocking:true,photos:[]},'Guest service issue',plan.vendorId)
+  if(!task)task=await createMaintenanceTask(c,r.propertyId,r.turnoverId||null,{title:i.source==='feedback'?'Post-stay follow-up':`${i.category}: ${r.reason.slice(0,95)}`,note:'Guest issue '+r.id,blocking:true,photos:[]},'Guest service issue',plan.vendorId)
   task.work!.spendLimitCents=policy.spendLimitCents
   await workOrderCommand(c,'work.configure',{id:task.id,revision:task.revision,asset:i.category,assigneeId:plan.vendorId,requiresInspection:true,inspectorId:plan.inspectorId,checklist:['Resolve the reported issue','Check the result with the host'],dueDate:c.now.slice(0,10),priority:'urgent'})
   plan.approvedBy=c.actor.id;plan.approvedAt=c.now;i.taskId=task.id;r.status='active'

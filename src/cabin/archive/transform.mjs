@@ -1,6 +1,6 @@
 // Portable business history has no live installation or guest capabilities.
 const pause = 'Restored history: review and reconnect before creating new work. Old effects are never replayed.'
-const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
+const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|stay-feedback\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
 function text(value) {
  return value.replace(privateLink, '[private link removed on export]')
   .replace(/\/stay\/[a-f0-9]{48}\b/g, '[private link removed on export]')
@@ -97,6 +97,7 @@ export function exportRow(table, row) {
  if (kind === 'guestOffers') { data.status = 'revoked'; data.tokenHash = 'restored:'+data.id }
  if (kind === 'recoveries') { data.restorePaused = true; data.offerUrl = undefined; data.proposal = undefined }
  if (kind === 'scheduled' && typeof data.content === 'string') data.content = text(data.content)
+ if (kind === 'scheduled' && data.rule === 'review') data.feedbackLinkRevoked = true
  if (kind === 'scheduled' && ['scheduled','sending','cancelled'].includes(data.status)) { data.status = 'skipped'; data.reason = pause }
  if (kind === 'messages' && ['pending','sending','drafting'].includes(data.status)) { data.status = 'discarded'; data.detail = pause }
  if (['notices','deliveries'].includes(kind) && ['pending','sending'].includes(data.status)) { data.status = 'unavailable'; data.detail = pause }

@@ -18,8 +18,8 @@ export const roleActions:Record<PmsRole,string[]>={
  maintenance:['operations:read','access:read','work.accept','work.decline','work.quote','work.invoice','work.complete','task.raise','task.close'],
  rental_owner:['owners:read','rentalOwner.stay.request','rentalOwner.stay.edit','rentalOwner.stay.cancel','rentalOwner.expense.decide']
 }
-export function hasAction(actor:Actor,action:string){return !actor.scope||actor.role==='owner'||actor.scope.actions.includes('*')||actor.scope.actions.includes(action)}
-export function permitsProperty(actor:Actor,id:string){return !actor.scope||actor.role==='owner'||actor.scope.propertyIds.includes('*')||actor.scope.propertyIds.includes(id)}
+export function hasAction(actor:Pick<Actor,'role'|'scope'>,action:string){return !actor.scope||actor.role==='owner'||actor.scope.actions.includes('*')||actor.scope.actions.includes(action)}
+export function permitsProperty(actor:Pick<Actor,'role'|'scope'>,id:string){return !actor.scope||actor.role==='owner'||actor.scope.propertyIds.includes('*')||actor.scope.propertyIds.includes(id)}
 export function requireAction(actor:Actor,action:string){need(hasAction(actor,action),'This action is outside your team grant',403)}
 export function requireProperty(actor:Actor,id:string){need(permitsProperty(actor,id),'Record not found',404)}
 export const serviceRole=(role:string)=>['cleaner','inspector','maintenance'].includes(role)

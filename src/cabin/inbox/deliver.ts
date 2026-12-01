@@ -13,6 +13,7 @@ import { load, mutate } from '../storage'
 import { lifecycleContent, lifecycleRecipient, lifecycleEscalation, lifecycleOptout, quietUntil } from './lifecycle-policy'
 import { lifecycleHome } from './lifecycle-settings'
 import { preferenceLink } from './preferences'
+import { completedStay, feedbackLink, FEEDBACK_DAYS } from '../guests/feedback-link'
 import { inboxSettings } from './settings'
 import { INBOX_SYSTEM } from './inbound'
 import { sendSms, SMS_LINE, SMS_MANAGED } from './adapters/twilio'
@@ -52,6 +53,7 @@ function claimDue(env: Bindings, id: string) {
   c.data.messages.push(m); c.entityId = row.id; const canonical = await lifecycleContent(c,b,row.rule,null); row.content = canonical.subject + '\n' + canonical.text; row.sourceRevision = b.revision; row.attemptedAt = c.now
   if ('unavailable' in r) { Object.assign(m, { status: 'unavailable', detail: r.unavailable }); Object.assign(row, { status: 'unavailable', reason: r.unavailable, messageId: m.id, revision: newId() }); lifecycleEscalation(c,b,row.id,r.unavailable,env.OWNER_EMAIL); return null }
   startSend(m,c.now,row.dueAt,lifecycleHome(c.data,b.propertyId).managerEmail||env.OWNER_EMAIL)
+ if (row.rule === 'review') delete row.feedbackLinkRevoked
   Object.assign(row, { status: 'sending', messageId: m.id, revision: newId() }); return structuredClone(m)
  }, () => false).catch(() => null)
 }
@@ -72,6 +74,7 @@ export async function transmit(env: Bindings, data: Data, m: GuestMessage): Prom
  if(!m.authority&&m.sentBy){const current=await memberActor(env.DB,m.sentBy);if(!current)return {status:'discarded',detail:'The approving operator was offboarded.',providerId:null};m={...m,authority:current}}
  if(!await queuedAuthority(env.DB,m.authority,m.authorityAction??'message.send',m.propertyId))return {status:'discarded',detail:'The approving team grant expired or changed before execution.',providerId:null}
  const inbox = inboxSettings(data), b = m.bookingId ? data.bookings.find(r => r.id === m.bookingId) : null
+ let body = m.text, html = escape(m.text)
  try {
   if(m.promotionOfferId)try{await promotionMailAllowed(env,data,m)}catch(error){return {status:'discarded',detail:(error as Error).message,providerId:null}}
   if (m.source==='scheduled' && b && lifecycleOptout(data,b)) return {status:'discarded',detail:'Guest opted out of automatic lifecycle messages',providerId:null}
@@ -79,27 +82,34 @@ export async function transmit(env: Bindings, data: Data, m: GuestMessage): Prom
    const row=data.scheduled.find(r=>r.id===m.scheduledId)
    if (!row || !b || b.status!=='confirmed' || lifecycleOptout(data,b) || !lifecycleHome(data,b.propertyId).schedule[row.rule].enabled) return {status:'discarded',detail:'Cancelled by the current stay, schedule or guest preference',providerId:null}
    if (!lifecycleHome(data,b.propertyId).channels.includes(m.channel)) return {status:'unavailable',detail:'This channel is disabled by the home’s messaging policy',providerId:null}
-   const recipient=await route(env,inbox,await lifecycleRecipient(env.DB,b)); if('unavailable' in recipient || recipient.channel!==m.channel || recipient.email!==m.email || recipient.phone!==m.phone) return {status:'unavailable',detail:'The guest recipient changed before submission. Review the current contact.',providerId:null}
+   const guest=await lifecycleRecipient(env.DB,b), recipient=await route(env,inbox,guest); if('unavailable' in recipient || recipient.channel!==m.channel || recipient.email!==m.email || recipient.phone!==m.phone) return {status:'unavailable',detail:'The guest recipient changed before submission. Review the current contact.',providerId:null}
    const content=await lifecycleContent({db:env.DB,data},b,row.rule,env.AUTH_ORIGIN)
    const canonical=await lifecycleContent({db:env.DB,data},b,row.rule,null)
    if (!content.eligible || row.content!==canonical.subject+'\n'+canonical.text) return {status:'unavailable',detail:'Guest facts or release conditions changed after this message was prepared. Review the current stay before sending.',providerId:null}
+   if (row.rule === 'review') {
+    if (!completedStay(data, b, Date.now())) return {status:'discarded',detail:'Private feedback requests are sent after checkout.',providerId:null}
+    const link = await feedbackLink(env, guest, m)
+    const invite = `Rate your stay and leave private feedback for your host within ${FEEDBACK_DAYS} days`
+    body += `\n\n${invite}: ${link}`
+    html += `\n\n<a href="${escape(link)}">${invite}</a>.`
+   }
   }
   if(messageAccessBlocked(data,m))return {status:'unavailable',detail:'Required agreement and identity tasks must be resolved before guest access instructions can be sent.',providerId:null}
-  if (m.channel === 'sms') { if (managedInstall(env)||!await secureAccount(env,'twilio') || !m.phone) return { status: 'unavailable', detail: managedInstall(env) ? SMS_MANAGED : SMS_LINE, providerId: null }; if(!await submissionCurrent(env,m))return {status:'failed',detail:UNCERTAIN_SEND,providerId:null,sendState:'uncertain'}; const r = await sendSms(env, m.phone, m.text,m.propertyId); return { status: 'sent', detail: null, providerId: r.providerId } }
+  if (m.channel === 'sms') { if (managedInstall(env)||!await secureAccount(env,'twilio') || !m.phone) return { status: 'unavailable', detail: managedInstall(env) ? SMS_MANAGED : SMS_LINE, providerId: null }; if(!await submissionCurrent(env,m))return {status:'failed',detail:UNCERTAIN_SEND,providerId:null,sendState:'uncertain'}; const r = await sendSms(env, m.phone, body,m.propertyId); return { status: 'sent', detail: null, providerId: r.providerId } }
   if (m.channel !== 'email') {
    const inbound=m.replyTo?data.messages.find(row=>row.id===m.replyTo):null
    if(inbound?.providerId?.startsWith('channel-read:'))return {status:'unavailable',detail:'This conversation was read by the channel browser agent. Reply in the channel host inbox; browser sending is not implemented yet.',providerId:null}
    const hotel = b ? inbox.channelIds[b.propertyId] : undefined
    if (m.channel !== 'booking.com' || managedInstall(env)||!await secureAccount(env,'booking') || !hotel || !b?.channelRef) return { status: 'unavailable', detail: CHANNEL_LINE, providerId: null }
    if(!await submissionCurrent(env,m))return {status:'failed',detail:UNCERTAIN_SEND,providerId:null,sendState:'uncertain'}
-   const r = await sendBooking(env, hotel, b.channelRef, m.text,m.propertyId); return { status: 'sent', detail: null, providerId: r.providerId }
+   const r = await sendBooking(env, hotel, b.channelRef, body,m.propertyId); return { status: 'sent', detail: null, providerId: r.providerId }
   }
   const sender = operatorMail(env,m.propertyId)
   if (!m.email) return { status: 'unavailable', detail: 'This guest has no email address yet.', providerId: null }
   if (!sender || !env.MAIL_FROM) return { status: 'unavailable', detail: 'No mail provider is set up for this install, so this message was not sent.', providerId: null }
   const asked = m.replyTo ? data.messages.find(r => r.id === m.replyTo)?.headerId : null
   if(!await submissionCurrent(env,m))return {status:'failed',detail:UNCERTAIN_SEND,providerId:null,sendState:'uncertain'}
-  const result = await sender.send({ deliveryId: m.id, from: env.MAIL_FROM, to: [m.email], subject: m.subject, text: m.text, html: `<div style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">${escape(m.text)}</div>`, ...(inbox.address ? { replyTo: inbox.address } : {}), headers: { ...(asked ? { 'In-Reply-To': asked, References: asked } : {}), ...(m.source === 'scheduled' ? { 'Auto-Submitted': 'auto-generated' } : {}) } })
+  const result = await sender.send({ deliveryId: m.id, from: env.MAIL_FROM, to: [m.email], subject: m.subject, text: body, html: `<div style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">${html}</div>`, ...(inbox.address ? { replyTo: inbox.address } : {}), headers: { ...(asked ? { 'In-Reply-To': asked, References: asked } : {}), ...(m.source === 'scheduled' ? { 'Auto-Submitted': 'auto-generated' } : {}) } })
   if (result?.status === 'accepted') return { status: 'sent', detail: null, providerId: result.providerMessageId ?? null }
   if (result?.status === 'development') return { status: 'suppressed', detail: 'Development mode sends no email; a hosted install sends it.', providerId: null }
   const uncertain=result?.status!=='rejected'&&result?.status!=='rate_limited'

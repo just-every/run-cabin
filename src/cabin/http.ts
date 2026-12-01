@@ -16,6 +16,8 @@ import { unseal } from './seal'
 import type { PromotionOffer } from './promotions/types'
 import { promotionCommand } from './promotions/commands'
 import { promotionGuestResponse } from './promotions/guest'
+import { stayFeedbackResponse } from './guests/feedback'
+import { bodyBytes } from './request-body'
 import { lifecyclePreferences } from './inbox/preferences'
 import { ordinaryOutput } from './connections/redaction'
 import { accessSecrets,ordinaryState,accessDetails } from './connections/access'
@@ -160,13 +162,6 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='export.publish')return 'Export links ready. Paste each one into its channel; older links stop working.'
  return 'Saved.'
 }
-async function bodyBytes(request:Request){
- const limit=4_000_000;need(Number(request.headers.get('content-length')??0)<=limit,'Request is too large',413)
- const reader=request.body?.getReader();if(!reader)return new Uint8Array()
- const chunks:Uint8Array[]=[];let size=0
- try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();fail('Request is too large',413)}chunks.push(value)}}finally{reader.releaseLock()}
- const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length}return bytes
-}
 async function inputBody(request:Request):Promise<Record<string,unknown>>{
  const bytes=await bodyBytes(request),type=request.headers.get('content-type')??'';let input:Record<string,unknown>
  if(type.includes('application/json')){let value:unknown;try{value=JSON.parse(new TextDecoder().decode(bytes))}catch{fail('Invalid JSON')};need(value&&typeof value==='object'&&!Array.isArray(value),'Expected a JSON object');return value as Record<string,unknown>}
@@ -209,6 +204,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  if(path==='/book'||path.startsWith('/book/'))return bookingResponse(request,runtimeBindings(original))
  if(path.startsWith('/ical/'))return icalExportResponse(request,runtimeBindings(original))
  if(path.startsWith('/stay/'))return guestStayResponse(request,runtimeBindings(original))
+ if(path.startsWith('/stay-feedback/'))return stayFeedbackResponse(request,runtimeBindings(original))
  if(path==='/inbound/sms')return smsResponse(request,runtimeBindings(original))
  if(!path.startsWith('/api/cabin/')&&path!=='/app'&&!path.startsWith('/app/'))return null
  const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',thread=new URLSearchParams(returnQuery).get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined

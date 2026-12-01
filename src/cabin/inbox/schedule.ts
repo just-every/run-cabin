@@ -7,7 +7,7 @@ import { lifecycleContent, lifecycleOptout, quietUntil } from './lifecycle-polic
 import { stays } from '../direct/store'
 import type { DirectStay } from '../direct/types'
 const HOUR = 3_600_000
-export function times(c: Pick<Context, 'data'>, b: Booking) {
+export function times(c: { data: Pick<Context['data'], 'homeSettings'> }, b: Booking) {
  const s = homeSettings(c, b.propertyId)
  return { checkin: instant(`${b.start.slice(0, 10)}T${b.arrivalTime ?? s.checkInTime}`, s.timeZone), checkout: instant(`${b.end.slice(0, 10)}T${b.departureTime ?? s.checkOutTime}`, s.timeZone) }
 }
