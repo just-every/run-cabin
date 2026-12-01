@@ -270,3 +270,62 @@ test('source inquiry deadlines reopen assigned team follow-up across restart wit
  const {inquirySource,inquiryClock,inquiryDeadlineJourney}=await import('./inquiries-support.mjs'),h=await harness({now:inquiryClock})
  try{await inquiryDeadlineJourney(h,await inquirySource(h))}finally{await h.close()}
 })
+
+test('reviewed inquiries qualify or route to staff using saved listing rules without changing inventory or channel outcomes',async()=>{
+ const {inquirySource,inquiryClock,sourceInquiry}=await import('./inquiries-support.mjs'),h=await harness({now:inquiryClock})
+ try{
+  const source=await inquirySource(h);await source.settings()
+  const other=await h.cmd('property.save',{name:'Other cabin',ownerName:'Other owner',ownerEmail:h.auth.OWNER_EMAIL,commissionBps:1500})
+  const rules={propertyId:source.p.id,enabled:true,minNights:3,maxNights:5,maxGuests:3,minLeadDays:7}
+  await h.cmd('inquiry.screening.save',rules,source.manager.cookie,403)
+  await h.cmd('inquiry.screening.save',{...rules,maxNights:2},h.owner,400)
+  const saved=await h.cmd('inquiry.screening.save',rules)
+  await h.cmd('inquiry.screening.save',{...rules,maxGuests:2},h.owner,409)
+  await h.cmd('inquiry.screening.save',{...rules,propertyId:other.id,maxGuests:1})
+  const overlap={...sourceInquiry,reservationId:'source-overlap',threadId:'thread-overlap',start:'2026-12-08',end:'2026-12-11'}
+  const unknown={...sourceInquiry,reservationId:'source-unknown',threadId:'thread-unknown'}
+  const short={...sourceInquiry,reservationId:'source-short',threadId:'thread-short',end:'2026-12-12'}
+  const large={...sourceInquiry,reservationId:'source-large',threadId:'thread-large',guests:'4'}
+  const soon={...sourceInquiry,reservationId:'source-soon',threadId:'thread-soon',start:'2026-11-03',end:'2026-11-06'}
+  await source.read([sourceInquiry,overlap,unknown,short,large,soon])
+  await h.cmd('reservation.request',{propertyId:source.p.id,channel:'vrbo',start:'2026-12-07',end:'2026-12-10',guestName:'Existing guest'})
+  await h.restart()
+  const before=await h.state()
+  assert.equal(before.inquiryScreeningRules.find(r=>r.propertyId===source.p.id).revision,saved.revision)
+  async function review(record,guestVerification){
+   const q=before.inquiries.find(q=>q.sourceId===record.reservationId)
+   return h.cmd('inquiry.review',{id:q.id,revision:q.revision,sourceThreadId:record.threadId,confirm:'yes',guestVerification})
+  }
+  const eligible=await review(sourceInquiry,'verified')
+  assert.equal(eligible.screening.outcome,'qualifies','checkout day is available for the next arrival')
+  const blocked=await review(overlap,'verified'),unverified=await review(unknown)
+  assert.match((await review(short,'verified')).screening.reason,/3 to 5 nights/)
+  assert.match((await review(large,'verified')).screening.reason,/up to 3 guests/)
+  assert.match((await review(soon,'verified')).screening.reason,/at least 7 days/)
+  let after=await h.state()
+  for(const [q,reason] of [[blocked,/Overlaps Vrbo stay/],[unverified,/Guest verification is unknown/]]){
+   assert.equal(q.screening.outcome,'staff_review');assert.match(q.screening.reason,reason)
+   const followup=after.threadCases.find(r=>r.id===q.threadId)
+   assert.equal(followup.assigneeId,source.manager.id);assert.equal(followup.status,'open')
+   const inbox=await h.send('/app/inbox?thread='+q.threadId,undefined,source.manager.cookie)
+   assert.equal(inbox.status,200);assert.match(inbox.text,/Needs staff review/);assert.match(inbox.text,reason);assert.match(inbox.text,/Follow-up assigned to InquiryManager/)
+  }
+  const inbox=await h.send('/app/inbox?thread='+eligible.threadId,undefined,h.owner)
+  assert.match(inbox.text,/Qualifies for pre-approval/);assert.match(inbox.text,/Channel outcome unresolved/)
+  const outsider=await h.cmd('member.save',{name:'Other staff',email:'other-inquiry-staff@stay.example',pmsRole:'guest_service',propertyIds:[other.id],actions:['inbox:read','reservations:read'],active:true})
+  await h.cmd('member.invite',{id:outsider.id});const otherCookie=await h.signIn(outsider.email),otherState=await h.state(otherCookie)
+  assert.deepEqual(otherState.inquiryScreeningRules.map(r=>r.propertyId),[other.id])
+  assert.equal(otherState.inquiries.length,0)
+  await h.cmd('thread.accept',{thread:unverified.threadId},source.manager.cookie)
+  await h.cmd('inquiry.screen',{id:unverified.id,revision:unverified.revision})
+  assert.equal((await h.state()).threadCases.find(r=>r.id===unverified.threadId).status,'accepted')
+  await h.cmd('inquiry.screening.save',{...rules,revision:saved.revision,minNights:4})
+  assert.match((await h.send('/app/inbox?thread='+eligible.threadId,undefined,h.owner)).text,/Previous screening: Qualifies for pre-approval/)
+  const rechecked=await h.cmd('inquiry.screen',{id:eligible.id,revision:eligible.revision})
+  assert.equal(rechecked.screening.outcome,'staff_review')
+  await h.restart();after=await h.state()
+  assert.ok(after.inquiries.every(q=>q.status==='inquiry'&&q.deadlineStage==='pending'))
+  assert.equal(after.inquiries.find(q=>q.id===eligible.id).screening.ruleRevision,rechecked.screening.ruleRevision)
+  for(const key of ['bookings','requests','turnovers','codes','channelAgent'])assert.deepEqual(after[key],before[key],key+' stays unchanged')
+ }finally{await h.close()}
+})
