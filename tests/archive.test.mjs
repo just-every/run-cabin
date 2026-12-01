@@ -32,7 +32,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
   try {
     for (const path of [source,restored,erased]) await checkout(path)
     await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'], { cwd:source, env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}, maxBuffer:2e6 })
-    h=await harness({root:source,outbound:archiveEdge})
+    h=await harness({root:source,outbound:archiveEdge,installation:'examples/brightpath-physio'})
     const preview=await h.cmd('import.preview',{csv:'external_id,name,owner_name,owner_email,commission_bps\nhome-one,Temporary property,Temporary host,temporary@stay.example,1500\n'})
     await h.cmd('import.approve',{id:preview.id,fingerprint:preview.fingerprint})
     const p=(await h.state()).properties[0]
@@ -44,6 +44,19 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
+    const clinic=await h.cmd('property.save',{
+     name:'Temporary Leeds clinic',ownerName:'Clinic Facilities',ownerEmail:'facilities@brightpath.example',commissionBps:0,
+    })
+    await h.cmd('home.settings',{propertyId:clinic.id,address:'Leeds',checklist:['Check equipment']})
+    const repair=await h.cmd('task.raise',{
+     propertyId:p.id,title:'Replace the plinth switch',category:'treatment-equipment',blocking:true,
+    })
+    const accepted=await h.cmd('work.accept',{id:repair.id,revision:repair.revision})
+    const completedRepair=await h.cmd('work.complete',{
+     id:repair.id,revision:accepted.revision,checks:['Verify repair'],note:'Switch replaced, awaiting inspection',
+     photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}],
+    })
+    assert.equal(completedRepair.status,'open')
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
@@ -54,7 +67,16 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
+    const restoredRepair=saved.tasks.find(row=>row.id===repair.id)
+    assert.deepEqual(restoredRepair,completedRepair)
+    assert.equal((await h.send('/api/cabin/photos/'+restoredRepair.work.completed.photos[0].id,undefined,signed)).status,200)
+    const register=await h.send('/api/cabin/maintenance.csv?category=treatment-equipment',undefined,signed)
+    assert.equal(register.status,200)
+    assert.match(register.text,/"Replace the plinth switch","treatment-equipment","open","Yes"/)
+    const settingsPage=await h.send('/app/turnovers',undefined,signed)
+    assert.match(settingsPage.text,/<option value="Europe\/London" selected>/)
+    assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)

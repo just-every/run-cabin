@@ -5,10 +5,11 @@ import { propertyTimeZone } from './customization'
 export const ZONES: [string, string][] = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']]
 export const defaultPropertyTimeZone = propertyTimeZone?.id ?? 'America/New_York'
 if (propertyTimeZone) {
- new Intl.DateTimeFormat('en', { timeZone: propertyTimeZone.id })
- const existing = ZONES.find(zone => zone[0] === propertyTimeZone.id)
- if (existing) existing[1] = propertyTimeZone.label
- else ZONES.push([propertyTimeZone.id, propertyTimeZone.label])
+ const { id, label } = propertyTimeZone
+ new Intl.DateTimeFormat('en', { timeZone: id })
+ const existing = ZONES.find(zone => zone[0] === id)
+ if (existing) existing[1] = label
+ else ZONES.push([id, label])
 }
 export function timeZoneChoices(current: string): [string, string][] {
  return ZONES.some(([id]) => id === current) ? ZONES : [...ZONES, [current, current]]

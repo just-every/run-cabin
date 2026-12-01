@@ -34,6 +34,8 @@ status, blocking flag and report time. Move in accepts property and reservation
 source files and rejects this report. To transfer the full task record,
 including the stored category key and inspection evidence, use
 [`rer export` and `rer import`](backup.md).
+Apply the same customization to the destination checkout to restore the
+configured labels and defaults alongside those records.
 
 The inspection default applies when work is first raised. Existing work keeps
 its recorded inspection settings. A manager can adjust the inspector in work

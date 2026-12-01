@@ -34,9 +34,10 @@ blue accent. RER_SITE is the seed’s marketing and documentation server.
 3. Filter by **Treatment equipment** and select **Download tasks (CSV)**. The
    CSV has the same matching rows and includes their clinic and equipment
    category. Clear the filter to download the full register your role can see.
-4. Expand the blocking task and accept the work. Complete its checklist, write
-   a brief repair note and attach a photo of the equipment. The task stays open
-   until the designated inspector accepts the work. In this example the
+4. Find the blocking task and select **Accept work**, then open **Complete
+   work with evidence**. Tick the checklist, write a brief repair note and
+   attach a photo of the equipment. The task stays open until the designated
+   inspector selects **Record inspection** with an acceptance decision. The
    installation owner is the facilities lead and defaults to inspector. A
    manager can choose another active inspector in **Work order settings**
    before acceptance.
