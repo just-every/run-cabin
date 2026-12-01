@@ -5,12 +5,12 @@ import { harness } from './harness.mjs'
 
 const day=n=>homeDay(n, 'America/New_York')
 const allocation={commissionBase:'rent',fixedFeeCents:0,reserveBps:1000,ownerUseCleaningCents:0,passThrough:'owner',taxExpense:'owner',owners:[{name:'Morgan',email:'morgan@stay.example',bps:10000}],mapping:{owner:'Owner payable',manager:'Management revenue',reserve:'Owner reserve',tax:'Tax payable',vendor:'Vendor payable',reviewedBy:'Pat Accountant'}}
-async function setup(h,preceding=false){
+async function setup(h,preceding=false,cleaningCents=0){
  const home=await h.cmd('property.save',{name:'Fernwood',ownerName:'Morgan',ownerEmail:'morgan@stay.example',commissionBps:2000}),cleaner=await h.person('Casey')
  await h.cmd('property.terms',{propertyId:home.id,propertyRevision:home.revision,effectiveFrom:day(-30),ownerName:home.ownerName,ownerEmail:home.ownerEmail,commissionBps:2000,terms:'Signed management agreement',allocation})
  await h.cmd('ledger.configure',{propertyId:home.id,legalEntity:'Fernwood trust'})
  await h.cmd('cleaner.capacity',{memberId:cleaner.id,homeBase:'100 Main Street',timeZone:'America/New_York',availableFrom:'06:00',dailyJobs:4,dailyMinutes:600})
- const settings=await h.cmd('home.settings',{propertyId:home.id,address:'18 Fernwood Lane',timeZone:'America/New_York',checkInTime:'16:00',checkOutTime:'10:00',cleanerId:cleaner.id,checklist:['Inspect'],photosRequired:1,dispatch:{templateName:'Inspect and clean',instructions:'Complete before arrival',durationMinutes:120,rateCents:0,startOffsetMinutes:0,finishBeforeMinutes:0,approvedCleanerIds:[cleaner.id],offerCount:1,responseMinutes:120,reminderMinutes:30,escalationMinutes:60}})
+ const settings=await h.cmd('home.settings',{propertyId:home.id,address:'18 Fernwood Lane',timeZone:'America/New_York',checkInTime:'16:00',checkOutTime:'10:00',cleanerId:cleaner.id,checklist:['Inspect'],photosRequired:1,dispatch:{templateName:'Inspect and clean',instructions:'Complete before arrival',durationMinutes:120,rateCents:cleaningCents,startOffsetMinutes:0,finishBeforeMinutes:0,approvedCleanerIds:[cleaner.id],offerCount:1,responseMinutes:120,reminderMinutes:30,escalationMinutes:60}})
  await h.cmd('home.drive',{propertyId:home.id,revision:settings.revision,from:'base:'+cleaner.id,minutes:10})
  if(preceding)await h.cmd('reservation.create',{propertyId:home.id,method:'phone',channel:'direct',sourceId:'PRECEDING',guestName:'Prior Guest',start:day(1),end:day(3),rentCents:40000,policyName:'Full refund',retainedBps:0,noShowBps:10000})
  let booking=await h.cmd('reservation.create',{propertyId:home.id,method:'phone',channel:'direct',sourceId:'PHONE-PROMOTION',guestName:'Megan Ortiz',guestEmail:'megan@stay.example',start:day(3),end:day(5),rentCents:40000,taxCents:4000,policyName:'Full refund',retainedBps:0,noShowBps:10000})
@@ -25,6 +25,91 @@ async function setup(h,preceding=false){
 }
 const current=async(h,id)=>(await h.state()).promotions.offers.find(o=>o.id===id)
 async function send(h,o){await h.cmd('promotion.send',{id:o.id,revision:o.revision,confirm:'yes'});return current(h,o.id)}
+
+test('AGENT-004: gap-night recommendations show net and live blockers and approval creates one unsent draft',async()=>{
+ const h=await harness()
+ try{
+  const {home,booking,cleaner}=await setup(h,false,3500)
+  const configured=await h.cmd('direct.configure',{propertyId:home.id,enabled:false,slug:'fernwood',description:'A private woodland home',nightlyCents:20000,cleaningCents:5000,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'State tax',taxBps:1000,countyTaxLabel:'',countyTaxBps:0,agreement:'Quiet hours after 10 pm.'})
+  const nextStay={propertyId:home.id,method:'phone',channel:'direct',sourceId:'NEXT-STAY',guestName:'Next Guest',start:day(6),end:day(8),rentCents:40000,policyName:'Full refund',retainedBps:0,noShowBps:10000}
+  const command='promotion.recommendation.approve'
+  const staff=await h.cmd('member.save',{name:'Fernwood manager',email:'manager@stay.example',pmsRole:'manager',active:true,propertyIds:[home.id],actions:['finance:read','reservations:read',command]})
+  await h.cmd('member.invite',{id:staff.id})
+  const managerCookie=await h.signIn(staff.email)
+  const other=await h.cmd('property.save',{name:'Another home',ownerName:'Morgan',ownerEmail:'morgan@stay.example',commissionBps:2000})
+  const otherBooking=await h.cmd('reservation.create',{...nextStay,propertyId:other.id,sourceId:'OTHER-HOME'})
+  const card=async()=>{
+   const response=await h.send('/app/direct',undefined,managerCookie)
+   assert.equal(response.status,200)
+   assert.match(response.text,/Gap-night recommendations/)
+   assert.ok(!response.text.includes(otherBooking.id))
+   const markup=response.text.match(new RegExp(`<article class="record" data-gap-booking="${booking.id}">[\\s\\S]+?</article>`))?.[0]
+   assert.ok(markup,'original stay recommendation appears on Direct bookings')
+   return markup
+  }
+  const inputFrom=markup=>{
+   assert.match(markup,/Approve as unsent draft/)
+   const revision=markup.match(/name="revision" value="([a-f0-9]+)"/)?.[1]
+   assert.ok(revision,'approval carries the reviewed recommendation revision')
+   return {bookingId:booking.id,revision,confirm:'yes'}
+  }
+  const initial=await card()
+  assert.match(initial,/Estimated owner net <strong>\$115\.00/)
+  const input=inputFrom(initial)
+  await h.cmd(command,{...input,bookingId:otherBooking.id},managerCookie,404)
+  await h.cmd(command,input,cleaner.cookie,403)
+
+  const next=await h.cmd('reservation.create',{...nextStay,arrivalTime:'11:00'})
+  const acceptMovedWindow=async()=>{
+   const job=(await h.state()).turnovers.find(t=>t.bookingId===booking.id&&t.status==='unassigned')
+   if(job)await h.cmd('turnover.accept',{id:job.id,revision:job.revision,offerId:job.dispatch.offers.find(o=>o.status==='pending').id},cleaner.cookie)
+  }
+  await acceptMovedWindow()
+  const cleaning=await card()
+  assert.match(cleaning,/Blocked<\/strong> · Offer conflicts with cleaning/)
+  assert.match(cleaning,/Estimated owner net <strong>\$115\.00/)
+  assert.doesNotMatch(cleaning,/Approve as unsent draft/)
+  assert.match((await h.cmd(command,input,managerCookie,409)).error,/Offer conflicts with cleaning/)
+  await h.cmd('booking.details',{id:next.id,revision:next.revision,guestName:next.guestName,arrivalTime:'16:00'})
+  await acceptMovedWindow()
+  const hold=await h.cmd('reservation.request',{propertyId:home.id,channel:'direct',kind:'block',start:day(5),end:day(6),note:'Reserved for maintenance'})
+  const inventory=await card()
+  assert.match(inventory,/Blocked<\/strong> · These nights are no longer available/)
+  assert.doesNotMatch(inventory,/Approve as unsent draft/)
+  assert.match((await h.cmd(command,input,managerCookie,409)).error,/no longer available/)
+  const block=(await h.state()).bookings.find(b=>b.id===hold.bookingId)
+  await h.cmd('reservation.cancel',{id:block.id,revision:block.revision})
+  await acceptMovedWindow()
+
+  await h.cmd('direct.rate.save',{propertyId:home.id,revision:configured.revision,start:day(5),end:day(6),weekday:'all',nightlyCents:25000})
+  assert.match((await h.cmd(command,input,managerCookie,409)).error,/revision changed/)
+  assert.deepEqual((await h.state()).promotions.offers,[])
+  const reviewed=await card()
+  assert.match(reviewed,/Estimated owner net <strong>\$155\.00/)
+  const approval=inputFrom(reviewed)
+  const action=reviewed.match(/<form method="post" action="([^"]+)"/)?.[1].replaceAll('&amp;','&')
+  assert.ok(action)
+  const before=await h.state()
+  const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:managerCookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(approval).toString()})
+  assert.equal(response.status,200)
+  assert.match(await response.text(),/Gap-night offer saved as an unsent draft/)
+  await h.restart()
+  assert.match((await h.cmd(command,approval,managerCookie,409)).error,/An offer for this night already exists/)
+  const after=await h.state(),[draft]=after.promotions.offers
+  assert.equal(after.promotions.offers.length,1)
+  assert.equal(draft.status,'draft')
+  assert.equal(draft.bookingId,booking.id)
+  assert.equal(draft.target.end,day(6))
+  assert.equal(draft.amountCents,27500)
+  assert.equal(draft.costCents,3500)
+  assert.equal(draft.netCents,15500)
+  assert.equal(draft.sentAt,undefined)
+  assert.equal(draft.messageId,undefined)
+  assert.equal(draft.holdId,undefined)
+  assert.deepEqual(after.bookings,before.bookings)
+  assert.deepEqual(after.messages.filter(m=>m.bookingId===booking.id),before.messages.filter(m=>m.bookingId===booking.id))
+ }finally{await h.close()}
+})
 
 test('WEB-005: signed gap supplement survives restart, applies once to the original stay, access, cleaner plan, balance and owner ledger, then refunds under its policy',async()=>{
  let session,paid=false,checkoutCalls=0,refundCalls=0,refund

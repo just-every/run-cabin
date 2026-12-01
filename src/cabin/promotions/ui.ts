@@ -1,5 +1,5 @@
-import { h, form, hidden, field, panel, money } from '../ui/shared'
-import type { PromotionPolicy } from './types'
+import { h, form, hidden, field, panel, money, day, propertyName } from '../ui/shared'
+import { approveGapAction,type GapRecommendation,type PromotionPolicy } from './types'
 const optional=(name:string,label:string,value:unknown='',type='text',attrs='')=>field(name,label,type,String(value??''),attrs).replace(' required>','>')
 const area=(name:string,label:string,value:unknown='')=>`<label>${h(label)}<textarea name="${h(name)}" rows="3">${h(value)}</textarea></label>`
 const dollars=(key:string,label:string,cents=0)=>field(key.replace('Cents','Dollars'),label+' · USD','number',(cents/100).toFixed(2),'min="0" step="0.01"')
@@ -16,6 +16,17 @@ function createForm(s:any){
  if(!bookings.length)return '<p>Create a priced reservation before preparing a paid stay offer.</p>'
  const choose=`<label>Original stay<select name="booking" required>${bookings.map((b:any)=>`<option value="${h(b.id+'|'+b.revision)}">${h(b.guestName??b.summary)} · ${h(s.properties.find((p:any)=>p.id===b.propertyId)?.name)} · ${h(b.start)} → ${h(b.end)}</option>`).join('')}</select></label>`
  return `<details><summary>Prepare a stay offer</summary><p>Verify the guest contact and offers consent in Guests, review the owner agreement and ledger, and assign the cleaner’s route/capacity before sending. The same conditions are checked before payment.</p>${form('promotion.create','direct',choose+`<label>Offer type<select name="kind"><option value="gap">Add gap nights</option><option value="early">Early check-in</option><option value="late">Late checkout</option><option value="extra">Paid extra</option></select></label>`+field('title','Offer name')+area('description','Service and eligibility terms')+optional('end','New checkout date (gap nights only)','','date')+optional('time','Offered arrival or departure time (early/late only)','','time')+dollars('baseCents','Price before coupon and tax')+dollars('costCents','Incremental cleaner or service cost')+optional('coupon','Coupon code (optional)')+field('quantity','Extra quantity','number','1','min="1" max="1000"')+field('expiresAt','Offer expires at · UTC','datetime-local','','step="60"'),'Prepare exact offer')}</details>`
+}
+export function gapRecommendationPanel(s:any) {
+ const candidates:GapRecommendation[]|undefined=s.gapRecommendations
+ if(!candidates)return ''
+ const rows=candidates.map(({bookingId,propertyId,night,end,estimate,revision,reason})=>{
+  const booking=s.bookings.find((b:any)=>b.id===bookingId)
+  const action=revision?form(approveGapAction,'direct',hidden('bookingId',bookingId)+hidden('revision',revision)+hidden('confirm','yes'),'Approve as unsent draft'):''
+  const price=estimate?`<p>Estimated owner net <strong>${money(estimate.netCents)}</strong> · ${money(estimate.amountCents)} guest total incl. tax · ${money(estimate.costCents)} cleaning allowance · ${money(estimate.providerFeeReserveCents)} processor fee budget</p>`:''
+  return `<article class="record" data-gap-booking="${h(bookingId)}"><h3>${h(propertyName(s,propertyId))} · Night of ${h(day(night))}</h3><p><a href="/app/calendar?reservation=${h(bookingId)}">${h(booking?.guestName||booking?.summary||'Original reservation')}</a> · New checkout ${h(day(end))}</p>${price}${reason?`<p><strong>Blocked</strong> · ${h(reason)}</p>`:action}</article>`
+ }).join('')
+ return panel('Gap-night recommendations','<p>One-night extensions for stays checking out in the next 14 days. Prices use saved nightly rates, and owner net includes management commission and estimated costs. Approving saves a draft for review under paid stay offers.</p>'+(rows||'<p>No upcoming stays to extend.</p>'))
 }
 export function promotionPanel(s:any){
  if(!['owner','manager'].includes(s.actor.role)||!s.promotions)return ''

@@ -16,14 +16,33 @@ export function configure(p:Record<string,unknown>, propertyId:string):DirectHom
 export function day(value:unknown):string {
  const v=text(value,'date',10);need(/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v,'Use a valid date as YYYY-MM-DD');return v
 }
+function availableStay(home:DirectHome,held:Booking[],start:string,end:string) {
+ need(!held.some(b=>overlaps(b,{start,end})),'These nights are no longer available. Choose other dates.',409)
+ if(home.preparationNights)need(!held.some(b=>overlaps({start:addDays(b.start.slice(0,10),-home.preparationNights!),end:addDays(b.end.slice(0,10),home.preparationNights!)},{start,end})),`Leave ${home.preparationNights} preparation nights before and after an existing stay.`,409)
+ if(home.minGapNights)for(const b of held){const before=(Date.parse(start)-Date.parse(b.end.slice(0,10)))/86_400_000,after=(Date.parse(b.start.slice(0,10))-Date.parse(end))/86_400_000;need(!(before>0&&before<home.minGapNights)&&!(after>0&&after<home.minGapNights),`These dates leave a gap shorter than ${home.minGapNights} nights. Choose dates next to an existing stay or leave a longer gap.`)}
+}
+function nightlyRate(home:DirectHome,date:string) {
+ const weekday=new Date(date+'T00:00:00Z').getUTCDay()
+ const rate=home.rates?.find(r=>r.start<=date&&date<r.end&&(r.weekday===null||r.weekday===weekday))
+ return {date,amountCents:rate?.nightlyCents??home.nightlyCents}
+}
+export function addedNightRent(home:DirectHome,date:string) {
+ const rate=nightlyRate(home,date)
+ return home.pricing ? calculatePricing(home,[rate],0).rentCents : rate.amountCents
+}
+export function checkStayExtension(home:DirectHome,data:Capacity & {bookings:Booking[]},booking:Booking,end:string) {
+ const start=booking.start.slice(0,10), checkout=booking.end.slice(0,10)
+ const held=capacityBookings(data,home.propertyId).filter(b=>b.id!==booking.id)
+ // Inventory on the added edge is checked separately from any historical arrival rules.
+ availableStay(home,held.filter(b=>b.end.slice(0,10)>checkout),start,end)
+ need(Date.parse(end)-Date.parse(start)<=home.maxNights*86_400_000,`This home allows at most ${home.maxNights} nights`,409)
+}
 export function quote(home:DirectHome,bookings:Booking[],input:Record<string,unknown>,today:string,offer?:GuestOffer,capacity:Capacity={},channel:PricingChannel='direct'):Quote {
  need(home.cancellationPolicy,'The host must review and save the cancellation policy before accepting new reservations.',409)
  const start=day(input.start),end=day(input.end),guests=integer(Number(input.guests),'Guest count',1,home.maxGuests),nights=(Date.parse(end)-Date.parse(start))/86_400_000
  need(start>=today,'Arrival cannot be in the past');need(start>=addDays(today,home.advanceNoticeDays??0),`This home requires ${home.advanceNoticeDays??0} days of advance notice`);need(start<=addDays(today,home.bookingWindowDays??730),`Choose an arrival within ${home.bookingWindowDays??730} days`);need(end>start,'Checkout must follow arrival');need(nights>=home.minNights,`This home requires at least ${home.minNights} nights`);need(nights<=home.maxNights,`This home allows at most ${home.maxNights} nights`)
- const held=capacityBookings({...capacity,bookings},home.propertyId);need(!held.some(b=>overlaps(b,{start,end})),'These nights are no longer available. Choose other dates.',409)
- if(home.preparationNights)need(!held.some(b=>overlaps({start:addDays(b.start.slice(0,10),-home.preparationNights!),end:addDays(b.end.slice(0,10),home.preparationNights!)},{start,end})),`Leave ${home.preparationNights} preparation nights before and after an existing stay.`,409)
- if(home.minGapNights)for(const b of held){const before=(Date.parse(start)-Date.parse(b.end.slice(0,10)))/86_400_000,after=(Date.parse(b.start.slice(0,10))-Date.parse(end))/86_400_000;need(!(before>0&&before<home.minGapNights)&&!(after>0&&after<home.minGapNights),`These dates leave a gap shorter than ${home.minGapNights} nights. Choose dates next to an existing stay or leave a longer gap.`)}
- const nightlyRates=Array.from({length:nights},(_,i)=>{const date=addDays(start,i),weekday=new Date(date+'T00:00:00Z').getUTCDay(),rate=home.rates?.find(r=>r.start<=date&&date<r.end&&(r.weekday===null||r.weekday===weekday));return {date,amountCents:rate?.nightlyCents??home.nightlyCents}})
+ availableStay(home,capacityBookings({...capacity,bookings},home.propertyId),start,end)
+ const nightlyRates=Array.from({length:nights},(_,i)=>nightlyRate(home,addDays(start,i)))
  const rawExtraGuestCents=Math.max(0,guests-home.includedGuests)*home.extraGuestCents*nights
  const pricing=home.pricing?calculatePricing(home,nightlyRates,rawExtraGuestCents,channel,offer?1000:0):undefined
  const baseRentCents=pricing?.rentBeforeReturningCents??nightlyRates.reduce((sum,r)=>sum+r.amountCents,0),discountCents=pricing?.returningDiscountCents??(offer?Math.floor((baseRentCents*1000+5000)/10000):0),rentCents=pricing?.rentCents??baseRentCents-discountCents,extraGuestCents=pricing?.extraGuestCents??rawExtraGuestCents,cleaningCents=pricing?.cleaningCents??home.cleaningCents,base=rentCents+extraGuestCents+cleaningCents

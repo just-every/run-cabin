@@ -13,7 +13,7 @@ import { channelAgentCommand } from './channel-agent/commands'
 import { runnerOperation,evidence } from './channel-agent/runner'
 import { promotionRows } from './promotions/store'
 import { unseal } from './seal'
-import type { PromotionOffer } from './promotions/types'
+import { approveGapAction,type PromotionOffer } from './promotions/types'
 import { promotionCommand } from './promotions/commands'
 import { promotionGuestResponse } from './promotions/guest'
 import { lifecyclePreferences } from './inbox/preferences'
@@ -87,6 +87,7 @@ function savedMessage(name:string|null,who:Actor,state:any,record:string|null){
  return undefined
 }
 function actionMessage(name:string,result:any,local:boolean,state:any){
+ if(name===approveGapAction)return 'Gap-night offer saved as an unsent draft under Promotions and paid stay offers.'
  if(name.startsWith('financeCase.'))return 'Financial case updated. Review its source records, missing evidence and exact correction below; no funds were sent.'
  if(name==='question.investigate')return 'Investigation approved and assigned. Open the task below to follow its outcome.'
  if(name==='privacy.review')return 'Erasure review saved. Read the exact retention holds and external deletion steps before confirming below.'
@@ -243,7 +244,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    const artifact=path.match(/^\/api\/cabin\/report-artifacts\/([\w-]+)$/)
    if(artifact){const file=await downloadReportArtifact(env.DB,who,artifact[1]);return new Response(file.content,{headers:{...headers,'content-type':file.contentType,'content-disposition':`attachment; filename="${file.filename}"`}})}
    if(path==='/api/cabin/reports.json'||path==='/api/cabin/reports.csv'){const report=await readReport(env.DB,who,url.searchParams);return path.endsWith('.json')?json(report):new Response(reportCsv(report),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="cabin-report.csv"'}})}
-   if(pages.has(path)){const pagePath=path==='/app'&&who.role!=='cleaner'?'/app/calendar':path,page=['/app/calendar','/app/inbox','/app/reports'].includes(pagePath)?await readPageData(env.DB,who,pagePath,url):undefined,state={...await snapshot(env,who,page),...(page?Object.fromEntries(Object.entries(page).filter(([key])=>key!=='data')):{})},identity=path==='/app/signin'?await signInSettings(request,original):undefined;return renderApp(state,path,{identity,reportSharing:path==='/app/reports'?await reportSharingState(env.DB,who):undefined,report:path==='/app/reports'?await readReport(env.DB,who,url.searchParams):undefined,activity:path==='/app/activity'?await history(env.DB,who,url.searchParams):undefined,activityParams:url.searchParams,from:url.searchParams.get('from'),days:url.searchParams.get('days'),home:url.searchParams.get('home'),channel:url.searchParams.get('channel'),reservation:url.searchParams.get('reservation'),request:url.searchParams.get('request'),thread,message:savedMessage(url.searchParams.get('done'),who,state,url.searchParams.get('record'))})}
+   if(pages.has(path)){const pagePath=path==='/app'&&who.role!=='cleaner'?'/app/calendar':path,page=['/app/calendar','/app/inbox','/app/reports'].includes(pagePath)?await readPageData(env.DB,who,pagePath,url):undefined,state={...await snapshot(env,who,page,path==='/app/direct'),...(page?Object.fromEntries(Object.entries(page).filter(([key])=>key!=='data')):{})},identity=path==='/app/signin'?await signInSettings(request,original):undefined;return renderApp(state,path,{identity,reportSharing:path==='/app/reports'?await reportSharingState(env.DB,who):undefined,report:path==='/app/reports'?await readReport(env.DB,who,url.searchParams):undefined,activity:path==='/app/activity'?await history(env.DB,who,url.searchParams):undefined,activityParams:url.searchParams,from:url.searchParams.get('from'),days:url.searchParams.get('days'),home:url.searchParams.get('home'),channel:url.searchParams.get('channel'),reservation:url.searchParams.get('reservation'),request:url.searchParams.get('request'),thread,message:savedMessage(url.searchParams.get('done'),who,state,url.searchParams.get('record'))})}
    if(path==='/api/cabin/access'){need(!who.isAgent,'A human access grant is required',403);const data=await snapshot(env,who);await record(env.DB,who,'human.access.read',{kind:'codes',result:'requested'});await assertLive(env.DB,who);return json(accessDetails(data))}
    if(path==='/api/cabin/state'||path==='/api/cabin/agent/context')return json(ordinaryState(await snapshot(env,who)))
    if(path.startsWith('/api/cabin/privacy/'))return await privacyDownload(env.DB,who,path)??json({error:'Not found'},404)
@@ -266,7 +267,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
-   const state=await snapshot(env,who);return renderApp(state,back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),result,thread})
+   const state=await snapshot(env,who,undefined,back==='/app/direct');return renderApp(state,back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),result,thread})
   }else if(path==='/api/cabin/command'||path==='/api/cabin/agent/command'){
    const body=await inputBody(request);need(typeof body.name==='string'&&body.input&&typeof body.input==='object'&&!Array.isArray(body.input),'Provide a command name and input object')
    const result=await execute(request,env,who,body.name,body.input as Record<string,unknown>)
@@ -277,7 +278,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   const status=Number((error as any)?.status)||500,message=(error as any)?.status?(error as Error).message:'Could not complete this request. Refresh and try again.'
   if(who&&request.method==='POST'){try{await assertLive(env.DB,who);await record(env.DB,who,'command.denied',{result:status===403?'denied':'refused'})}catch{}}
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
-  if(path==='/app/action'&&who){try{return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
+  if(path==='/app/action'&&who){try{return await renderApp(await snapshot(env,who,undefined,back==='/app/direct'),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
   return json({error:message},status)
  }

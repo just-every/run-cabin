@@ -28,3 +28,10 @@ export interface PromotionOffer {
  refund?:{amountCents:number;retainedCents:number;reason:string;requestedAt?:string;providerId?:string;
  status:'due'|'requested'|'uncertain'|'pending'|'succeeded'|'failed';completedAt?:string};
 }
+export type PreparedPromotion = Omit<PromotionOffer,'tokenHash'|'tokenSealed'>
+export const approveGapAction = 'promotion.recommendation.approve'
+export interface GapRecommendation {
+ bookingId:string; propertyId:string; night:string; end:string
+ estimate?:{amountCents:number; costCents:number; providerFeeReserveCents:number; netCents:number}
+ revision?:string; reason?:string
+}

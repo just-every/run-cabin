@@ -10,6 +10,7 @@ import { projectState } from './permissions/projection'
 import { expireQuotes } from './reservations/quotes'
 import { agentState } from './channel-agent/store'
 import { promotionState } from './promotions/store'
+import { gapRecommendations } from './promotions/recommendations'
 import { issueCommand } from './issues/commands'
 import { secureAccount } from './connections/credentials'
 import { paymentBalances } from './reservations/balances'
@@ -59,7 +60,7 @@ if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
  for(const handler of [inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
  need(false,'Unknown command',404)
 }
-export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]}){
+export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]},includeGapRecommendations=false){
  await assertLive(env.DB,actor);const data=page?.data??await load(env.DB)
  if(actor.role==='cleaner'){data.guestPortalLinks=[];data.staffQuotes=[];data.inquiries=[];
   data.statementSchedules=[];
@@ -90,7 +91,8 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
  return {channelAgent:actor.role==='owner'&&!actor.isAgent?await agentState(env.DB):{accounts:[],profiles:[],actions:[]},promotions:await promotionState(env.DB,actor),privacy:await privacyState(env.DB,actor),restore:await restoreState(env.DB,actor),sharing:await sharingState(env,actor),taxes:await taxState(env.DB,actor),ownerOperations:await ownerOperationsState(env.DB,actor),...guestState(data,actor),ledger:await ledgerState(env.DB,actor),trustBank:await bankState(env.DB,actor),financialExceptions:await Promise.all((await caseState(env.DB,actor)).map(async row=>({...row,evidence:await caseEvidence({db:env.DB,data,before:data,actor,queries:[],now:new Date().toISOString(),entityId:null},row)}))),qbo:await qboState(env,actor),books:actor.scope&&!actor.scope.actions.includes('*')?null:await booksState(env,actor),direct:await directState(env,actor),actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},agentKeys:await agentKeys(env,actor),importJobs:await importJobs(env.DB,actor)}
  })()
  data.collectionPlans=[]
- const state={...data,...full,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env)}
+ const gaps=includeGapRecommendations&&'promotions' in full&&full.promotions?await gapRecommendations(env.DB,actor,data,full.direct.homes,full.direct.stays,full.promotions.policies):undefined
+ const state={...data,...full,gapRecommendations:gaps,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env)}
  await assertLive(env.DB,actor);return projectState(state,actor)
 }
 /** A completed turnover's cover photo, or any photo by id: owners and managers, the turnover's cleaner once it is done, a task's assignee or reporter. */

@@ -1,6 +1,6 @@
 import { pricingSettings,pricingPreview,priceDetails } from '../pricing/ui'
 import { collectionPanel,manualReceiptPanel } from '../direct/collection-ui'
-import { promotionPanel } from '../promotions/ui'
+import { gapRecommendationPanel,promotionPanel } from '../promotions/ui'
 import { websiteEditor } from '../website/ui'
 import { verificationPolicyFields,verificationQueue } from '../verification/ui'
 import { agreementPanel } from '../agreements/ui'
@@ -123,6 +123,7 @@ export function direct(state: any,result?:any) {
   const stays = [...state.direct.stays].sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))
   return heading('Direct bookings', 'Your homes, booked directly', 'Publish booking rules, review guest agreements and payment status, and manage damage deposits and tax filing evidence.')
     + websiteEditor(state.direct.site??null,state)
+    + gapRecommendationPanel(state)
     + promotionPanel(state)
     + stripeSetup(state)
     + collectionPanel(state)
