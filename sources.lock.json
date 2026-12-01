@@ -6400,7 +6400,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "7e2e9bde2abad3220f16d166ccd2754d1915c0f51bbb2953147c8c07c2066734",
+      "sha256": "abbfecd00921624c29f78970a1effc1bc8ad227134e952e8c2354a8c6a5f3e9e",
       "executable": false
     },
     "tests/audit.test.mjs": {
@@ -6808,7 +6808,7 @@
       "executable": false
     },
     "tests/quotes-archive.test.mjs": {
-      "sha256": "4498ebda4b538d55da6375d7a21d7788d92e22227092546ac9de1ce35d7e6745",
+      "sha256": "ce090a43444577153a68da7b07f5fc07cbb49dc4bc6c2b0748042e39c96390eb",
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
