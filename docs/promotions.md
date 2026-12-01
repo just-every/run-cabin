@@ -8,7 +8,9 @@ The implementation extends an existing priced reservation. It supports paid gap-
 
 Open **Direct bookings → Gap-night recommendations**. Cabin looks one night beyond each priced stay checking out within 14 days. The estimate uses the home's saved nightly rate, including dated rates and direct pricing adjustments. It applies the promotion tax and frozen management terms, budgets one configured turnover rate for cleaning, and subtracts the policy's processor fee budget from owner net.
 
-The owner or a manager with finance access and the recommendation approval grant can review the estimate for homes they manage. Cabin checks shared inventory, preparation and gap rules, maximum stay length, and the assigned cleaner's route, work window, and daily capacity. **Approve as unsent draft** rechecks current eligibility and the reviewed terms. Open the draft under **Promotions and paid stay offers** for the separate send approval.
+The owner or a manager with finance and reservation read access and the recommendation approval grant can review the estimate for homes they manage. Cabin checks shared inventory, preparation and gap rules, maximum stay length, the assigned cleaner’s route, work window and daily capacity, and the home’s minimum owner contribution. **Approve as unsent draft** rechecks current eligibility and the reviewed terms. A person with permission to send offers can review and email the draft under **Promotions and paid stay offers**. Cabin rechecks the current stay rules before sending and again at guest checkout.
+
+Installation archives retain the saved draft’s price, terms and approved recommendation revision. Export removes private offer and checkout links and marks restored offers inactive.
 
 ## Persistent records and authorization
 

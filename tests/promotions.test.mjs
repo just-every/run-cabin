@@ -2,6 +2,7 @@ import { homeDay } from './home-calendar.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
+import { exportRow } from '../src/cabin/archive/transform.mjs'
 
 const day=n=>homeDay(n, 'America/New_York')
 const allocation={commissionBase:'rent',fixedFeeCents:0,reserveBps:1000,ownerUseCleaningCents:0,passThrough:'owner',taxExpense:'owner',owners:[{name:'Morgan',email:'morgan@stay.example',bps:10000}],mapping:{owner:'Owner payable',manager:'Management revenue',reserve:'Owner reserve',tax:'Tax payable',vendor:'Vendor payable',reviewedBy:'Pat Accountant'}}
@@ -27,7 +28,13 @@ const current=async(h,id)=>(await h.state()).promotions.offers.find(o=>o.id===id
 async function send(h,o){await h.cmd('promotion.send',{id:o.id,revision:o.revision,confirm:'yes'});return current(h,o.id)}
 
 test('AGENT-004: gap-night recommendations show net and live blockers and approval creates one unsent draft',async()=>{
- const h=await harness()
+ let checkoutCalls=0
+ const h=await harness({auth:{STRIPE_TEST_SECRET_KEY:'sk_test_fixture'},outbound:async request=>{
+  assert.equal(new URL(request.url).pathname,'/v1/checkout/sessions')
+  assert.equal(request.method,'POST')
+  checkoutCalls++
+  return Response.json({id:'cs_gap_recommendation',url:'https://checkout.stripe.com/c/pay/cs_gap_recommendation'})
+ }})
  try{
   const {home,booking,cleaner}=await setup(h,false,3500)
   const homeConfig={propertyId:home.id,enabled:false,slug:'fernwood',description:'A private woodland home',nightlyCents:20000,cleaningCents:5000,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'State tax',taxBps:1000,countyTaxLabel:'',countyTaxBps:0,agreement:'Quiet hours after 10 pm.'}
@@ -95,8 +102,16 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
   assert.deepEqual((await h.state()).promotions.offers,[])
   const reviewed=await card()
   assert.match(reviewed,/Estimated owner net <strong>\$155\.00/)
-  const approval=inputFrom(reviewed)
-  const action=reviewed.match(/<form method="post" action="([^"]+)"/)?.[1].replaceAll('&amp;','&')
+  const policy=(await h.state()).promotions.policies.find(p=>p.propertyId===home.id)
+  const raised=await h.cmd('promotion.configure',{...policy,minimumNetCents:16000,confirm:'yes'})
+  const belowFloor=await card()
+  assert.match(belowFloor,/Estimated owner net <strong>\$155\.00/)
+  assert.match(belowFloor,/below the home’s minimum net contribution/)
+  assert.doesNotMatch(belowFloor,/Approve as unsent draft/)
+  await h.cmd('promotion.configure',{...policy,revision:raised.revision,confirm:'yes'})
+  const eligible=await card()
+  const approval=inputFrom(eligible)
+  const action=eligible.match(/<form method="post" action="([^"]+)"/)?.[1].replaceAll('&amp;','&')
   assert.ok(action)
   const before=await h.state()
   const submit=async()=>{
@@ -122,14 +137,30 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
   assert.equal(draft.holdId,undefined)
   assert.deepEqual(after.bookings,before.bookings)
   assert.deepEqual(after.messages.filter(m=>m.bookingId===booking.id),before.messages.filter(m=>m.bookingId===booking.id))
+  const raw=await h.db.prepare('SELECT kind,data FROM cb_records WHERE id=?').bind(draft.id).first()
+  const archived=JSON.parse(exportRow('cb_records',raw).data)
+  assert.deepEqual(archived,{...JSON.parse(JSON.stringify(draft)),restorePaused:true,tokenHash:null})
 
   const sendInput={id:draft.id,revision:draft.revision,confirm:'yes'}
   await h.cmd('promotion.send',sendInput,managerCookie,403)
   const restricted=await h.cmd('direct.configure',{...homeConfig,revision:priced.revision,maxNights:2})
   assert.match((await h.cmd('promotion.send',sendInput,h.owner,409)).error,/at most 2 nights/)
   assert.equal((await current(h,draft.id)).status,'draft')
-  await h.cmd('direct.configure',{...homeConfig,revision:restricted.revision})
-  assert.equal((await h.cmd('promotion.send',sendInput)).status,'sent')
+  const reopened=await h.cmd('direct.configure',{...homeConfig,revision:restricted.revision})
+  const sent=await h.cmd('promotion.send',sendInput)
+  assert.equal(sent.status,'sent')
+  const preview=await h.send('/api/cabin/promotions/'+draft.id+'/preview',undefined,h.owner)
+  assert.equal(preview.status,303)
+  const guestPath=preview.headers.get('location')
+  const acceptance={action:'accept',signature:booking.guestName,consent:'yes'}
+  const shortened=await h.cmd('direct.configure',{...homeConfig,revision:reopened.revision,maxNights:2})
+  const refused=await h.send(guestPath,acceptance)
+  assert.equal(refused.status,409)
+  assert.match(refused.value.error,/at most 2 nights/)
+  assert.equal(checkoutCalls,0)
+  await h.cmd('direct.configure',{...homeConfig,revision:shortened.revision})
+  assert.equal((await h.send(guestPath,acceptance)).status,200)
+  assert.equal(checkoutCalls,1)
  }finally{await h.close()}
 })
 

@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "68a76153b28a5c5b1736363b16b25dfdd01d4317d20cea579d3d24c979faa573",
+      "sha256": "5d1c5f65fdb1936e045e4ae5f60d0ab3a9e0b0050dfa9aa3cdd49fd88201f62f",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5ee154c5d29ec05766a3bc5935106c1006df6bf3ab29a506917844c4697ade64",
+      "sha256": "8d200673603ec415f84219648b06aba06b2569d5e8ed837b5cbc48f759019a2e",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "5c1b047143d1f685c7750ce40dd591a9e57202a29152260035ae211d1e660aba",
+      "sha256": "536682889127f10290f113596a5a703759633a3e6438f995feead89d7169729d",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "docs/promotions.md": {
-      "sha256": "baa1ff3a7a415e7d13a47d5f9185fa36f440c2702af6ecc3ba6bf0820a78021d",
+      "sha256": "022ed473cf54713db6b8121b9da0deeb259672678d6648066e7328b2b04fad61",
       "executable": false
     },
     "docs/properties.md": {
@@ -3124,11 +3124,11 @@
       "executable": false
     },
     "src/cabin/promotions/draft.ts": {
-      "sha256": "7aaab80ead130a92e7c7234b35e3aeeb44616a8c5414fd5579b278737e057f70",
+      "sha256": "ab360462b55342e97775add631794fcc05d4d21a8aa3d11772f4d18b847dd7af",
       "executable": false
     },
     "src/cabin/promotions/eligibility.ts": {
-      "sha256": "3619fc7654aed8100d49aadca1633a69c5cd1aae9ae02393de06bcd09ce46ed2",
+      "sha256": "3faeaf3e78d953e320d8d0bb2638a2598421adbb934cf3e36de0820da56a97d3",
       "executable": false
     },
     "src/cabin/promotions/guest.ts": {
@@ -3168,7 +3168,7 @@
       "executable": false
     },
     "src/cabin/promotions/ui.ts": {
-      "sha256": "649bb27b17dac7ebfd7f815a1e5fbc3cb1275a65d67facc3095691e465da6194",
+      "sha256": "f3f1b5bd183560f3f213a09582629895ed4bba0beb50846e1e752a563b93f000",
       "executable": false
     },
     "src/cabin/properties/profile.ts": {
@@ -6512,7 +6512,7 @@
       "executable": false
     },
     "tests/promotions.test.mjs": {
-      "sha256": "e41c2cb137e5ce937a362cced1a13814d58797f8d733229373e7347c507ec507",
+      "sha256": "8437d35b4f1073c38b568cab25386b7a2be11bb56ab841816eda93c6c1646a8d",
       "executable": false
     },
     "tests/property-register.test.mjs": {

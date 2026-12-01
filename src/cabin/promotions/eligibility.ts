@@ -36,9 +36,12 @@ export function allocation(c:Context,b:Booking,base:number,tax:number,cost:numbe
  terms.allocation={...model,fixedFeeCents:0}
  const parts=revenueParts(terms,base+tax,0,base,0,tax)
  const net=parts.reduce((n,p)=>n+p.payableCents+p.reserveCents,0)-cost-p.providerFeeReserveCents
- need(net>=p.minimumNetCents,'This offer is below the home’s minimum net contribution',409)
- const costs=splitCents(cost,parts.map(part=>part.shareBps));for(const [i,part] of parts.entries()){part.expenseCents=costs[i];part.payableCents-=costs[i];need(part.payableCents>=0,'Incremental service cost exceeds an owner’s allocation',409)}
+ const costs=splitCents(cost,parts.map(part=>part.shareBps));for(const [i,part] of parts.entries()){part.expenseCents=costs[i];part.payableCents-=costs[i]}
  return {parts,netCents:net,managementRevision:JSON.stringify(allocationTerms(c.data,b))}
+}
+export function requireContribution(calculated:ReturnType<typeof allocation>,p:PromotionPolicy){
+ need(calculated.netCents>=p.minimumNetCents,'This offer is below the home’s minimum net contribution',409)
+ need(calculated.parts.every(part=>part.payableCents>=0),'Incremental service cost exceeds an owner’s allocation',409)
 }
 export function applyTarget(b:PromotionBooking,o:PreparedPromotion){Object.assign(b,o.target)}
 /** Run the actual turnover planner against the proposed stay, without saving the preview. */
@@ -78,6 +81,7 @@ export async function eligible(c:Context,o:PreparedPromotion,savedPolicy?:Promot
  const guest=guestEligibility(c,b);need(guest.guestId===o.guestId&&guest.email===o.email&&guest.consentBaseline===o.consentBaseline,'Guest identity or consent changed. Prepare a new offer.',409)
  const discount=couponPrice(c,p,b,o.coupon,o.baseCents);need(discount===o.discountCents,'Coupon terms changed',409)
  const calculated=allocation(c,b,o.baseCents-discount,o.taxCents,o.costCents,p)
+ requireContribution(calculated,p)
  need(calculated.managementRevision===o.managementRevision&&JSON.stringify(calculated.parts)===JSON.stringify(o.parts),'Owner allocation changed. Prepare a new offer.',409)
  need(c.data.ledgerSettings.some(s=>s.propertyId===b.propertyId),'Configure the home’s ledger before charging',409)
  need(!(readiness?.periodClosed??await accountingPeriodClosed(c)),'The accounting period is closed',409)
