@@ -66,7 +66,7 @@ function configure(c: Context, task: Task, p: Record<string, unknown>) {
   requiresInspection, inspectorId, recurrenceDays: integer(Number(p.recurrenceDays ?? old?.recurrenceDays ?? 0), 'Recurrence days', 0, 365), spendLimitCents,
   ownerTerms: old?.ownerTerms ?? ownerTerms(c, task, dueDate),
  }
- if ('category' in p) {
+ if ('category' in p && p.category !== old?.category) {
   const category = readTaskCategory(p.category)
   if (category) work.category = category
   else delete work.category

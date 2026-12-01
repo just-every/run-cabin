@@ -4,9 +4,14 @@ import { propertyTimeZone } from './customization'
 // 'YYYY-MM-DDTHH:MM' at the home, with the home's IANA time zone beside them.
 export const ZONES: [string, string][] = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']]
 export const defaultPropertyTimeZone = propertyTimeZone?.id ?? 'America/New_York'
-if (propertyTimeZone && !ZONES.some(([id]) => id === defaultPropertyTimeZone)) {
+if (propertyTimeZone) {
  new Intl.DateTimeFormat('en', { timeZone: propertyTimeZone.id })
- ZONES.push([propertyTimeZone.id, propertyTimeZone.label])
+ const existing = ZONES.find(zone => zone[0] === propertyTimeZone.id)
+ if (existing) existing[1] = propertyTimeZone.label
+ else ZONES.push([propertyTimeZone.id, propertyTimeZone.label])
+}
+export function timeZoneChoices(current: string): [string, string][] {
+ return ZONES.some(([id]) => id === current) ? ZONES : [...ZONES, [current, current]]
 }
 const formats = new Map<string, Intl.DateTimeFormat>()
 function parts(ms: number, zone: string) {

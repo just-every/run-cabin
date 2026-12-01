@@ -1,13 +1,16 @@
 import { form, hidden, h, field, area, manager, memberName, money } from '../ui/shared'
 import { choose, photoInput, photos } from '../ui/ops'
 import { maintenanceSettings } from '../customization'
+import { taskCategoryLabel } from './register'
 
 const taskCategory = maintenanceSettings.category
 const flag=(name:string,label:string,on:boolean)=>`<label class="check"><input type="checkbox" name="${name}" value="on"${on?' checked':''}> ${label}</label>`
 const optional=(name:string,label:string,type='text',value='')=>field(name,label,type,value).replace(' required','')
 export function taskCategoryField(current?: string) {
- if (!taskCategory || (current && !Object.hasOwn(taskCategory.options, current))) return ''
- return choose('category', taskCategory.label, Object.entries(taskCategory.options), current, 'Uncategorised')
+ if (!taskCategory) return ''
+ const choices = Object.entries(taskCategory.options)
+ if (current && !Object.hasOwn(taskCategory.options, current)) choices.push([current, taskCategoryLabel(current)])
+ return choose('category', taskCategory.label, choices, current, 'Uncategorised')
 }
 export function workOrderPanel(s:any,t:any){
  const w=t.work;if(!w)return ''

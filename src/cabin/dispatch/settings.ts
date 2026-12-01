@@ -24,7 +24,7 @@ export function capacityCommand(c: Context, name: string, p: Record<string, unkn
  const old = c.data.cleanerProfiles.find(r => r.id === id)
  if (old) exact(old, p.revision)
  const timeZone = text(p.timeZone, 'home-base time zone', 40), availableFrom = text(p.availableFrom, 'daily start time', 5)
- need(ZONES.some(([z]) => z === timeZone), 'Choose a US time zone')
+ need(timeZone === old?.timeZone || ZONES.some(([z]) => z === timeZone), 'Choose a supported time zone')
  need(/^([01]\d|2[0-3]):[0-5]\d$/.test(availableFrom), 'Enter a daily start time as HH:MM')
  const row: CleanerProfile = { id, revision: newId(), homeBase: text(p.homeBase, 'home-base address', 300), timeZone, availableFrom, dailyJobs: number(p.dailyJobs, 'Daily jobs', 1, 50), dailyMinutes: number(p.dailyMinutes, 'Daily work minutes', 15, 1440) }
  if (old) Object.assign(old, row); else c.data.cleanerProfiles.push(row)

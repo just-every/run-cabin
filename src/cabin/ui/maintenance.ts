@@ -22,10 +22,18 @@ function card(s: any, t: any) {
   ${assign}${workOrderPanel(s,t)}${!manager(s)?`<details><summary>Report another problem</summary>${form('task.raise','maintenance',hidden('sourceTaskId',t.id)+'<label>What is wrong<input name="title" required maxlength="120"></label>'+taskCategoryField()+photoInput('Photos of the problem',1,6),'Report problem','enctype="multipart/form-data" data-photos')}</details>`:''}</article>`
 }
 export function maintenance(s: any, category: string | null = null) {
-  const tasks = filterTasks(s.tasks, category)
+  const allTasks: Task[] = s.tasks
+  const tasks = filterTasks(allTasks, category)
   const open = tasks.filter(t => t.status === 'open').sort((a, b) => Number(b.blocking) - Number(a.blocking) || a.raisedAt.localeCompare(b.raisedAt))
   const closed = tasks.filter(t => t.status === 'closed').sort((a, b) => b.closedAt!.localeCompare(a.closedAt!))
-  if (!manager(s)) return heading('Maintenance', 'Things to fix', 'Tasks assigned to you and the problems you reported. Accept work, complete its checklist with photos and await any required inspection.') + panel('Open', open.map((t: any) => card(s, t)).join('') || empty('Nothing to fix right now.')) + (closed.length ? panel('Closed', closed.map((t: any) => card(s, t)).join('')) : '')
+  const options = new Map(Object.entries(taskCategory?.options ?? {}))
+  for (const task of allTasks) {
+    const id = task.work?.category
+    if (id && !options.has(id)) options.set(id, id)
+  }
+  const search = options.size ? `<form method="get" action="/app/maintenance" class="inline">${choose('category', taskCategory?.label ?? 'Category', [...options], category, 'All categories')}<button type="submit">Filter tasks</button></form>` : ''
+  const clear = category ? '<p><a href="/app/maintenance">Clear category filter</a></p>' : ''
+  if (!manager(s)) return heading('Maintenance', maintenanceSettings.title ?? 'Things to fix', 'Tasks assigned to you, the problems you reported and work you are assigned to inspect. Follow the work order for required evidence and inspection.') + panel('Open', search + clear + (open.map(t => card(s, t)).join('') || empty('No matching open tasks.'))) + (closed.length ? panel('Closed', closed.map(t => card(s, t)).join('')) : '')
   const homes = s.properties.map((p: any) => [p.id, `${p.name}${homeSettings(s, p.id).maintenanceId ? ` · ${memberName(s, homeSettings(s, p.id).maintenanceId!)}` : ''}`] as [string, string])
   const add = s.properties.length ? form('task.raise', 'maintenance',
     choose('propertyId', maintenanceSettings.location ?? 'Home', homes, null, maintenanceSettings.locationPrompt ?? 'Choose a home…', 'required')
@@ -35,14 +43,8 @@ export function maintenance(s: any, category: string | null = null) {
     + choose('assigneeId', 'Assign to', people(s), null, maintenanceSettings.location ? 'The location’s maintenance person' : 'The home’s maintenance person')
     + `<label class="check"><input type="checkbox" name="blocking" value="on" checked> ${h(maintenanceSettings.blockingLabel ?? 'The next guests cannot arrive until this is fixed')}</label>`
     + photoInput('Photos (optional)', 0, 6), 'Add task and email', 'enctype="multipart/form-data" data-photos') : empty(maintenanceSettings.missingLocation ?? 'Add a home first.')
-  const options = new Map(Object.entries(taskCategory?.options ?? {}))
-  for (const task of s.tasks as Task[]) {
-    const id = task.work?.category
-    if (id && !options.has(id)) options.set(id, id)
-  }
-  const search = options.size ? `<form method="get" action="/app/maintenance" class="inline">${choose('category', taskCategory?.label ?? 'Category', [...options], category, 'All categories')}<button type="submit">Filter tasks</button></form>` : ''
   const exportQuery = category ? '?' + new URLSearchParams({ category }).toString() : ''
-  const register = search + `<p><a href="/api/cabin/maintenance.csv${h(exportQuery)}">Download tasks (CSV)</a></p>`
+  const register = search + clear + `<p><a href="/api/cabin/maintenance.csv${h(exportQuery)}">Download tasks (CSV)</a></p>`
   return heading('Maintenance', maintenanceSettings.title ?? 'Broken things become tasks with photos',
     maintenanceSettings.description ?? 'Cleaners report problems from their turnover; you can add one by hand. Each goes to the home’s maintenance person by email, and an open blocking task shows the home as not ready.')
     + `<div class="columns"><div>${panel('Open tasks', register + (open.map(t => card(s, t)).join('') || empty('No open maintenance tasks.')))}</div><div>${panel('Add a task', add)}</div></div>`
