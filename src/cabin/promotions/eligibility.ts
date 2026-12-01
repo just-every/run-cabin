@@ -7,9 +7,11 @@ import { consent,consentBaseline,guestRoot,guestGroup,guestBookings } from '../g
 import { instant } from '../clock'
 import { permitsProperty } from '../permissions/policy'
 import { overlaps } from '../inventory'
+import { checkoutInstant } from '../turnover-window'
 import { allocationTerms } from '../properties/terms'
 import { modelFor,revenueParts,splitCents } from '../finance/allocation-calculation'
-import { stays } from '../direct/store'
+import { checkStayExtension } from '../direct/rules'
+import { homes,stays } from '../direct/store'
 import { unsettled } from '../direct/refund-calculation'
 import { offers,policy } from './store'
 import type { PreparedPromotion,PromotionOffer,PromotionBooking,PromotionPolicy } from './types'
@@ -66,6 +68,12 @@ export async function eligible(c:Context,o:PreparedPromotion,savedPolicy?:Promot
  need(b.revision===o.bookingRevision&&b.propertyId===o.propertyId,'The original stay changed. Prepare a new offer.',409)
  need(!b.lifecycle?.sourceReview&&!b.lifecycle?.sourceConflict,'Reconcile the channel’s source terms before issuing an offer',409)
  need(Date.parse(o.expiresAt)>Date.parse(c.now),'This offer has expired',409)
+ if(o.gapRecommendationRevision){
+  const home=(await homes(c.db)).find(h=>h.propertyId===b.propertyId)
+  need(home,'Save this home’s nightly booking rates before issuing an extension',409)
+  need(Date.parse(o.expiresAt)<=checkoutInstant(homeSettings(c,b.propertyId),b),'The original checkout time changed. Prepare a new offer.',409)
+  checkStayExtension(home,c.data,b,o.target.end,o.holdId)
+ }
  const p=savedPolicy??await policy(c,o.propertyId);need(p.revision===o.policyRevision,'The promotions policy changed. Prepare a new offer.',409)
  const guest=guestEligibility(c,b);need(guest.guestId===o.guestId&&guest.email===o.email&&guest.consentBaseline===o.consentBaseline,'Guest identity or consent changed. Prepare a new offer.',409)
  const discount=couponPrice(c,p,b,o.coupon,o.baseCents);need(discount===o.discountCents,'Coupon terms changed',409)

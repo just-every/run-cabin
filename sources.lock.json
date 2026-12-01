@@ -2320,7 +2320,7 @@
       "executable": false
     },
     "src/cabin/direct/rules.ts": {
-      "sha256": "83b20d7ec21d1044bd1ccb7e720671c1184693068f0e92b582f381288faee4e0",
+      "sha256": "8e2d7db5fa83294354eaf98094c7f529c48e7ad2feb6234c48cebb416c0a990a",
       "executable": false
     },
     "src/cabin/direct/settlement-ledger.ts": {
@@ -3128,7 +3128,7 @@
       "executable": false
     },
     "src/cabin/promotions/eligibility.ts": {
-      "sha256": "a087bb8b05c0eb13b167dcad14b64ba9e8879f7ee7732093e905315f164922d3",
+      "sha256": "3619fc7654aed8100d49aadca1633a69c5cd1aae9ae02393de06bcd09ce46ed2",
       "executable": false
     },
     "src/cabin/promotions/guest.ts": {
@@ -3152,7 +3152,7 @@
       "executable": false
     },
     "src/cabin/promotions/recommendations.ts": {
-      "sha256": "ed4788d5d62887f9aa789f483283f1b33716d2595c40c23a097961d9a019948c",
+      "sha256": "78a3afa51d3017e6ff004a463093fad409309f436326b67396a10f1259d7cd67",
       "executable": false
     },
     "src/cabin/promotions/settlement.ts": {
@@ -3164,11 +3164,11 @@
       "executable": false
     },
     "src/cabin/promotions/types.ts": {
-      "sha256": "99d7c5c95f69184ccae7d9e3af3779a21515703d14421cee40184e7845f15d3d",
+      "sha256": "92d5aafca0e2c9119ae8fa7365d684001b0dcd2e892b2c0b5f6499f376c305ee",
       "executable": false
     },
     "src/cabin/promotions/ui.ts": {
-      "sha256": "2982a266d6373436175d05c498fa307de79e62c5001d77d01d62da48466c17af",
+      "sha256": "649bb27b17dac7ebfd7f815a1e5fbc3cb1275a65d67facc3095691e465da6194",
       "executable": false
     },
     "src/cabin/properties/profile.ts": {
@@ -6512,7 +6512,7 @@
       "executable": false
     },
     "tests/promotions.test.mjs": {
-      "sha256": "8ab52e76c6118f8e7ff080cc09e3f404e37bf6fe3dd64a7693686f8302885594",
+      "sha256": "e41c2cb137e5ce937a362cced1a13814d58797f8d733229373e7347c507ec507",
       "executable": false
     },
     "tests/property-register.test.mjs": {

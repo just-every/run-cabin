@@ -1,4 +1,5 @@
 import { h, form, hidden, field, panel, money, day, propertyName } from '../ui/shared'
+import { hasAction } from '../permissions/policy'
 import { approveGapAction,type GapRecommendation,type PromotionPolicy } from './types'
 const optional=(name:string,label:string,value:unknown='',type='text',attrs='')=>field(name,label,type,String(value??''),attrs).replace(' required>','>')
 const area=(name:string,label:string,value:unknown='')=>`<label>${h(label)}<textarea name="${h(name)}" rows="3">${h(value)}</textarea></label>`
@@ -22,9 +23,11 @@ export function gapRecommendationPanel(s:any) {
  if(!candidates)return ''
  const rows=candidates.map(({bookingId,propertyId,night,end,estimate,revision,reason})=>{
   const booking=s.bookings.find((b:any)=>b.id===bookingId)
+  const guest=h(booking?.guestName||booking?.summary||'Original reservation')
+  const stay=hasAction(s.actor,'calendar:read')?`<a href="/app/calendar?reservation=${h(bookingId)}">${guest}</a>`:guest
   const action=revision?form(approveGapAction,'direct',hidden('bookingId',bookingId)+hidden('revision',revision)+hidden('confirm','yes'),'Approve as unsent draft'):''
   const price=estimate?`<p>Estimated owner net <strong>${money(estimate.netCents)}</strong> · ${money(estimate.amountCents)} guest total incl. tax · ${money(estimate.costCents)} cleaning allowance · ${money(estimate.providerFeeReserveCents)} processor fee budget</p>`:''
-  return `<article class="record" data-gap-booking="${h(bookingId)}"><h3>${h(propertyName(s,propertyId))} · Night of ${h(day(night))}</h3><p><a href="/app/calendar?reservation=${h(bookingId)}">${h(booking?.guestName||booking?.summary||'Original reservation')}</a> · New checkout ${h(day(end))}</p>${price}${reason?`<p><strong>Blocked</strong> · ${h(reason)}</p>`:action}</article>`
+  return `<article class="record" data-gap-booking="${h(bookingId)}"><h3>${h(propertyName(s,propertyId))} · Night of ${h(day(night))}</h3><p>${stay} · New checkout ${h(day(end))}</p>${price}${reason?`<p><strong>Blocked</strong> · ${h(reason)}</p>`:action}</article>`
  }).join('')
  return panel('Gap-night recommendations','<p>One-night extensions for stays checking out in the next 14 days. Prices use saved nightly rates, and owner net includes management commission and estimated costs. Approving saves a draft for review under paid stay offers.</p>'+(rows||'<p>No upcoming stays to extend.</p>'))
 }

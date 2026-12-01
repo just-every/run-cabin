@@ -30,11 +30,11 @@ export function addedNightRent(home:DirectHome,date:string) {
  const rate=nightlyRate(home,date)
  return home.pricing ? calculatePricing(home,[rate],0).rentCents : rate.amountCents
 }
-export function checkStayExtension(home:DirectHome,data:Capacity & {bookings:Booking[]},booking:Booking,end:string) {
+export function checkStayExtension(home:DirectHome,data:Capacity & {bookings:Booking[]},booking:Booking,end:string,holdId?:string) {
  const start=booking.start.slice(0,10), checkout=booking.end.slice(0,10)
- const held=capacityBookings(data,home.propertyId).filter(b=>b.id!==booking.id)
+ const held=capacityBookings(data,home.propertyId).filter(b=>b.id!==booking.id&&b.id!==holdId&&b.end.slice(0,10)>checkout)
  // Inventory on the added edge is checked separately from any historical arrival rules.
- availableStay(home,held.filter(b=>b.end.slice(0,10)>checkout),start,end)
+ availableStay(home,held,start,end)
  need(Date.parse(end)-Date.parse(start)<=home.maxNights*86_400_000,`This home allows at most ${home.maxNights} nights`,409)
 }
 export function quote(home:DirectHome,bookings:Booking[],input:Record<string,unknown>,today:string,offer?:GuestOffer,capacity:Capacity={},channel:PricingChannel='direct'):Quote {

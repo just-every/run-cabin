@@ -30,7 +30,8 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
  const h=await harness()
  try{
   const {home,booking,cleaner}=await setup(h,false,3500)
-  const configured=await h.cmd('direct.configure',{propertyId:home.id,enabled:false,slug:'fernwood',description:'A private woodland home',nightlyCents:20000,cleaningCents:5000,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'State tax',taxBps:1000,countyTaxLabel:'',countyTaxBps:0,agreement:'Quiet hours after 10 pm.'})
+  const homeConfig={propertyId:home.id,enabled:false,slug:'fernwood',description:'A private woodland home',nightlyCents:20000,cleaningCents:5000,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'State tax',taxBps:1000,countyTaxLabel:'',countyTaxBps:0,agreement:'Quiet hours after 10 pm.'}
+  const configured=await h.cmd('direct.configure',homeConfig)
   const nextStay={propertyId:home.id,method:'phone',channel:'direct',sourceId:'NEXT-STAY',guestName:'Next Guest',start:day(6),end:day(8),rentCents:40000,policyName:'Full refund',retainedBps:0,noShowBps:10000}
   const command='promotion.recommendation.approve'
   const staff=await h.cmd('member.save',{name:'Fernwood manager',email:'manager@stay.example',pmsRole:'manager',active:true,propertyIds:[home.id],actions:['finance:read','reservations:read',command]})
@@ -55,9 +56,17 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
   }
   const initial=await card()
   assert.match(initial,/Estimated owner net <strong>\$115\.00/)
+  assert.doesNotMatch(initial,/href="\/app\/calendar/)
   const input=inputFrom(initial)
   await h.cmd(command,{...input,bookingId:otherBooking.id},managerCookie,404)
   await h.cmd(command,input,cleaner.cookie,403)
+  const financeOnly=await h.cmd('member.save',{name:'Finance manager',email:'finance@stay.example',pmsRole:'manager',active:true,propertyIds:[home.id],actions:['finance:read',command]})
+  await h.cmd('member.invite',{id:financeOnly.id})
+  const financeCookie=await h.signIn(financeOnly.email)
+  const financePage=await h.send('/app/direct',undefined,financeCookie)
+  assert.equal(financePage.status,200)
+  assert.doesNotMatch(financePage.text,/Gap-night recommendations/)
+  await h.cmd(command,input,financeCookie,403)
 
   const next=await h.cmd('reservation.create',{...nextStay,arrivalTime:'11:00'})
   const acceptMovedWindow=async()=>{
@@ -81,7 +90,7 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
   await h.cmd('reservation.cancel',{id:block.id,revision:block.revision})
   await acceptMovedWindow()
 
-  await h.cmd('direct.rate.save',{propertyId:home.id,revision:configured.revision,start:day(5),end:day(6),weekday:'all',nightlyCents:25000})
+  const priced=await h.cmd('direct.rate.save',{propertyId:home.id,revision:configured.revision,start:day(5),end:day(6),weekday:'all',nightlyCents:25000})
   assert.match((await h.cmd(command,input,managerCookie,409)).error,/revision changed/)
   assert.deepEqual((await h.state()).promotions.offers,[])
   const reviewed=await card()
@@ -90,14 +99,19 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
   const action=reviewed.match(/<form method="post" action="([^"]+)"/)?.[1].replaceAll('&amp;','&')
   assert.ok(action)
   const before=await h.state()
-  const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:managerCookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(approval).toString()})
-  assert.equal(response.status,200)
-  assert.match(await response.text(),/Gap-night offer saved as an unsent draft/)
+  const submit=async()=>{
+   const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:managerCookie,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(approval).toString()})
+   assert.equal(response.status,200)
+   return response.text()
+  }
+  const submitted=await Promise.all([submit(),submit()])
+  assert.equal(submitted.filter(markup=>markup.includes('Gap-night offer saved as an unsent draft')).length,1)
   await h.restart()
   assert.match((await h.cmd(command,approval,managerCookie,409)).error,/An offer for this night already exists/)
   const after=await h.state(),[draft]=after.promotions.offers
   assert.equal(after.promotions.offers.length,1)
   assert.equal(draft.status,'draft')
+  assert.equal(draft.gapRecommendationRevision,approval.revision)
   assert.equal(draft.bookingId,booking.id)
   assert.equal(draft.target.end,day(6))
   assert.equal(draft.amountCents,27500)
@@ -108,6 +122,14 @@ test('AGENT-004: gap-night recommendations show net and live blockers and approv
   assert.equal(draft.holdId,undefined)
   assert.deepEqual(after.bookings,before.bookings)
   assert.deepEqual(after.messages.filter(m=>m.bookingId===booking.id),before.messages.filter(m=>m.bookingId===booking.id))
+
+  const sendInput={id:draft.id,revision:draft.revision,confirm:'yes'}
+  await h.cmd('promotion.send',sendInput,managerCookie,403)
+  const restricted=await h.cmd('direct.configure',{...homeConfig,revision:priced.revision,maxNights:2})
+  assert.match((await h.cmd('promotion.send',sendInput,h.owner,409)).error,/at most 2 nights/)
+  assert.equal((await current(h,draft.id)).status,'draft')
+  await h.cmd('direct.configure',{...homeConfig,revision:restricted.revision})
+  assert.equal((await h.cmd('promotion.send',sendInput)).status,'sent')
  }finally{await h.close()}
 })
 

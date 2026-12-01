@@ -13,6 +13,7 @@ export interface PromotionPolicy {
 export interface PromotionBooking extends Booking { departureTime?:string; promotionIds?:string[] }
 export interface PromotionOffer {
  restorePaused?:boolean;
+ gapRecommendationRevision?:string;
  id:string; revision:string; propertyId:string; bookingId:string; bookingRevision:string; policyRevision:string;
  kind:PromotionKind; title:string; status:'draft'|'sent'|'checkout'|'applied'|'expired'|'cancelled'|'refund_due'|'refunded';
  createdAt:string; createdBy:string; expiresAt:string; tokenHash:string; tokenSealed:string; email:string;

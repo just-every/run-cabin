@@ -18,6 +18,8 @@ function isCandidate(b:Booking) {
  return b.status==='confirmed'&&b.kind!=='block'&&!!b.lifecycle?.price&&!b.guestErasedAt&&!b.restorePaused
 }
 
+const approvalGrants=[approveGapAction,'finance:read','reservations:read']
+
 async function assess(c:Context,b:Booking,home:DirectHome|undefined,p:PromotionPolicy|undefined,readiness?:{direct:DirectStay[];periodClosed:boolean}) {
  const night=b.end.slice(0,10),end=addDays(night,1),settings=homeSettings(c,b.propertyId),checkout=checkoutInstant(settings,b)
  const view:GapRecommendation={bookingId:b.id,propertyId:b.propertyId,night,end}
@@ -50,7 +52,7 @@ async function assess(c:Context,b:Booking,home:DirectHome|undefined,p:PromotionP
 }
 
 export async function gapRecommendations(db:D1Database,actor:Actor,data:Data,directHomes:DirectHome[],direct:DirectStay[],policies:PromotionPolicy[]) {
- if(actor.isAgent||!['owner','manager'].includes(actor.role)||!hasAction(actor,approveGapAction)||!hasAction(actor,'finance:read'))return undefined
+ if(actor.isAgent||!['owner','manager'].includes(actor.role)||!approvalGrants.every(grant=>hasAction(actor,grant)))return undefined
  const now=new Date(),end=now.getTime()+horizon
  const upcoming=data.bookings.filter(b=>{
   if(!isCandidate(b)||!permitsProperty(actor,b.propertyId))return false
@@ -69,8 +71,7 @@ export async function gapRecommendations(db:D1Database,actor:Actor,data:Data,dir
 }
 
 export async function approveGapRecommendation(c:Context,p:Record<string,unknown>,env:Bindings) {
- requireAction(c.actor,approveGapAction)
- requireAction(c.actor,'finance:read')
+ for(const grant of approvalGrants)requireAction(c.actor,grant)
  need(p.confirm==='yes','Approve this recommendation before creating a draft',409)
  const b=c.data.bookings.find(row=>row.id===p.bookingId)
  need(b&&isCandidate(b),'Original stay not found',404)
@@ -81,6 +82,6 @@ export async function approveGapRecommendation(c:Context,p:Record<string,unknown
  const {view,draft}=await assess(c,b,home,await policy(c,b.propertyId))
  need(draft&&view.revision,view.reason??'This recommendation is no longer eligible.',409)
  exact({revision:view.revision},p.revision)
- const saved=await saveDraft(c,draft,env)
+ const saved=await saveDraft(c,{...draft,gapRecommendationRevision:view.revision},env)
  return {id:saved.id,status:saved.status}
 }
