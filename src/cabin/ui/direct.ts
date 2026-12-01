@@ -101,6 +101,7 @@ function depositActions(stay: any, managed: boolean) {
 }
 
 function taxForms(stay: any) {
+  if (stay.demoPayment) return ''
   const evidence = stay.taxFilings?.length ? `<h4>Recorded tax filing evidence</h4><ul>${stay.taxFilings.map((filing: any) => `<li>${h(filing.jurisdiction)} · ${h(filing.reference)} · recorded ${h(timeLabel(filing.at,stay.timeZone))}</li>`).join('')}</ul>` : ''
   if (!['paid', 'confirmed'].includes(stay.phase)) return evidence
   return evidence + `<details><summary>Record manual tax filing</summary><p>File and remit through the relevant tax authority first, then record its confirmation reference here. Cabin does not submit a filing or payment.</p>${(['state', 'county'] as const).map(jurisdiction => form('direct.tax.filed', 'direct', hidden('id', stay.id) + hidden('jurisdiction', jurisdiction) + field('reference', `${jurisdiction === 'state' ? 'State' : 'County'} filing confirmation reference`), `Record ${jurisdiction} filing`)).join('')}</details>`

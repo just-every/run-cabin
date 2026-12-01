@@ -4,7 +4,7 @@ import type { DirectStay } from './types'
 import type { Refund } from './refund-types'
 const amounts=(r:Refund)=>`<ul><li>Rent: ${money(r.amounts.rentCents)}</li><li>Fees: ${money(r.amounts.feesCents)}</li>${r.amounts.taxes.map(t=>`<li>${h(t.label)}: ${money(t.amountCents)}</li>`).join('')}${r.amounts.depositCents?`<li>Captured damage returned: ${money(r.amounts.depositCents)}</li>`:''}<li><strong>Total refund: ${money(r.amounts.totalCents)}</strong></li></ul>`
 export function settlementPanel(s:DirectStay,state:any){
- if(!s.paymentId)return ''
+ if(!s.paymentId||s.demoPayment)return ''
  const left=remaining(s),busy=s.refunds?.some(r=>['requested','pending','uncertain'].includes(r.status))
  const history=(s.refunds??[]).filter(r=>r.status!=='cancelled').map(r=>{
   const m=state.messages?.find((m:any)=>m.id===r.messageId),reference=hidden('id',s.id)+hidden('refundId',r.id)+hidden('revision',r.revision)

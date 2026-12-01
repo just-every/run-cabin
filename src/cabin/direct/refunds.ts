@@ -17,7 +17,7 @@ export async function refundCommand(env:Bindings,actor:Actor,name:string,input:R
  const id=text(input.id,'stay ID')
  if(name==='direct.refund.prepare')return mutate(env.DB,actor,name,async c=>{
   const s=await stay(c.db,id),b=c.data.bookings.find(b=>b.id===s.bookingId)
-  need(s.paymentId&&b&&!s.restored&&!b.guestErasedAt,'A current provider-paid reservation is required',409)
+  need(s.paymentId&&!s.demoPayment&&b&&!s.restored&&!b.guestErasedAt,'A current provider-paid reservation is required',409)
   need(c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId),'Set this home’s ledger legal entity before approving money settlement.',409)
   need(!unsettled(s),'Reconcile the pending refund before preparing another',409)
   const kind=text(input.kind,'refund type') as Refund['kind'];need(['rent','full','settlement','deposit'].includes(kind),'Choose rent, full payment, saved settlement or captured deposit')
