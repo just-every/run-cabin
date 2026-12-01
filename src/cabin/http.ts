@@ -136,6 +136,7 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='task.close')return 'Task closed.'
  if(name==='reservation.request')return result.status==='declined'?`Request declined: ${result.reason}.`:result.kind==='block'?'Nights blocked on every channel.':'Request accepted. These nights now close on every channel.'
  if(name==='channel.connect'||name==='channel.update'||name==='channel.sync'){
+  if(result.reason==='in_progress')return 'Calendar sync is already in progress.'
   if(result.deferred)return 'Calendar sync is waiting for the channel’s retry time.'
   return result.connection.status==='ok'?`Synced: ${result.changes} change${result.changes===1?'':'s'}.`:`Sync failed: ${result.connection.error}`
  }

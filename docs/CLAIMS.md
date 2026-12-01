@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:SYNC-007:start -->
 SYNC-007 · Inspectable sync failures and safe recovery · partial.
 
-Evidence: `tests/calendars-sync.test.mjs` — “a rate-limited calendar keeps its holds across restart and applies the recovered feed once” and “calendar rate limits accept HTTP dates and fall back to the feed interval.” Channel calendars shows recent attempts per iCal feed, including HTTP 429, the saved retry time and confirmed recovery. Failed reads retain existing holds and keep the assigned exception open until a successful read. See `src/cabin/channels.ts`, `src/cabin/ui/channels.ts`, `tests/cabin.test.mjs`, `src/cabin/channel-agent/`, `scripts/channel-agent/` and `tests/channel-agent.test.mjs`.
+Evidence: `tests/calendars-sync.test.mjs` exercises retained holds across restart, HTTP-date and fallback retries, a ten-attempt history, and a single confirmed recovery when a manual sync overlaps the due poll. Failed iCal reads retain existing holds and keep the assigned exception open until a successful read. `tests/archive.test.mjs` round-trips retry history and verifies explicit reconnection. See `src/cabin/channels.ts`, `src/cabin/ui/channels.ts`, `tests/cabin.test.mjs`, `src/cabin/channel-agent/`, `scripts/channel-agent/` and `tests/channel-agent.test.mjs`..
 
 Remaining: Provider event ordering, push throttling, uncertain-write reconciliation and live channel proof remain pending.
 <!-- contract-status:SYNC-007:end -->

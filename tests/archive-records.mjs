@@ -14,6 +14,7 @@ export async function archiveEdge(request) {
  const u=new URL(request.url)
  if(u.hostname==='connect.getseam.com')return locks.outbound(request)
  if(u.hostname==='sandbox-quickbooks.api.intuit.com')return qbo.outbound(request)
+ if(u.hostname==='calendar.stay.example'&&u.pathname==='/secret-calendar.ics')return new Response(null,{status:429,headers:{'Retry-After':'1800'}})
  if(u.hostname==='calendar.stay.example')return new Response('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n')
  if(u.hostname==='api.stripe.com'&&u.pathname==='/v1/balance')return Response.json({object:'balance',available:[],pending:[],livemode:false})
  if(u.hostname==='api.stripe.com'&&u.pathname==='/v1/checkout/sessions'&&request.method==='POST')return Response.json({id:'cs_archive',url:'https://checkout.stripe.com/c/pay/cs_archive'})
@@ -53,7 +54,9 @@ export async function populateArchive(h,p,cleaner) {
  await h.cmd('payout.import',{propertyId:p.id,source:'airbnb',csv:'Date,Type,Confirmation code,Start date,Nights,Currency,Gross earnings,Host service fee,Amount,Payout ID\n2026-01-06,Reservation,archive-stay,2026-01-01,4,USD,1000.00,30.00,970.00,ARCHIVE-PAYOUT\n'})
  const statement=await h.cmd('statement.prepare',{propertyId:p.id,month:'2026-01'})
  await h.cmd('statement.approve',{id:statement.id,revision:statement.revision})
- await h.cmd('channel.connect',{propertyId:p.id,channel:'ical',name:'Partner inventory',url:'https://calendar.stay.example/secret-calendar.ics'})
+ const calendarUrl='https://calendar.stay.example/secret-calendar.ics'
+ const {connection:calendar}=await h.cmd('channel.connect',{propertyId:p.id,channel:'ical',name:'Partner inventory',url:calendarUrl})
+ assert.equal(calendar.syncHistory[0].outcome,'rate_limited')
  await h.cmd('export.publish',{propertyId:p.id})
  await h.cmd('provider.sharing',{id:'seam',operation:'credential',securityRevision:'',actions:['access:write'],propertyIds:[p.id],confirm:'yes',SEAM_API_KEY:'synthetic-cabin-2'})
  const booking=await h.cmd('reservation.request',{propertyId:p.id,channel:'direct',guestName:'Megan Ortiz',start:day(10),end:day(13)})
@@ -80,7 +83,7 @@ export async function populateArchive(h,p,cleaner) {
  const journals=(await h.db.prepare('SELECT data FROM cb_ledger_journals ORDER BY id').all()).results.map(r=>r.data)
  const signed=(await h.db.prepare('SELECT data FROM cb_direct_stays').first()).data
  const channelAgent=await populateChannelArchive(h,p)
- return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent}
+ return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues,calendarUrl],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent,calendar}
 }
 export async function checkRestored(h,owner,proof) {
  await checkExceptionArchive(h,owner,proof.financialCase)
@@ -92,6 +95,17 @@ export async function checkRestored(h,owner,proof) {
  const guideFile=await h.db.prepare('SELECT hex(bytes) AS bytes,sha256 FROM cb_guest_guide_files WHERE id=?').bind(proof.portal.file.id).first();assert.equal(Buffer.from(guideFile.bytes,'hex').toString(),proof.portal.guideBytes);assert.equal(guideFile.sha256,proof.portal.file.sha256)
  const collection=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(proof.collectionId).first()).data);assert.equal(collection.restored,true);assert.equal(collection.status,'paused');assert.equal(collection.customerId,undefined);assert.equal(collection.paymentMethod,undefined);assert.equal(collection.setup,undefined)
  let s=await h.accessState(owner)
+ const savedCalendar=s.connections.find(c=>c.id===proof.calendar.id)
+ assert.equal(savedCalendar.restorePaused,true)
+ assert.equal(savedCalendar.url,'')
+ assert.equal(savedCalendar.syncClaim,undefined)
+ assert.deepEqual(savedCalendar.syncHistory,proof.calendar.syncHistory)
+ const reconnect={id:savedCalendar.id,revision:savedCalendar.revision,propertyId:savedCalendar.propertyId,channel:'ical',name:savedCalendar.name,url:'https://calendar.stay.example/fresh.ics'}
+ await h.cmd('channel.update',reconnect,owner,409)
+ const channels=await h.send('/app/channels',undefined,owner)
+ assert.match(channels.text,/Paused after restore/)
+ assert.match(channels.text,/rate limited this sync \(HTTP 429\)/)
+ assert.doesNotMatch(channels.text,/>Rate limited<|next retry <time/)
  assert.ok(s.codes.every(c=>!c.lock.job),'Restored access cannot retain a live provider claim or its PIN and request identity')
  const imported=await h.db.prepare('SELECT plan,fingerprint FROM cb_provider_moveins WHERE id=?').bind(proof.importedId).first();assert.equal(JSON.parse(imported.plan).homes[0].links.length,0);await h.cmd('import.provider.apply',{id:proof.importedId,fingerprint:imported.fingerprint},owner,409)
  assert.equal(s.restore.reviewed,0)
@@ -133,6 +147,8 @@ export async function checkRestored(h,owner,proof) {
  await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})
  assert.deepEqual(await agentRows(),restoredAgent,'restore review and scheduled work never replay channel jobs or reconnect profiles')
  s=await h.accessState(owner)
+ assert.deepEqual(s.connections.find(c=>c.id===savedCalendar.id),savedCalendar)
+ await h.cmd('channel.sync',{id:savedCalendar.id},owner,409)
  assert.ok(s.bookings.find(b=>b.id===proof.bookingId).restorePaused)
  const b=s.bookings.find(b=>b.id===proof.bookingId)
  await h.cmd('restore.booking',{id:b.id,revision:b.revision,confirm:'yes'},owner)
@@ -148,4 +164,5 @@ export async function checkRestored(h,owner,proof) {
  const {PDFDocument}=await import('pdf-lib');assert.ok((await PDFDocument.load(bytes)).getPageCount()>0)
  assert.equal((await h.send(`/api/cabin/statements/${proof.statementId}.pdf`,undefined,'')).status,401)
  await reviewExceptionArchive(h,owner,proof.financialCase)
+ return reconnect
 }

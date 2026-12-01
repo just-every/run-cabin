@@ -21,9 +21,11 @@ const SYNC_HELP: Record<string, string> = {
 function inbound(s: any, p: any, ch: string) {
   const zone = s.homeSettings.find((r: any) => r.propertyId === p.id)?.timeZone || 'America/New_York'
   const existing = s.connections.find((r: any) => r.propertyId === p.id && r.channel === ch)
-  const row = existing?.restorePaused ? null : existing
-  if (!row) return s.managed ? `<p class="muted">${h(channelName(ch))}: not connected.</p>` : form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', ch) + `<label>${h(channelName(ch))} calendar link<input name="url" type="url" inputmode="url" placeholder="https://…ics" required></label><p class="muted">Copy the export (iCal) link from ${h(channelName(ch))}’s calendar sync settings${SYNC_HELP[ch] ? ` (<a href="${SYNC_HELP[ch]}" target="_blank" rel="noreferrer">${h(channelName(ch))}’s steps</a>)` : ''}.</p><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>`, `Connect ${channelName(ch)}`, 'class="connect"')
-  return connectionCard(s, row, zone)
+  if (existing && !existing.restorePaused) return connectionCard(s, existing, zone)
+  if (s.managed && !existing) return `<p class="muted">${h(channelName(ch))}: not connected.</p>`
+  const saved = existing ? connectionCard(s, existing, zone) : ''
+  if (s.managed) return saved
+  return saved + form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', ch) + `<label>${h(channelName(ch))} calendar link<input name="url" type="url" inputmode="url" placeholder="https://…ics" required></label><p class="muted">Copy the export (iCal) link from ${h(channelName(ch))}’s calendar sync settings${SYNC_HELP[ch] ? ` (<a href="${SYNC_HELP[ch]}" target="_blank" rel="noreferrer">${h(channelName(ch))}’s steps</a>)` : ''}.</p><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>`, `${existing ? 'Reconnect' : 'Connect'} ${channelName(ch)}`, 'class="connect"')
 }
 function syncHistory(row: Connection, zone: string) {
   const entries = row.syncHistory?.map(attempt => {
@@ -36,6 +38,11 @@ function syncHistory(row: Connection, zone: string) {
   return `<details><summary>Recent sync attempts</summary>${entries?.length ? `<ol>${entries.join('')}</ol>` : '<p class="muted">No recent attempts recorded.</p>'}</details>`
 }
 function connectionCard(s: any, row: Connection, zone: string) {
+  const edit = row.channel === 'ical' && !s.managed ? `<details><summary>${row.restorePaused ? 'Reconnect calendar' : 'Edit calendar link'}</summary>${form('channel.update', 'channels', hidden('id', row.id) + hidden('revision', row.revision) + hidden('propertyId', row.propertyId) + hidden('channel', 'ical') + `<label>Calendar name<input name="name" value="${h(row.name)}" required maxlength="100"></label><label>External iCal URL<input name="url" type="url" value="${h(row.url)}" required></label><label>Sync interval (minutes)<input name="intervalMinutes" type="number" min="15" max="60" value="${row.intervalMinutes}" required></label>`, 'Save calendar link')}</details>` : ''
+  if (row.restorePaused) {
+    return `<div class="link-row"><div class="record-title"><h4>${h(row.name || channelName(row.channel))}</h4>${badge('Paused after restore')}</div>
+<p>Reconnect this calendar with a fresh link after reviewing the restore.</p>${syncHistory(row, zone)}${edit}</div>`
+  }
   const host = (() => { try { return new URL(row.url).host } catch { return 'link' } })()
   const retryAt = rateLimitRetryAt(row), exception = row.exception
   return `<div class="link-row${row.status === 'stale' ? ' failing' : ''}"><div class="record-title"><h4>${h((row.name || channelName(row.channel)))} <span class="muted">· ${h(host)}</span></h4>${badge(retryAt ? 'Rate limited' : STATUS[row.status] ?? row.status)}</div>
@@ -43,7 +50,7 @@ function connectionCard(s: any, row: Connection, zone: string) {
 ${exception ? `<p${!exception.resolvedAt ? ' role="alert"' : ''}>${exception.resolvedAt ? 'Resolved' : 'Open sync exception'} · assigned to <strong>${h(exception.assignedName)}</strong> · opened ${when(exception.openedAt, zone)}${exception.resolvedAt ? ` · recovered ${when(exception.resolvedAt, zone)}` : ''}</p>${exception.resolvedAt ? '' : form('channel.assign', 'channels', hidden('id', row.id) + select('assignedTo', 'Responsible manager', [[exception.assignedTo, exception.assignedName], ...s.members.filter((m: any) => m.active && m.role === 'manager' && m.id !== exception.assignedTo).map((m: any) => [m.id, m.name])]), 'Assign exception')}` : ''}
 ${row.error ? `<p class="link-error" role="alert"><strong>Last attempt ${when(row.lastAttemptAt, zone)} failed.</strong> ${h(String(row.error).replace(/([^.!?])$/, '$1.'))} Cabin keeps the nights it last read until a good sync.</p>` : ''}
 ${syncHistory(row, zone)}
-${row.channel === 'ical' && !s.managed ? `<details><summary>Edit calendar link</summary>${form('channel.update', 'channels', hidden('id', row.id) + hidden('revision', row.revision) + hidden('propertyId', row.propertyId) + hidden('channel', 'ical') + `<label>Calendar name<input name="name" value="${h(row.name)}" required maxlength="100"></label><label>External iCal URL<input name="url" type="url" value="${h(row.url)}" required></label><label>Sync interval (minutes)<input name="intervalMinutes" type="number" min="15" max="60" value="${row.intervalMinutes}" required></label>`, 'Save calendar link')}</details>` : ''}
+${edit}
 ${s.managed ? '' : `<div class="actions">${form('channel.sync', 'channels', hidden('id', row.id), 'Sync now')}${form('channel.disconnect', 'channels', hidden('id', row.id), 'Disconnect', 'class="danger"')}</div>`}</div>`
 }
 function outbound(s: any, p: any) {
@@ -56,9 +63,11 @@ function outbound(s: any, p: any) {
 }
 function homes(s: any) {
   return s.properties.map((p: any) => {
-    const rows = s.connections.filter((r: any) => r.propertyId === p.id), failing = rows.filter((r: any) => r.status === 'stale').length
-    const summary = `${rows.filter((r: any) => r.channel !== 'ical').length} of 3 channels connected${failing ? ` · ${failing} failing` : ''}${s.exports.some((e: any) => e.propertyId === p.id) ? ' · export links ready' : ''}`
-    return `<details class="home-links"${failing ? ' open' : ''}><summary><strong>${h(p.name)}</strong> <span class="muted">${h(summary)}</span></summary><div class="links"><section><h3>Calendars Cabin reads</h3>${OTAS.map(ch => inbound(s, p, ch)).join('')}<h3>Other iCal calendars</h3>${rows.filter((r: any) => r.channel === 'ical').map((r: any) => connectionCard(s, r, s.homeSettings.find((x: any) => x.propertyId === p.id)?.timeZone || 'America/New_York')).join('')}${s.managed ? '' : form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', 'ical') + '<label>Calendar name<input name="name" maxlength="100" placeholder="Furnished Finder" required></label><label>External iCal URL<input name="url" type="url" required placeholder="https://…ics"></label><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label><p class="muted">Events close nights as blocks. They never send guest messages or take payments.</p>', 'Connect external calendar')}</section><section><h3>Cabin’s links for your channels</h3>${outbound(s, p)}</section></div></details>`
+    const rows: Connection[] = s.connections.filter((r: Connection) => r.propertyId === p.id)
+    const active = rows.filter(r => !r.restorePaused), failing = active.filter(r => r.status === 'stale').length
+    const summary = `${active.filter(r => r.channel !== 'ical').length} of 3 channels connected${failing ? ` · ${failing} failing` : ''}${s.exports.some((e: any) => e.propertyId === p.id) ? ' · export links ready' : ''}`
+    const zone = s.homeSettings.find((r: any) => r.propertyId === p.id)?.timeZone || 'America/New_York'
+    return `<details class="home-links"${failing || active.length !== rows.length ? ' open' : ''}><summary><strong>${h(p.name)}</strong> <span class="muted">${h(summary)}</span></summary><div class="links"><section><h3>Calendars Cabin reads</h3>${OTAS.map(ch => inbound(s, p, ch)).join('')}<h3>Other iCal calendars</h3>${rows.filter(r => r.channel === 'ical').map(r => connectionCard(s, r, zone)).join('')}${s.managed ? '' : form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', 'ical') + '<label>Calendar name<input name="name" maxlength="100" placeholder="Furnished Finder" required></label><label>External iCal URL<input name="url" type="url" required placeholder="https://…ics"></label><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label><p class="muted">Events close nights as blocks. They never send guest messages or take payments.</p>', 'Connect external calendar')}</section><section><h3>Cabin’s links for your channels</h3>${outbound(s, p)}</section></div></details>`
   }).join('')
 }
 // Pasted calendar files: for moving in or checking a feed by hand.

@@ -58,8 +58,13 @@ test('SYNC-007: a rate-limited calendar keeps its holds across restart and appli
  const start = '2026-10-28T12:00:00.000Z', limitedAt = '2026-10-28T12:15:00.000Z', retryAt = '2026-10-28T12:45:05.000Z'
  const stayDay = offset => homeDay(offset, 'America/New_York', Date.parse(start))
  let body = feed(stayDay(10), stayDay(13)), limited = false, requests = 0
- const h = await harness({ now: start, outbound: () => {
+ const recoveryStarted = Promise.withResolvers(), releaseRecovery = Promise.withResolvers()
+ const h = await harness({ now: start, outbound: async () => {
   requests++
+  if (requests === 3) {
+   recoveryStarted.resolve()
+   await releaseRecovery.promise
+  }
   return limited ? new Response('Rate limited', { status: 429, headers: { 'Retry-After': '1805' } }) : new Response(body)
  } })
  const tick = async () => (await h.mf.getWorker()).scheduled({ cron: '*/5 * * * *' })
@@ -102,7 +107,16 @@ test('SYNC-007: a rate-limited calendar keeps its holds across restart and appli
   assert.doesNotMatch(page.text, /Recovery confirmed/)
 
   await h.restart({ now: retryAt })
-  await tick()
+  const recovery = tick()
+  try {
+   await Promise.race([recoveryStarted.promise, recovery])
+   const overlapping = await h.cmd('channel.sync', { id })
+   assert.equal(overlapping.reason, 'in_progress')
+   assert.equal(requests, 3)
+  } finally {
+   releaseRecovery.resolve()
+   await recovery
+  }
   await tick()
   state = await h.accessState()
   connection = state.connections.find(row => row.id === id)
@@ -129,11 +143,17 @@ test('SYNC-007: calendar rate limits accept HTTP dates and fall back to the feed
   const home = await h.cmd('property.save', { name: 'Lake Loft', ownerName: 'Karen Ortiz', ownerEmail: 'karen@stay.example', commissionBps: 2000 })
   const { connection } = await h.cmd('channel.connect', { propertyId: home.id, channel: 'booking.com', url: 'https://calendar.stay.example/bookings.ics' })
   assert.equal(connection.nextPollAt, retryAt)
-  header = '-9999'
+  header = 'May 2027'
   await h.restart({ now: retryAt })
   const retried = await h.cmd('channel.sync', { id: connection.id })
   assert.equal(retried.connection.nextPollAt, '2026-10-28T12:18:00.000Z')
   assert.equal(retried.connection.exception.id, connection.exception.id)
   assert.deepEqual(retried.connection.syncHistory.map(a => a.outcome), ['rate_limited', 'rate_limited'])
+  header = '0'
+  await h.restart({ now: retried.connection.nextPollAt })
+  for (let i = 0; i < 10; i++) await h.cmd('channel.sync', { id: connection.id })
+  const latest = (await h.accessState()).connections.find(row => row.id === connection.id)
+  assert.equal(latest.syncHistory.length, 10)
+  assert.ok(latest.syncHistory.every(attempt => attempt.at === retried.connection.nextPollAt))
  } finally { await h.close() }
 })
