@@ -28,6 +28,10 @@ For a lasting installation with your own mailbox, in place of the one line use `
 6. **Move in:** paste the [Cabin property-register CSV](fixtures/properties.csv), preview its dry run, inspect the plan and approve. The durable journal shows progress. Undo removes unchanged imports and preserves native edits. Read the [format and undo guide](docs/move-in.md). Fixtures document Cabin's input shape; they are not claimed vendor exports.
 7. **Agent access:** create a preparation token, copy it once into private configuration, and use the [command API](docs/commands.md). Agents prepare calendar, turnover and statement drafts; people approve. Every approval records its actor and exact revision. Revoke a token to end access immediately.
 
+## Maintain an adapted copy
+
+See [adaptation and upgrade rehearsal](docs/adapting.md) for keeping business changes, source revisions and installation data together across Cabin releases.
+
 ## Back up, restore and erase
 
 Stop the app before data transfers and keep archives private:

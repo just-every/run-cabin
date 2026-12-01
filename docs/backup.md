@@ -10,6 +10,10 @@ rer export --output exports/cabin.rer
 ```
 
 Keep archives private: they hold your owners' details, bookings, photos and statements.
+Use a new archive filename for each backup. Keep its exact source commit
+(`git rev-parse HEAD`) and the original owner email with your private recovery
+notes. Commit any business source settings before recording that revision.
+Store the archive and recovery inputs off the machine separately from Git.
 
 ## Back up a hosted installation
 
@@ -49,7 +53,7 @@ The first command creates a fresh Cabin with its own Worker and database. Use th
 
 ## Restore
 
-Restore into a fresh clone of the **same version** of Cabin, before setup or any data entry:
+Restore into an empty checkout at the **exact source revision** of the backup, including your business changes. Run the import before setup or data entry:
 
 ```sh
 rer install
@@ -58,7 +62,22 @@ rer setup
 rer dev
 ```
 
-At setup, use the original installation owner's email. Then enter your private configuration again and sign in. Cabin refuses a damaged archive, and refuses to restore over an installation that already has data.
+At setup, use the original installation owner's email. Then enter your private
+configuration again and sign in. Cabin refuses a damaged archive and a
+destination that already contains business data. The archive preserves business
+records and team grants. Each person needs a fresh session. Development personas
+are suspended by export.
+
+Check the restored owner and team grant, a representative booking or work order,
+its attached photo, and any approved statement before relying on the copy.
+In **Channels**, review the restored installation, reconnect the providers you
+still use and restart the reviewed current reservations. Review historical
+payment operations directly with the provider. The restore leaves old queued
+effects inactive.
+
+For a system outside Cabin, use the [portable records guide](portable-records.md)
+to read the complete archive. Individual CSV downloads cover their named
+reports. The archive also includes attachment bytes and record relationships.
 
 ## Erase a home
 

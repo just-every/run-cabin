@@ -155,12 +155,16 @@
       "sha256": "15b2b44493e278bcb082dc8efc4dc802f8211f17ab9a6d4c74b5bb83fb683748",
       "executable": false
     },
+    "docs/adapting.md": {
+      "sha256": "bee169b48960582ab8ac899b4cf5944928d71cead137893cfd07f986bf48ef2a",
+      "executable": false
+    },
     "docs/agent-access.md": {
       "sha256": "4f738239b056c03af7eaadc11d4909453713abdefa7a55826dd3990ad01bedbc",
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "6fd708306848cfef9d12a0d84990d7485b08bc5df5004041606429413c1792fa",
+      "sha256": "b5fcadb8f976f18245676fc736e2f9577e2624c84b15f6095d21212587c2b458",
       "executable": false
     },
     "docs/booking-website.md": {
@@ -1008,7 +1012,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "993ea12f1c7548ed72d439fdd271b02abcec082c70aff2a060457f7e679dbee2",
+      "sha256": "731769828e93967b3eb6ab72400b5e9702f67dcd11b5c15b390c4ad6d5f97d6d",
       "executable": false
     },
     "release-history/0.1.0.json": {
