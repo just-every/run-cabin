@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "cd44890f8b023e7af1e2c61b657b4357a5cec14c1eccefc7159ffd0426c9cbc8",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "eee5505892203ede0b2440f72996e8fd7c645863424acfc010c0825268b5cb5c",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "7b0f49dc63f2ff2b0aa72c4d2c2fa6286362622c601e14cafa98bfd589932076",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/direct-bookings.md": {
-      "sha256": "a2d45903b801763004c9f2e98bc1f66cf79ce973fc7bc7c75f2155462b33b150",
+      "sha256": "fd25a6ac3fabeced85708080508673a50ad6a072a72d45a68b177ffa0ba9e403",
       "executable": false
     },
     "docs/erasure.md": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/cabin/direct/admin.ts": {
-      "sha256": "ca5a272c4748c82aac9e980f849dd9c21edd331e71b47c9c63fb55a892bdf34d",
+      "sha256": "862375820ad2f96bcd03a6552a8c4fa0a4ad0be5c8d16a21731963c1a7caa4a6",
       "executable": false
     },
     "src/cabin/direct/agreement-text.ts": {
@@ -2236,7 +2236,7 @@
       "executable": false
     },
     "src/cabin/direct/checkout.ts": {
-      "sha256": "031ed83f35b59c121a73b336d4d6f9fb1977a4c5fc8ae8f8b1d944f5edbf8a51",
+      "sha256": "5484732a22bf0424c67bdeb934142cfa243f60342bcc72528aa3d1294a884f18",
       "executable": false
     },
     "src/cabin/direct/collection-followup.ts": {
@@ -2292,7 +2292,7 @@
       "executable": false
     },
     "src/cabin/direct/presentation.ts": {
-      "sha256": "a96c88c819a2045c3c028568b47ee7bbf27f8ffccf998a7c8fb3b0c3ee16fe85",
+      "sha256": "8b1b4c89b3c8d9e2e03f1f92f4846b58431edd679bf9374fc03cbb07c9b9a18c",
       "executable": false
     },
     "src/cabin/direct/provider-store.ts": {
@@ -2320,7 +2320,7 @@
       "executable": false
     },
     "src/cabin/direct/rules.ts": {
-      "sha256": "478be52ab6c234a4304be41538f48acd1c3e8cb7c948343dc332c239555ac262",
+      "sha256": "e15cb65fb8e0977efb8bcf9401d5ab0a6f240f86301c0d7d07a15a9b69a67951",
       "executable": false
     },
     "src/cabin/direct/settlement-ledger.ts": {
@@ -2344,7 +2344,7 @@
       "executable": false
     },
     "src/cabin/direct/types.ts": {
-      "sha256": "494d5d56df95460c00b3de30ea8d6564f953a1bc53e5b2716bcdc6c2b717415a",
+      "sha256": "cadc04b58498fc6fe8a5493ce49623eea28cd1bcec0bb8ad6dcb5bd8fc677e3e",
       "executable": false
     },
     "src/cabin/dispatch.ts": {
@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "d174e8829b541ff03d094423df6cbf4f4aaf08f90895104c9478d9471e5088e9",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -3368,7 +3368,7 @@
       "executable": false
     },
     "src/cabin/reservations/quotes.ts": {
-      "sha256": "564bd1356f91f1f21740d10edc658fa025c43571a3bdfc690d357e26536543b6",
+      "sha256": "8ecbc7f93e42327d824f9cbff7a3ae6cfde6f265fa287f721f182827729c7725",
       "executable": false
     },
     "src/cabin/reservations/types.ts": {
@@ -3500,7 +3500,7 @@
       "executable": false
     },
     "src/cabin/ui/direct.ts": {
-      "sha256": "03af78219434a9f9e992ee1fe607d15647a7fe1184febce0a123a24a55500c2d",
+      "sha256": "d2fde85db054e5b56707fdbb93d35fa657fb46be9eff6dd6d61777cb63af5614",
       "executable": false
     },
     "src/cabin/ui/fit.ts": {
@@ -3644,7 +3644,7 @@
       "executable": false
     },
     "src/cabin/website/pages.ts": {
-      "sha256": "500b85129e5f53b08907472fb0ed4237bce29d53fd35361ba4700980c6a36d64",
+      "sha256": "6bdb1681ff38b4a77dfb110fe487b170e84a5909c0d441c4879a6ae0ba386225",
       "executable": false
     },
     "src/cabin/website/store.ts": {
@@ -6264,7 +6264,7 @@
       "executable": false
     },
     "tests/direct.test.mjs": {
-      "sha256": "badfd1cbd5520ecdf90eba8efa69b18ebdde89e713d81832671595bc365817a1",
+      "sha256": "08f4653981759eeeeedf8eadad4acdf6358b58fa0f565525e050fee868aca322",
       "executable": false
     },
     "tests/dispatch.test.mjs": {

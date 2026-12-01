@@ -3,7 +3,7 @@ import { type Context, type Data, type Actor, need, text, newId, sha, manager } 
 import { mutate, load, SYSTEM } from '../storage'
 import { homes, stay } from '../direct/store'
 import type { DirectHome, Quote } from '../direct/types'
-import { quote } from '../direct/rules'
+import { assertStayWeekdays, quote } from '../direct/rules'
 import { homeSettings } from '../homes'
 import { localDay } from '../clock'
 import { managementFor } from '../properties/terms'
@@ -21,6 +21,7 @@ export async function validateQuote(c:Pick<Context,'data'|'db'|'now'>,row:StaffQ
  need(row.status==='issued'&&Date.parse(currentQuote(row).expiresAt)>Date.parse(c.now),'This quote expired or was already accepted. Ask the host for a new quote.',409)
  need(!revision||row.revision===revision,'This quote changed. Review the latest terms before signing.',409)
  const v=currentQuote(row),home=(await homes(c.db)).find(h=>h.enabled&&h.propertyId===row.propertyId);need(home,'This home is no longer available',409)
+ assertStayWeekdays(home,v.price.start,v.price.end)
  need(v.baseline===await baseline(c.data,home,v.price.start),'The home’s terms changed. Ask the host for a revised quote before payment.',409)
  const price=quote(home,c.data.bookings.filter(b=>b.id!==row.holdBookingId),{...v.price},localDay(Date.parse(c.now),homeSettings(c.data,home.propertyId).timeZone),undefined,c.data);price.managementVersion=managementFor(c.data,home.propertyId,price.start).id
  need(JSON.stringify(price)===JSON.stringify(v.price),'The price changed. Ask the host for a revised quote before payment.',409)

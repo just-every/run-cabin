@@ -1,5 +1,7 @@
 import type { DirectStay } from './types'
 import { instant } from '../clock'
+export const weekdayNames=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] as const
+export const weekdayList=(days?:number[])=>!days||days.length===weekdayNames.length?'Every day':days.map(day=>weekdayNames[day]).join(', ')
 export const dateLabel=(date:string)=>new Date(date.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 export const timeLabel=(value:string,zone='America/New_York')=>new Date(value).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:zone,timeZoneName:'short'})
 export const identityLabel=(status?:string)=>({verified:'Verified',requires_input:'More information needed',processing:'Being checked',canceled:'Canceled'}[status??'']??'Required')

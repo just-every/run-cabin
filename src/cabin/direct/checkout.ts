@@ -27,9 +27,11 @@ export async function checkout(env:Bindings,slug:string,input:Record<string,unkn
  const credentials=await stripeCredentials(env)
  const token=newId()+newId(),tokenHash=await sha(token),id=newId(),bookingId=newId()
  const row=await mutate(env.DB,DIRECT_SYSTEM,'direct.checkout',async c=>{
-  const home=(await homes(env.DB)).find(h=>h.enabled&&h.slug===slug);need(home,'Booking page not found',404);need(input.homeRevision===home.revision,'The home’s terms changed. Review a fresh quote before signing.',409)
+  const home=(await homes(env.DB)).find(h=>h.enabled&&h.slug===slug);need(home,'Booking page not found',404)
   const staff=input.staffQuoteToken?await quoteByToken(c.data,input.staffQuoteToken):undefined
-  if(staff){need(staff.propertyId===home.propertyId,'Quote home changed',409);await validateQuote(c,staff,input.staffQuoteRevision);need(String(input.guestName).trim()===staff.guestName&&String(input.email).trim().toLowerCase()===staff.email,'Use the quote recipient name and email',409);need(input.start===currentStaff(staff).start&&input.end===currentStaff(staff).end&&Number(input.guests)===currentStaff(staff).guests&&!input.offerToken&&!input.couponCode,'Review the quoted dates, guests and price',409);acceptQuote(c,staff,input.staffQuoteRevision,bookingId,id)}
+  if(staff){need(staff.propertyId===home.propertyId,'Quote home changed',409);await validateQuote(c,staff,input.staffQuoteRevision);need(String(input.guestName).trim()===staff.guestName&&String(input.email).trim().toLowerCase()===staff.email,'Use the quote recipient name and email',409);need(input.start===currentStaff(staff).start&&input.end===currentStaff(staff).end&&Number(input.guests)===currentStaff(staff).guests&&!input.offerToken&&!input.couponCode,'Review the quoted dates, guests and price',409)}
+  need(input.homeRevision===home.revision,'The home’s terms changed. Review a fresh quote before signing.',409)
+  if(staff)acceptQuote(c,staff,input.staffQuoteRevision,bookingId,id)
   const offer=await offeredRate(c.data,home,input.offerToken,Date.parse(c.now))
   const price=quote(home,c.data.bookings,input,localDay(Date.now(),homeSettings(c,home.propertyId).timeZone),offer,c.data),guestName=text(input.guestName,'guest name',120),email=text(input.email,'email',254).toLowerCase(),signed=text(input.signature,'signature',120)
   const assignment=c.data.propertyProfiles.find(p=>p.propertyId===home.propertyId)?.inventoryUnits

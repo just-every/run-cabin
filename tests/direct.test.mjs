@@ -186,6 +186,112 @@ test('direct booking enforces dated rates, notice, buffers, saved terms and chec
  }finally{await h.close()}
 })
 
+test('RES-004: property weekdays govern guest checkout and staff quotes without changing confirmed stays',async()=>{
+ const {quoteHarness,quoteDay}=await import('./quotes-support.mjs'),h=await quoteHarness({assets:true})
+ try{
+  const manager=await h.person('StayRulesManager','manager'),cleaner=await h.person('StayRulesCleaner')
+  const tuesday=15+(2-new Date(quoteDay(15)).getUTCDay()+7)%7
+  const dates={start:quoteDay(tuesday),end:quoteDay(tuesday+3),guests:3}
+  const blockedArrival={...dates,start:quoteDay(tuesday+1)}
+  const blockedCheckout={...dates,end:quoteDay(tuesday+4)}
+  const listing='/book/'+h.home.slug
+  assert.equal((await h.send(listing+'/quote',blockedArrival)).status,200,'older homes allow any weekday')
+
+  const settingsPage=await h.send('/app/direct',undefined,manager.cookie)
+  assert.match(settingsPage.text,/<legend>Allowed check-in days<\/legend>/)
+  assert.match(settingsPage.text,/<legend>Allowed checkout days<\/legend>/)
+  assert.match(settingsPage.text,/name="checkInWeekdays" value="3" checked/)
+  const config={...h.cfg,revision:h.home.revision}
+  await h.cmd('direct.configure',{...config,checkInWeekdays:[2]},cleaner.cookie,403)
+  await h.cmd('direct.configure',{...config,checkoutWeekdays:[7]},manager.cookie,400)
+  const saveForm=async(checkIn,checkout)=>{
+   const body=new URLSearchParams(config)
+   for(const [key,days] of [['checkInWeekdays',checkIn],['checkoutWeekdays',checkout]]){
+    body.append(key,'')
+    for(const day of days)body.append(key,String(day))
+   }
+   return h.mf.dispatchFetch(h.origin+'/app/action?name=direct.configure&returnTo=%2Fapp%2Fdirect',{
+    method:'POST',headers:{origin:h.origin,cookie:manager.cookie,'content-type':'application/x-www-form-urlencoded'},body
+   })
+  }
+  assert.match(await (await saveForm([], [5])).text(),/Choose one or more allowed check-in weekdays/)
+  const saved=await (await saveForm([2,4],[5])).text()
+  assert.match(saved,/Allowed check-in days: Tuesday, Thursday/)
+  assert.match(saved,/Allowed checkout days: Friday/)
+  const active=(await h.state()).direct.homes.find(home=>home.propertyId===h.p.id)
+  assert.deepEqual(active.checkInWeekdays,[2,4])
+  assert.deepEqual(active.checkoutWeekdays,[5])
+  const publicPage=await h.send(listing)
+  assert.match(publicPage.text,/Check-in is available on Tuesday, Thursday/)
+  assert.match(publicPage.text,/Checkout is available on Friday/)
+  const other=await h.cmd('property.save',{name:'Other Cabin',ownerName:'Morgan Owner',ownerEmail:'morgan@stay.example',commissionBps:2000})
+  await h.cmd('direct.configure',{...h.cfg,propertyId:other.id,slug:'other-cabin'})
+  assert.equal((await h.send('/book/other-cabin/quote',blockedArrival)).status,200,'rules are saved per property')
+
+  const signed={homeRevision:active.revision,guestName:h.input.guestName,email:h.input.email,signature:h.input.guestName,consent:'yes'}
+  const arrivalReason=/Check-in is unavailable on Wednesday.*Tuesday, Thursday/
+  const checkoutReason=/Checkout is unavailable on Saturday.*Friday/
+  for(const [input,reason] of [[blockedArrival,arrivalReason],[blockedCheckout,checkoutReason]]){
+   for(const door of ['quote','checkout']){
+    const result=await h.send(listing+'/'+door,{...signed,...input})
+    assert.equal(result.status,400,result.text)
+    assert.match(result.value.error,reason)
+   }
+   const rejected=await h.cmd('quote.issue',{...h.input,...input},manager.cookie,400)
+   assert.match(rejected.error,reason)
+  }
+  const refusedPage=await h.mf.dispatchFetch(h.origin+listing+'/quote',{
+   method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(blockedCheckout)
+  })
+  assert.equal(refusedPage.status,400)
+  assert.match(await refusedPage.text(),checkoutReason)
+  const rejectedState=await h.state()
+  assert.equal(rejectedState.bookings.length,0)
+  assert.equal(rejectedState.staffQuotes.length,0)
+  assert.equal(rejectedState.direct.stays.length,0)
+  assert.equal(h.creates,0)
+
+  const staffDates={...h.input,start:quoteDay(tuesday+7),end:quoteDay(tuesday+10)}
+  const issued=await h.cmd('quote.issue',staffDates,manager.cookie),link=await h.link(issued)
+  assert.equal((await h.send(link)).status,200)
+  const revised=await h.cmd('quote.revise',{...staffDates,id:issued.id,revision:issued.revision,end:quoteDay(tuesday+11)},manager.cookie,400)
+  assert.match(revised.error,checkoutReason)
+  const openQuote=(await h.state()).staffQuotes.find(quote=>quote.id===issued.id)
+  assert.equal(openQuote.revision,issued.revision)
+  assert.equal(openQuote.holdBookingId,issued.holdBookingId)
+
+  const price=await h.send(listing+'/quote',dates)
+  assert.equal(price.status,200,price.text)
+  const booked=await h.send(listing+'/checkout',{...signed,...dates})
+  assert.equal(booked.status,200,booked.text)
+  h.pay()
+  const stayPath=new URL(booked.value.bookingUrl).pathname
+  const confirmed=await h.send(stayPath+'/refresh',{})
+  assert.equal(confirmed.value.stay.phase,'confirmed',confirmed.text)
+  const agreement=(await h.send(stayPath+'/agreement')).text
+  const before=await h.state(),stay=before.direct.stays.find(row=>row.id===booked.value.id)
+  const booking=before.bookings.find(row=>row.id===stay.bookingId)
+
+  await h.cmd('direct.configure',{...h.cfg,revision:active.revision,checkInWeekdays:[3]},manager.cookie)
+  await h.restart()
+  const after=await h.state()
+  assert.deepEqual(after.direct.homes.find(home=>home.propertyId===h.p.id).checkoutWeekdays,[5],'omitted rules survive a settings edit')
+  assert.deepEqual(after.bookings.find(row=>row.id===booking.id),booking)
+  assert.match((await h.send(stayPath)).text,/Your stay is confirmed/)
+  assert.equal((await h.send(stayPath+'/agreement')).text,agreement)
+  assert.deepEqual((await h.send(stayPath+'/refresh',{})).value.stay.quote,confirmed.value.stay.quote)
+  const newRefusal=await h.send(listing+'/quote',dates)
+  assert.equal(newRefusal.status,400,newRefusal.text)
+  assert.match(newRefusal.value.error,/Check-in is unavailable on Tuesday.*Wednesday/)
+  for(const response of [await h.send(link),await h.accept(issued,link,{...staffDates,homeRevision:active.revision})]){
+   assert.equal(response.status,400)
+   assert.match(response.text,/Check-in is unavailable on Tuesday.*Wednesday/)
+  }
+  assert.equal(h.creates,1,'only the allowed guest checkout contacted Stripe to create a session')
+  assert.equal((await h.state()).direct.stays.length,1)
+ }finally{await h.close()}
+})
+
 test('WEB-004 risk policy assigns failed checks, offers consented manual review and fences access and erased links',async()=>{
  let redacted=false
  const h=await harness({auth:{STRIPE_TEST_SECRET_KEY:'sk_test_fixture'},outbound:async request=>{
