@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "c7a0975b327a9b2dbcedfcfa1aea55c866135a81c95869e48063469ab1ee7f75",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "11b8c7b7a54db7fa69b8b0c2cd56e7533a6f054a808ac9cbbe4a973d24af00ef",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "c97fd4fd7a6aaa98d4a99295fa0ccee8e14a251b28bd15f391c5a7fb2febc7f8",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/day-board.md": {
-      "sha256": "025131255a2225f522e3931c032ebc36e4e69864f456fcc7bb5d0a33675d8522",
+      "sha256": "669bad39cd6b43914520b9fa0397fe963afeda8be1636607702c3cfa80f368f3",
       "executable": false
     },
     "docs/direct-bookings.md": {
