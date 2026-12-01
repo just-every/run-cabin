@@ -168,7 +168,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
     let outbound=0
-    h=await harness({root:restored,...identity,installation:'examples/brightpath-physio',outbound:request=>{outbound++;return new URL(request.url).pathname==='/fresh.ics'?archiveEdge(request):new Response('Refused',{status:599})}})
+    h=await harness({root:restored,...identity,outbound:request=>{outbound++;return new URL(request.url).pathname==='/fresh.ics'?archiveEdge(request):new Response('Refused',{status:599})}})
     const signed=await h.signIn(h.auth.OWNER_EMAIL), saved=await h.state(signed)
     const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
     assert.equal(setup.status,303)

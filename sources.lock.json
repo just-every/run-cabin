@@ -6400,7 +6400,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "8cd8a0f497c396ecc294be5ff348d71c9a9ccd646011be391ff8b885bf7273e9",
+      "sha256": "9f5fce37a39b5bcf755d573ddbb716f1d991d587b62f1cbc3a857081d4f83c20",
       "executable": false
     },
     "tests/audit.test.mjs": {
