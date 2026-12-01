@@ -6,7 +6,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
-import {quoteHarness} from './quotes-support.mjs'
+import {issueQuote,quoteHarness} from './quotes-support.mjs'
 import {harness} from './harness.mjs'
 const exec=promisify(execFile)
 test('RES-006 / DATA-001: public archive restore retains quoted terms without reviving links, inventory holds or email', {timeout:240000},async()=>{
@@ -19,7 +19,7 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   }
   const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};delete env.RER_LOCAL_OPERATION;delete env.RER_LOCAL_STATE_PATH
   await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env,maxBuffer:2e6})
-  h=await quoteHarness({root:source});const {a,b}=await rooms(h,h.p);const quote=await h.cmd('quote.issue',h.input),path=await h.link(quote),identity={auth:h.auth,owner:h.owner}
+  h=await quoteHarness({root:source});const {a,b}=await rooms(h,h.p);const quote=await issueQuote(h,h.input),path=await h.link(quote),identity={auth:h.auth,owner:h.owner}
   const {inquirySource,sourceInquiry}=await import('./inquiries-support.mjs'),inquiryDoor=await inquirySource(h,{cleaner:false,name:'ZZ synthetic lakeside cabin'})
   await inquiryDoor.settings();await inquiryDoor.read([sourceInquiry],'succeeded',null);await inquiryDoor.review((await h.state()).inquiries[0])
   const inquiryProof=(await h.state()).inquiries[0]

@@ -16,7 +16,7 @@ const templatesMethod = ['resources', 'templates', 'list'].join('/')
 const discoverMethod = ['server', 'discover'].join('/')
 const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
 const uri = (kind, id) => `cabin://${kind}/${encodeURIComponent(id)}`
-const kinds = { homes: 'properties', people: 'members', stays: 'bookings', guests: 'guests', tasks: 'tasks', readiness: 'readinessRecords', statements: 'statements', cases: 'recoveries', calendars: 'calendarDrafts', turnovers: 'turnovers' }
+const kinds = { homes: 'properties', people: 'members', stays: 'bookings', guests: 'guests', tasks: 'tasks', readiness: 'readinessRecords', statements: 'statements', cases: 'recoveries', calendars: 'calendarDrafts', turnovers: 'turnovers', quotes: 'quoteDrafts' }
 const payload = answer => {
   assert.equal(answer.status, 200)
   assert.equal(errorCode(answer), null, JSON.stringify(answer.body))

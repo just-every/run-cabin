@@ -4,6 +4,7 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import { harness } from './harness.mjs'
 import { createProtocol } from '../src/modules/agent-door/conformance/protocol.mjs'
 import { signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
+import prepare, { agentQuoteConfig } from './agent-quote-fixture.mjs'
 
 export const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
 export const address = name => [name, 'stay.example'].join('@')
@@ -14,9 +15,10 @@ export async function docsHarness() {
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [signer.kid]: await webcrypto.subtle.exportKey('jwk', keys.publicKey) }) } })
   const person = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: h.owner }, business = 'synthetic-cabin-1'
   const c = createProtocol({ fetch: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, surface, signer, person, business,
-    consent: 'synthetic-cabin-consent', agentId: 'synthetic-cabin-agent', seq: 0, revision: 0, points: [], listed: new Map() })
+    consent: 'synthetic-cabin-consent', agentId: 'synthetic-cabin-agent', seq: 0, revision: 0, points: [], listed: new Map(), prepare })
   try {
     const home = await h.cmd('property.save', { name: 'Synthetic private rental', ownerName: 'Synthetic private owner', ownerEmail: address('synthetic-cabin-host'), commissionBps: 1500 })
+    await h.cmd('direct.configure', agentQuoteConfig(home.id))
     const cleaner = await h.cmd('member.save', { name: 'Synthetic private cleaner', email: address('synthetic-cabin-cleaner'), role: 'cleaner', active: true })
     const calendar = await h.cmd('calendar.prepare', { propertyId: home.id, channel: 'airbnb', calendar: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:synthetic-cabin-1\r\nDTSTART;VALUE=DATE:20300520\r\nDTEND;VALUE=DATE:20300524\r\nSUMMARY:Private synthetic stay\r\nEND:VEVENT\r\nEND:VCALENDAR' })
     await h.cmd('calendar.approve', { id: calendar.id, revision: calendar.revision })

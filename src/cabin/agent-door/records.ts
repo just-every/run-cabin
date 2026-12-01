@@ -8,7 +8,7 @@ import { nativeActor } from './people'
 export const collections = {
   homes: 'properties', people: 'members', stays: 'bookings', guests: 'guests', tasks: 'tasks',
   readiness: 'readinessRecords', statements: 'statements', cases: 'recoveries',
-  calendars: 'calendarDrafts', turnovers: 'turnovers',
+  calendars: 'calendarDrafts', turnovers: 'turnovers', quotes: 'quoteDrafts',
 } as const
 export type Collection = keyof typeof collections
 export const recordUri = (kind: Collection, id: string) => `cabin://${kind}/${encodeURIComponent(id)}`

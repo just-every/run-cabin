@@ -10,7 +10,7 @@ const categories: Record<string, string[]> = {
   properties: ['calendar', 'reservations', 'operations', 'finance', 'inbox', 'identity', 'access', 'reports', 'owners'],
   propertyProfiles: ['calendar', 'reservations', 'operations', 'access'],
   bookings: ['calendar', 'reservations', 'operations', 'inbox', 'finance', 'reports'],
-  inquiries: ['reservations', 'inbox'], feeds: ['calendar'], calendarDrafts: ['calendar'], requests: ['reservations'], staffQuotes: ['reservations'],
+  inquiries: ['reservations', 'inbox'], feeds: ['calendar'], calendarDrafts: ['calendar'], requests: ['reservations'], staffQuotes: ['reservations'], quoteDrafts: ['reservations'],
   homeSettings: ['operations', 'access'], turnovers: ['operations'], tasks: ['operations'],
   readinessPlans: ['operations'], readinessRecords: ['operations'], recoveries: ['operations'],
   recoveryPolicies: ['operations'], messages: ['inbox'], threadCases: ['inbox'], scheduled: ['inbox'],
@@ -75,9 +75,9 @@ export function projectState<T>(state: T, actor: Actor): T {
   const secretField = /sealed|secret|password|credential|storageState|token|bankAccount|banking|routingNumber|taxId|ssn|idImage/i
   const pii = new Set(['guestName', 'guestEmail', 'guestPhone', 'email', 'phone', 'identities', 'facts', 'consents', 'signature', 'guest', 'recipient', 'reservationTerms'])
   const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close'])
-  const clean = (value: any, inherited: string[] = []): any => {
+  const clean = (value: any, inherited: string[] = [], guestQuote = false): any => {
     if (typeof value === 'string') return redact(value)
-    if (Array.isArray(value)) return value.map(item => clean(item, inherited)).filter(item => item !== undefined)
+    if (Array.isArray(value)) return value.map(item => clean(item, inherited, guestQuote)).filter(item => item !== undefined)
     if (!object(value)) return value
     const explicit = directScope(value), linked = references.some(key => typeof value[key] === 'string' && value[key]) ? propertyIds(value) : []
     const own = explicit.length ? explicit : linked, ids = own.length ? own : inherited
@@ -88,22 +88,24 @@ export function projectState<T>(state: T, actor: Actor): T {
       if (!access && ['code', 'link', 'guide', 'guestText', 'content'].includes(key)) continue
       if ((!guest || service) && pii.has(key)) continue
       if (!identity && ['identity', 'verifications', 'documents', 'decision', 'provider', 'verificationPolicy'].includes(key)) continue
-      if (!finance && (money.has(key) || /(?:Cents|Bps)$/.test(key)) && !(key==='quoteCents'&&typeof value.threadRef==='string'&&typeof value.deadline==='string')) continue
+      if (!finance && (money.has(key) || /(?:Cents|Bps)$/.test(key)) &&
+        !(guestQuote && key==='price') && !(guestQuote && /(?:Cents|Bps)$/.test(key) && !/^(?:commission|expectedPayout)/.test(key)) &&
+        !(key==='quoteCents'&&typeof value.threadRef==='string'&&typeof value.deadline==='string')) continue
       if (!finance && !owner && /^(?:ownerName|ownerEmail|owners|commissionBps)$/.test(key)) continue
       if (!guest && key === 'summary') { out[key] = 'Reserved'; continue }
-      const itemClean = clean(item, ids)
+      const itemClean = clean(item, ids, guestQuote && key!=='home')
       if (itemClean !== undefined) out[key] = itemClean
     }
     return out
   }
-  const select = (value: unknown, allowed: boolean) => allowed ? rows(value).filter(row => accepts(propertyIds(row))).map(row => clean(row, propertyIds(row))).filter(Boolean) : []
+  const select = (value: unknown, allowed: boolean, guestQuote = false) => allowed ? rows(value).filter(row => accepts(propertyIds(row))).map(row => clean(row, propertyIds(row), guestQuote)).filter(Boolean) : []
   for (const [key, allowed] of Object.entries(categories)) {
     if (!(key in source)) continue
     let visible = has(...allowed)
     if (['statements', 'statementSchedules', 'financialAllocations', 'sharedCosts', 'workExpenses', 'payouts', 'deliveries', 'postings', 'ledgerSettings'].includes(key)) visible &&= finance
     if (['rentalAgreements', 'verifications'].includes(key)) visible &&= identity
     if (['guests', 'guestPolicies', 'guestOffers', 'staffQuotes'].includes(key)) visible &&= guest
-    result[key] = select(source[key], visible)
+    result[key] = select(source[key], visible, key==='quoteDrafts'||key==='staffQuotes')
   }
   if ('members' in source) result.members = rows(source.members).filter(row => row.id === actor.memberId || has('operations','inbox','reports') && row.active && row.scope?.propertyIds.some((id:string)=>id==='*'||permitted.has('*')||permitted.has(id))).map(row => row.id===actor.memberId?structuredClone(row):{id:row.id,name:row.name,role:row.role,active:row.active})
   if ('cleanerProfiles' in source) result.cleanerProfiles = rows(source.cleanerProfiles).filter(row => row.id === actor.memberId).map(row => clean(row))

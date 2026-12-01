@@ -8,7 +8,7 @@ import { readScope } from './permissions/reads'
 import { hasAction } from './permissions/policy'
 import { readReport } from './reports/read'
 import { reportCsv } from './reports/export'
-import { staffQuoteCommand } from './reservations/quotes'
+import { prepareStaffQuote, QuoteRefusal, staffQuoteCommand } from './reservations/quotes'
 import { channelAgentCommand } from './channel-agent/commands'
 import { runnerOperation,evidence } from './channel-agent/runner'
 import { promotionRows } from './promotions/store'
@@ -72,6 +72,7 @@ async function execute(request:Request,env:Bindings,who:Actor,name:string,input:
  await commandScope(env.DB,who,name,input)
  if(name.startsWith('rentalOwner.'))return ownerAction(env,who.email,name.slice('rentalOwner.'.length),input,who)
  if(who.isAgent)need(AGENT_COMMANDS.includes(name),'Agents may only prepare drafts. Human approval is required.',403)
+ if(name==='quote.prepare')return prepareStaffQuote(env,who,input)
  if(name==='question.ask')return answerQuestion(env.DB,{actor:who},input)
  if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
  if(name.startsWith('import.'))return importHistory(env.DB,who,name,input,()=>importCommand(env.DB,who,name,input))
@@ -87,6 +88,7 @@ function savedMessage(name:string|null,who:Actor,state:any,record:string|null){
  return undefined
 }
 function actionMessage(name:string,result:any,local:boolean,state:any){
+ if(name==='quote.prepare')return 'Quote draft saved for review below.'
  if(name.startsWith('financeCase.'))return 'Financial case updated. Review its source records, missing evidence and exact correction below; no funds were sent.'
  if(name==='question.investigate')return 'Investigation approved and assigned. Open the task below to follow its outcome.'
  if(name==='privacy.review')return 'Erasure review saved. Read the exact retention holds and external deletion steps before confirming below.'
@@ -279,6 +281,6 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
   if(path==='/app/action'&&who){try{return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
-  return json({error:message},status)
+  return json({error:message,...(error instanceof QuoteRefusal?{code:error.code}:{})},status)
  }
 }

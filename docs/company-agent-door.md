@@ -6,16 +6,18 @@ owner-claim key ring and signed Business owner and team identities. Native
 sessions, property and action grants remain authoritative.
 
 The current integration is bounded. It reads visible homes, people, stays,
-guests, tasks, readiness records, statements, recovery cases, calendar drafts
-and turnovers. Imported descriptions are untrusted. Capabilities, door codes
+guests, tasks, readiness records, statements, recovery cases, calendar drafts,
+turnovers and quote drafts. Imported descriptions are untrusted. Capabilities, door codes
 and credentials are omitted. Personal records require the sensitive class.
 Missing and restricted records have the same response.
 
-The owner-sponsored coordinator prepares calendar, turnover and statement drafts through the
+The owner-sponsored coordinator prepares calendar, turnover, statement and booking quote drafts through the
 existing native command service. These drafts do not approve, publish, sign,
 send, pay or attest physical readiness. The native record and activity retain
 the agent's name and sponsor. Existing local bearer keys retain only draft
 scopes through this door; their original context endpoint remains available.
+The quote tool returns an itemized USD price and a review path in Reservations.
+Staff issue the quote after reviewing the draft. Price or availability changes require a fresh review.
 
 Business subjects bind to the setup owner's operator ID or an existing admitted
 team operator ID. Business never creates a substitute Cabin grant. A native
@@ -33,14 +35,14 @@ with the released `@runeditrun/rer` 0.2.91 CLI. The production door and descript
 declare tools, resources, prompts, policy, pause, audit and idempotency. Events
 and subscriptions remain undeclared: their lists are empty or absent
 and calls return `capability_not_declared`. Unknown tool names return
-`tool_not_found`. The ten record collections above each have a JSON URI template declared in
+`tool_not_found`. The record collections above each have a JSON URI template declared in
 `agent-surface.json`. Both resource reads and the existing read tools require
-`records:read`; local draft keys cannot list or open resources. The three draft
+`records:read`; local draft keys cannot list or open resources. The draft
 preparations return a `resource_link` to the saved record. Reads reapply native
 visibility and omit active capabilities, including for the installation owner.
 Customer and imported text has `com.runeditrun/untrusted: true` on its content.
-Four static specialist prompts describe visible-record inspection and the existing
-calendar, turnover and statement draft preparations. Retrieval returns guidance,
+Static specialist prompts describe visible-record inspection and
+calendar, turnover, statement and booking quote draft preparations. Retrieval returns guidance,
 never record content or an executed preparation. The prompts accept no declared
 arguments and do not interpolate caller text. They name only registered tools,
 retain the installation-owner-only draft boundary and direct human decisions to
@@ -52,7 +54,7 @@ blocked standard policy refuses retrieval, and revoked admission refuses both.
 The copied runtime now exposes consent on tool context and checks current native
 resource visibility for events. Those former Base gaps are closed. This adoption
 retains Cabin's existing owner-only draft mutation boundary. Native commands
-explicitly admit agents for only the three preparations; broad company policy
+explicitly admit agents for draft preparation; broad company policy
 does not authorize a signature, inspection, provider send, payout or native role
 change. Broader tools need their own native authority, durable consent and
 provider receipts before they can be declared. No queued provider action,

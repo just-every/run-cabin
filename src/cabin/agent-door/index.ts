@@ -33,7 +33,7 @@ export function cabinAgentOptions(original: Bindings): AgentDoorOptions {
     db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env), people: cabinPeople(env),
     capabilities: ['tools', 'resources', 'prompts', 'policy', 'pause', 'audit', 'idempotency'],
     tools: cabinTools(env), resources: cabinResources(env), prompts: cabinPrompts, notTools, limits,
-    // Existing local keys retain only the three draft verbs; they cannot gain resource scopes.
+    // Local keys have draft scope and cannot gain resource scopes.
     async localCredentials(request) {
       if (!request.headers.get('authorization')?.startsWith('Bearer cabin_')) return null
       try {

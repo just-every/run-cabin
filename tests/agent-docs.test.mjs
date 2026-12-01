@@ -56,6 +56,7 @@ test('Public agent documentation matches MCP and computed class journeys without
       for (const [key, value] of Object.entries(metadata['com.runeditrun/limits'])) assert.ok(response.text.includes(`data-limit="${key}">${value}</dd>`))
       for (const value of metadata['com.runeditrun/capabilities'].refused) assert.ok(response.text.includes(value))
       c.listed = new Map(listed.result.tools.map(tool => [tool.name, tool]))
+      await c.prepare(phase)
       await runJourney(c, phase, { held: phase === 'held' })
       assert.deepEqual(c.points.filter(point => !point.ok), [], 'Every documented class is checked against a real MCP decision')
       for (const tool of docs.tools) for (const cls of tool.classes) assert.ok(surface.journey.some(step => step.tool === tool.name && step.expect.some(expected => expected.class === cls)

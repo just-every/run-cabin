@@ -1,3 +1,4 @@
+import { issueQuote } from './quotes-support.mjs'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 export async function pricingHome(h){
@@ -81,7 +82,7 @@ export async function pricingJourney(){
   const staleOffer=await h.send('/book/synthetic-cabin/quote',{start:'2030-04-01',end:'2030-04-08',guests:2,offerToken});assert.equal(staleOffer.status,409);assert.equal(creates,0)
 
   q=(await p.preview('direct','2030-04-01','2030-04-08',2)).quote;assert.equal(q.rentCents,105000);assert.equal(q.totalCents,112501)
-  const staff=await h.cmd('quote.issue',{propertyId:p.property.id,guestName:'Synthetic guest',email:['synthetic-cabin-2','example.invalid'].join('@'),start:'2030-05-01',end:'2030-05-08',guests:2,expiresAt:'2030-01-03T17:00:00Z',hold:'no'})
+  const staff=await issueQuote(h,{propertyId:p.property.id,guestName:'Synthetic guest',email:['synthetic-cabin-2','example.invalid'].join('@'),start:'2030-05-01',end:'2030-05-08',guests:2,expiresAt:'2030-01-03T17:00:00Z',hold:'no'})
   assert.equal(staff.versions[0].price.totalCents,112501);assert.deepEqual(staff.versions[0].price.pricing,(await p.preview('direct','2030-05-01','2030-05-08',2)).quote.pricing)
   const signed={start:'2030-06-01',end:'2030-06-08',guests:2,homeRevision:p.home.revision,guestName:'Synthetic guest',email:['synthetic-cabin-3','example.invalid'].join('@'),signature:'Synthetic guest',consent:'yes'}
   const accepted=await h.send('/book/synthetic-cabin/checkout',signed);assert.equal(accepted.status,200,accepted.text);assert.equal(charged,112501);assert.equal(creates,1)

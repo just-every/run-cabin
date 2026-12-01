@@ -20,7 +20,7 @@ const errors = [
   ['capability_not_declared', '200', 'The requested optional family is not declared.'],
   ...['policy_unset', 'policy_unavailable', 'policy_blocked', 'agents_paused', 'approval_required', 'approval_rejected', 'approval_expired',
     'approval_evidence_changed', 'self_escalation', 'idempotency_key_required', 'idempotency_conflict', 'revision_conflict',
-    'invalid_arguments', 'output_invalid', 'owner_required', 'native_access_revoked', 'local_credential_revoked', 'record_not_found']
+    'invalid_arguments', 'output_invalid', 'owner_required', 'native_access_revoked', 'local_credential_revoked', 'record_not_found', 'quote_unavailable', 'invalid_quote', 'quote_requires_review']
     .map(code => [code, 'tool refusal', 'No successful effect is reported. Inspect the decision and error metadata.']),
 ].map(([code, response, meaning]) => ({ code, response, meaning }))
 

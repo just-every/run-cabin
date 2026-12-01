@@ -5,6 +5,9 @@
   "verification": {
     "owner": {
       "initializer": "tests/initialize-agent-owner.mjs"
+    },
+    "fixtures": {
+      "module": "tests/agent-quote-fixture.mjs"
     }
   },
   "spend": {
@@ -89,6 +92,18 @@
         "CONTROL-001",
         "FIN-004"
       ]
+    },
+    {
+      "name": "cabin.quotes.prepare",
+      "scope": "drafts:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONTROL-002",
+        "RES-006"
+      ]
     }
   ],
   "resources": [
@@ -101,7 +116,8 @@
     "cabin://statements/{id}",
     "cabin://cases/{id}",
     "cabin://calendars/{id}",
-    "cabin://turnovers/{id}"
+    "cabin://turnovers/{id}",
+    "cabin://quotes/{id}"
   ],
   "notTools": [
     {
@@ -372,6 +388,50 @@
             "pointer": "/revision"
           },
           "status": "draft"
+        }
+      }
+    },
+    {
+      "id": "quote",
+      "tool": "cabin.quotes.prepare",
+      "args": {
+        "propertyId": {
+          "$from": "home",
+          "pointer": "/record/id"
+        },
+        "start": {
+          "$fixture": "quoteDates",
+          "pointer": "/start"
+        },
+        "end": {
+          "$fixture": "quoteDates",
+          "pointer": "/end"
+        },
+        "guests": 2
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "resource": {
+        "uriTemplate": "cabin://quotes/{id}",
+        "state": {
+          "id": {
+            "$from": "quote",
+            "pointer": "/id"
+          },
+          "revision": {
+            "$from": "quote",
+            "pointer": "/revision"
+          },
+          "status": "draft",
+          "price": {
+            "totalCents": 50000
+          }
         }
       }
     }

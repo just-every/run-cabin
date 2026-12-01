@@ -78,11 +78,11 @@ test('RES-002: reviewed channel amendments deduplicate, legacy edits fence, and 
 
 
 test('RES-006: issued quotes retain revisions, reserve until expiry and convert once with current price and inventory',async()=>{
- const {quoteHarness,quoteDay}=await import('./quotes-support.mjs'),h=await quoteHarness()
+ const {quoteHarness,quoteDay,issueQuote}=await import('./quotes-support.mjs'),h=await quoteHarness()
  try{
   const cleaner=await h.person('QuoteCleaner'),manager=await h.person('QuoteManager','manager')
   await h.cmd('quote.issue',h.input,cleaner.cookie,403)
-  let q=await h.cmd('quote.issue',h.input,manager.cookie),path=await h.link(q)
+  let q=await issueQuote(h,h.input,manager.cookie),path=await h.link(q)
   const page=await h.send(path);assert.equal(page.status,200,page.text);assert.match(page.text,/\$58[,.]300|\$583\.00/);assert.match(page.text,/50% cancellation/);assert.match(page.text,/3 guests/)
   const old=q.revision
   assert.equal((await h.send('/book/harbor-house/quote',h.input)).status,409,'quote inventory hold closes public search')
@@ -99,10 +99,10 @@ test('RES-006: issued quotes retain revisions, reserve until expiry and convert 
   h.pay();const refresh=await h.send('/book/stay/'+first.token+'/refresh',{});assert.equal(refresh.value.stay.phase,'confirmed',refresh.text)
   const state=await h.state(),result=state.staffQuotes.find(r=>r.id===q.id),b=state.bookings.find(b=>b.id===result.bookingId)
   assert.equal(result.status,'accepted');assert.equal(result.acceptedRevision,q.revision);assert.equal(state.bookings.filter(b=>b.kind==='stay'&&b.status==='confirmed').length,1);assert.equal(b.guestName,h.input.guestName);assert.equal(state.direct.stays[0].quote.totalCents,55000);assert.equal(state.direct.stays[0].signature.name,h.input.guestName)
-  let expired=await h.cmd('quote.issue',{...h.input,start:quoteDay(25),end:quoteDay(28)}),expiredPath=await h.link(expired)
+  let expired=await issueQuote(h,{...h.input,start:quoteDay(25),end:quoteDay(28)}),expiredPath=await h.link(expired)
   expired=await h.cmd('quote.expire',{id:expired.id,revision:expired.revision});assert.equal((await h.send(expiredPath)).status,409);assert.equal((await h.send('/book/harbor-house/quote',{start:quoteDay(25),end:quoteDay(28),guests:2})).status,200)
-  const timed=await h.cmd('quote.issue',{...h.input,start:quoteDay(35),end:quoteDay(38),expiresAt:new Date(Date.now()+1500).toISOString()});const timedPath=await h.link(timed);await new Promise(r=>setTimeout(r,1600));await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'});assert.equal((await h.send(timedPath)).status,409);assert.equal((await h.state()).bookings.find(b=>b.id===timed.holdBookingId).status,'cancelled')
-  let rate=await h.cmd('quote.issue',{...h.input,start:quoteDay(45),end:quoteDay(48),hold:false}),ratePath=await h.link(rate)
+  const timed=await issueQuote(h,{...h.input,start:quoteDay(35),end:quoteDay(38),expiresAt:new Date(Date.now()+1500).toISOString()});const timedPath=await h.link(timed);await new Promise(r=>setTimeout(r,1600));await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'});assert.equal((await h.send(timedPath)).status,409);assert.equal((await h.state()).bookings.find(b=>b.id===timed.holdBookingId).status,'cancelled')
+  let rate=await issueQuote(h,{...h.input,start:quoteDay(45),end:quoteDay(48),hold:false}),ratePath=await h.link(rate)
   const changed=await h.cmd('direct.configure',{...h.cfg,revision:h.home.revision,nightlyCents:16000})
   assert.equal((await h.send(ratePath)).status,409);assert.equal((await h.accept(rate,ratePath)).status,409);assert.equal(h.creates,1,'changed terms never create an obsolete Stripe charge')
   rate=await h.cmd('quote.revise',{...h.input,start:quoteDay(45),end:quoteDay(48),hold:false,id:rate.id,revision:rate.revision})

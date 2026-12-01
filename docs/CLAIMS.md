@@ -143,17 +143,17 @@ Assessment:
 <!-- contract-status:BASE-AGENT-002:start -->
 BASE-AGENT-002 · The seed's jobs are tools, through the UI's own actions · partial.
 
-Evidence: `agent-surface.json`; `src/cabin/agent-door/`; `docs/company-agent-door.md`; normal rer verify — “Agent door conformance: 883/883 points passed.” (30 October 2026, CORE subset).
+Evidence: `agent-surface.json`; `src/cabin/agent-door/`; `docs/company-agent-door.md`; `tests/quotes-browser.test.mjs` — “BASE-AGENT-002: Reservations and MCP prepare the same quote and require fresh review before issuance” (same pricing and refusal, no mail or hold, property scope, review after rate or availability changes).
 
-Remaining: Only native CONTROL-002 draft verbs and visible record reads are adopted; broader rental agent work remains outside this door.
+Remaining: Native calendar, turnover, statement and booking quote preparation and visible record reads are adopted. Broader rental jobs and embedded-agent parity remain outside this evidence.
 <!-- contract-status:BASE-AGENT-002:end -->
 
 <!-- contract-status:BASE-AGENT-003:start -->
 BASE-AGENT-003 · Records are resources · partial.
 
-Evidence: `tests/agent-resources.test.mjs` — “Record resources match native role fields, fence policy and scope, and read back all three draft links” (points 1–4 and 6); “Archive resource history requires fresh Business and native admission, and never replays a saved read approval”; `agent-surface.json` — three draft resource fixtures in normal rer verify..
+Evidence: `tests/agent-resources.test.mjs` — “Record resources match native role fields, fence policy and scope, and read back all three draft links” (points 1–4 and 6); “Archive resource history requires fresh Business and native admission, and never replays a saved read approval”; `tests/quotes-browser.test.mjs` — “BASE-AGENT-002: Reservations and MCP prepare the same quote and require fresh review before issuance” (quote draft readback); `agent-surface.json` — four draft resource fixtures in normal rer verify.
 
-Remaining: Point 5 remains unproved: the pinned Base door has no grant byte-budget interface or file-byte accounting; JSON resources do not enforce byte budgets. Native resource inventory, role visibility, uniform missing-record refusal, draft readback and untrusted markers are implemented. Installation-owner-only three-draft mutations and existing provider, owner, account and device holds remain.
+Remaining: Point 5 remains unproved: the pinned Base door has no grant byte-budget interface or file-byte accounting; JSON resources do not enforce byte budgets. Native resource inventory, role visibility, uniform missing-record refusal, draft readback and untrusted markers are implemented. Draft mutations remain installation-owner-only on MCP. Existing provider, owner, account and device holds remain.
 <!-- contract-status:BASE-AGENT-003:end -->
 
 <!-- contract-status:BASE-AGENT-004:start -->

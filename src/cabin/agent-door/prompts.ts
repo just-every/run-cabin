@@ -22,4 +22,7 @@ export const cabinPrompts: NonNullable<AgentDoorOptions['prompts']> = [
   prompt('cabin.statements.draft', 'Prepare a statement draft',
     'Prepare an owner-only internal statement draft from explicitly reviewed financial lines.',
     'Use cabin.records.list and cabin.records.read to inspect the visible home and relevant statements. Confirm the property ID, month and exact USD lines in integer cents with the installation owner; never invent settlements or bank receipts. Call cabin.statements.prepare with those inputs, a fresh idempotency_key and the current version from cabin.workspace.snapshot as expected_revision. Read the saved statements record with cabin.records.read. Report the draft ID and revision; approval, distribution, payment and financial closure remain separate native human actions.'),
+  prompt('cabin.quotes.draft', 'Prepare a booking quote draft',
+    'Prepare an owner-only booking quote for staff review in Reservations.',
+    'Confirm the home, check-in and checkout dates and guest count. Call cabin.quotes.prepare with those inputs, a fresh idempotency_key and the current version from cabin.workspace.snapshot as expected_revision. Share the returned itemized USD total and Reservations review path with staff. Cabin rechecks price and availability before staff issue a quote. Preparation sends no email and holds no nights.'),
 ]

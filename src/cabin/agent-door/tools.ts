@@ -4,6 +4,8 @@ import { command } from '../domain'
 import { commandScope } from '../permissions/commands'
 import { load } from '../storage'
 import { sha } from '../model'
+import { ordinaryOutput } from '../connections/redaction'
+import { prepareStaffQuote, QuoteRefusal } from '../reservations/quotes'
 import { nativeActor } from './people'
 import { collections, readRecord, recordClasses, recordUri, records, type Collection } from './records'
 
@@ -11,6 +13,8 @@ const string = { type: 'string', minLength: 1, maxLength: 200 }
 const object = (properties: Record<string, JsonSchema>, required = Object.keys(properties)) => ({ type: 'object' as const, properties, required, additionalProperties: false })
 const kindSchema = { type: 'string', enum: Object.keys(collections) }
 const clauses = ['CONTROL-002', 'AUTH-002', 'AUDIT-001']
+const date = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
+const cents = { type: 'integer', minimum: 0 }
 
 async function draftActor(env: Bindings, ctx: ToolContext) {
   const actor = await nativeActor(env, ctx.person)
@@ -52,6 +56,45 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
       async run(args, ctx) {
         const kind = args.kind as Collection, id = args.id as string
         return { result: { record: await readRecord(env, ctx.person, kind, id) }, resources: [{ uri: recordUri(kind, id), name: `Cabin ${kind}` }] }
+      },
+    }),
+    defineTool({
+      name: 'cabin.quotes.prepare', title: 'Prepare a booking quote draft',
+      description: 'Save an itemized USD quote in Reservations for staff review. Preparation sends no email and holds no nights.',
+      scope: 'drafts:write', readOnly: false,
+      inputSchema: object({ propertyId: string, start: date, end: date, guests: { type: 'integer', minimum: 1, maximum: 100 } }),
+      outputSchema: object({
+        id: string, revision: string, reviewPath: string, status: { type: 'string', enum: ['draft'] },
+        price: object({
+          start: date, end: date, guests: { type: 'integer' }, nights: { type: 'integer' },
+          rentCents: cents, cleaningCents: cents, extraGuestCents: cents, totalCents: cents, depositCents: cents,
+          taxes: { type: 'array', items: object({ label: string, bps: cents, amountCents: cents, jurisdiction: { type: 'string', enum: ['state', 'county'] } }) },
+        }),
+      }),
+      classes: ['standard'], clauses: ['CONTROL-002', 'RES-006'], untrusted: true,
+      classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+      async revision(_args, ctx) { await nativeActor(env, ctx.person); return (await load(env.DB)).version },
+      async summary(args, ctx) {
+        await draftActor(env, ctx)
+        const home = (await load(env.DB)).properties.find(row => row.id === args.propertyId)
+        if (!home) throw new ToolRefusal('record_not_found')
+        return { target: { id: home.id, name: home.name }, items: [`${args.start} to ${args.end}`, `${args.guests} guests`] }
+      },
+      async run(args, ctx) {
+        const actor = await draftActor(env, ctx)
+        const agent = { id: ctx.agent.id, name: ctx.agent.name, label: ctx.actor.label }
+        try {
+          const { id, revision, status, price } = await prepareStaffQuote(env, { ...actor, isAgent: true, agent }, args)
+          const { start, end, guests, nights, rentCents, cleaningCents, extraGuestCents, totalCents, depositCents, taxes } = price
+          const uri = recordUri('quotes', id)
+          ctx.emit('quotes.prepared', uri, { id })
+          return { result: { id, revision, status, reviewPath: `/app/reservations?quoteDraft=${id}#quote-draft-${id}`,
+            price: { start, end, guests, nights, rentCents, cleaningCents, extraGuestCents, totalCents, depositCents, taxes: ordinaryOutput(taxes) } },
+            resources: [{ uri, name: 'Cabin quote draft' }] }
+        } catch (error) {
+          if (error instanceof QuoteRefusal) throw new ToolRefusal(error.code, error.message, { message: error.message })
+          throw error
+        }
       },
     }),
   ]

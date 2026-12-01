@@ -3,6 +3,12 @@ import { harness } from './harness.mjs'
 import { homeDay } from './home-calendar.mjs'
 const syntheticStripeKey='synthetic-quote'
 export const quoteDay=n=>homeDay(n,'America/New_York')
+export const quoteHomeConfig=propertyId=>({propertyId,enabled:true,slug:'harbor-house',description:'A quiet coastal home',nightlyCents:15000,cleaningCents:5000,extraGuestCents:1000,includedGuests:2,maxGuests:4,minNights:2,maxNights:28,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'Lodging tax',taxBps:900,countyTaxLabel:'County',countyTaxBps:100,agreement:'Quiet hours after 10 pm',requireIdentity:false,policyName:'50% cancellation charge; full total on no-show',retainedBps:5000,noShowBps:10000})
+export async function issueQuote(h,input,cookie=h.owner){
+ const {propertyId,start,end,guests,guestName,email,expiresAt,hold}=input
+ const draft=await h.cmd('quote.prepare',{propertyId,start,end,guests},cookie)
+ return h.cmd('quote.issue',{draftId:draft.id,revision:draft.revision,guestName,email,expiresAt,hold},cookie)
+}
 export async function quoteHarness(options={}){
  const sessions=new Map();let creates=0,paid=false
  const h=await harness({root:options.root,assets:options.assets,auth:{STRIPE_TEST_SECRET_KEY:['sk','test',syntheticStripeKey.replace('-','')].join('_')},outbound:async request=>{
@@ -15,7 +21,7 @@ export async function quoteHarness(options={}){
   assert.fail('Unexpected Stripe request '+url.pathname)
  }})
  const p=await h.cmd('property.save',{name:'Harbor House',ownerName:'Morgan Owner',ownerEmail:'morgan@stay.example',commissionBps:2000})
- const cfg={propertyId:p.id,enabled:true,slug:'harbor-house',description:'A quiet coastal home',nightlyCents:15000,cleaningCents:5000,extraGuestCents:1000,includedGuests:2,maxGuests:4,minNights:2,maxNights:28,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'Lodging tax',taxBps:900,countyTaxLabel:'County',countyTaxBps:100,agreement:'Quiet hours after 10 pm',requireIdentity:false,policyName:'50% cancellation charge; full total on no-show',retainedBps:5000,noShowBps:10000}
+ const cfg=quoteHomeConfig(p.id)
  const home=await h.cmd('direct.configure',cfg)
  const input={propertyId:p.id,guestName:'Alex Rivera',email:'alex@stay.example',start:quoteDay(15),end:quoteDay(18),guests:3,expiresAt:new Date(Date.now()+86400000).toISOString(),hold:'yes'}
  const link=async row=>{const res=await h.send('/api/cabin/quotes/'+row.id+'/link',undefined,h.owner);assert.equal(res.status,303,res.text);return res.headers.get('location')}
