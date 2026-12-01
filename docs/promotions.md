@@ -4,6 +4,12 @@ Use **Direct bookings → Promotions and paid stay offers**. The owner approves 
 
 The implementation extends an existing priced reservation. It supports paid gap-night extensions, early arrival, late departure and extras; home/date/channel/length-scoped coupons on new direct quotes and supplements; and the existing separate private returning-guest booking rates in `guests/offers.ts`. A supplement never creates a second guest stay or rewrites the original Stripe charge or signed checkout quote.
 
+## Gap-night recommendations (AGENT-004)
+
+Open **Direct bookings → Gap-night recommendations**. Cabin looks one night beyond each priced stay checking out within 14 days. The estimate uses the home's saved nightly rate, including dated rates and direct pricing adjustments. It applies the promotion tax and frozen management terms, budgets one configured turnover rate for cleaning, and subtracts the policy's processor fee budget from owner net.
+
+The owner or a manager with finance access and the recommendation approval grant can review the estimate for homes they manage. Cabin checks shared inventory, preparation and gap rules, maximum stay length, and the assigned cleaner's route, work window, and daily capacity. **Approve as unsent draft** rechecks current eligibility and the reviewed terms. Open the draft under **Promotions and paid stay offers** for the separate send approval.
+
 ## Persistent records and authorization
 
 `cb_records` contains `promotionPolicies` and `promotionOffers`. The promotion store reads those kinds directly; they do not need additions to `Data` or `kinds`. All writes use Cabin's actual `mutate` transaction and global version fence. Stripe requests, private-link signatures, submitted checkout claims, provider identifiers, accepted terms, inventory holds and refund outcomes survive restart. There is no application mock or in-memory payment state.
@@ -18,6 +24,7 @@ Send commands to the existing `/api/cabin/command` transport.
 | --- | --- |
 | `promotion.configure` | `propertyId`, existing `revision` if updating, `enabled: "yes"`, `minimumNetCents`, `providerFeeReserveCents`, `stock`, `refundRetainedBps`, `refundDeadlineHours`, `taxBps`, `coupons`, `confirm: "yes"` |
 | `promotion.create` | `bookingId`, `bookingRevision`, `kind: "gap" / "early" / "late" / "extra"`, `title`, `description`, `baseCents`, `costCents`, ISO `expiresAt`; `end` for gap, `time` for early/late; optional `coupon`, `quantity` |
+| `promotion.recommendation.approve` | `bookingId`, recommendation `revision` from Direct bookings, `confirm: "yes"` |
 | `promotion.send` | Exact `id`, `revision`, `confirm: "yes"` |
 | `promotion.cancel` | Exact `id`, `revision`, `confirm: "yes"`, `reason` |
 | `promotion.reconcile` | `id` |

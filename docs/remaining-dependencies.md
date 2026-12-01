@@ -61,7 +61,7 @@ These are all remaining target/push-further clauses: **27 partial and 25 missing
 | RUNTIME-001 | partial | Remaining provider job implementations/accounts plus interrupted external acceptance and clean macOS/Linux lifecycle proof. |
 | AGENT-001 | partial | Automatic relocation/rescheduling, collision/recurrence handling and real channel/lock readiness evidence. |
 | AGENT-002 | partial | Source-seeking reconciliation worker, actual bank/settlement evidence and approved distribution through FIN-006. |
-| AGENT-004 | missing | Occupancy optimization with rate, inventory, capacity and owner-contribution constraints; live publication depends on channel/pricing accounts. |
+| AGENT-004 | partial | Booking-pace and external pricing feeds, approved live channel rate publication, and reconciliation of a purchased recommendation against its owner-net forecast. |
 | AGENT-005 | missing | Source-linked portfolio question and approved follow-up implementation, with complete reports/data scope. |
 | BOUNDARY-001 | missing | Named approved OTA, payments/banking, tax, protection and telecom partners plus end-to-end acknowledged product delivery. |
 | SITE-002 | partial | Demo host availability, isolated visitor journey and scheduled erasure proof. Owned exclusively by the dm lane; excluded from this round. |

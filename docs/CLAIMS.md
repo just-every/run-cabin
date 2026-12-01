@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:AGENT-004:start -->
+AGENT-004 · Optimize profitable occupancy without breaking readiness · partial.
+
+Evidence: `src/cabin/direct/rules.ts`; `src/cabin/promotions/recommendations.ts`; `docs/promotions.md`; `tests/promotions.test.mjs` — Direct bookings shows net and live cleaning or inventory blockers, refuses stale prices and saves one unsent draft after property-scoped approval, with duplicate approval refused after restart..
+
+Remaining: Booking-pace and external pricing feeds, approved live channel rate publication, and end-to-end proof that a purchased recommendation updates operations and access and realizes owner net against its forecast.
+<!-- contract-status:AGENT-004:end -->
