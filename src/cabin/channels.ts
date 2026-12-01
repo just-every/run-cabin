@@ -72,13 +72,14 @@ export async function syncDue(env: Bindings) {
 export async function channelCommand(env: Bindings, actor: Actor, name: string, p: Record<string, unknown>) {
  if (name === 'channel.connect' || name === 'channel.update') {
   manager(actor); need(!managedInstall(env), MANAGED_LINE, 409)
+  need(!await restorationPaused(env.DB), 'Review the restored installation before reconnecting providers.', 409)
   const saved = await mutate(env.DB, actor, name, c => {
    const prop = property(c, p.propertyId), ch = p.channel === 'ical' ? 'ical' : channel(p.channel, false), interval = p.intervalMinutes === undefined || p.intervalMinutes === '' ? 15 : Number(p.intervalMinutes)
    need(Number.isInteger(interval) && interval >= 15 && interval <= 60, 'Sync every 15 to 60 minutes')
    const id = name === 'channel.update' ? text(p.id, 'calendar link ID') : ch === 'ical' ? newId() : `${prop.id}:${ch}`, old = c.data.connections.find(r => r.id === id)
    if (name === 'channel.update') { need(old && old.propertyId === prop.id && old.channel === ch, 'Calendar link not found', 404); exact(old, p.revision) }
    const row: Connection = { id, revision: newId(), propertyId: prop.id, channel: ch, url: feedUrl(p.url), intervalMinutes: interval, status: 'pending', error: null, lastAttemptAt: null, lastSuccessAt: old?.lastSuccessAt ?? null, lastChangeAt: old?.lastChangeAt ?? null, nextPollAt: c.now, events: old?.events ?? 0, createdBy: old?.createdBy || actor.id, ...(ch === 'ical' ? { name: text(p.name, 'calendar name', 100) } : {}), ...(old?.exception ? { exception: old.exception } : {}) }
-   if (old) Object.assign(old, row); else c.data.connections.push(row)
+   if (old) { Object.assign(old, row); delete old.restorePaused } else c.data.connections.push(row)
    c.entityId = id; return row
   })
   return syncConnection(env, actor, saved.id)

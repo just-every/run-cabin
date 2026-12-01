@@ -18,6 +18,7 @@ import { lifecycleCommand } from './reservations/commands'
 import { allocationCommand } from './finance/allocation-commands'
 import { restoreState } from './archive/review'
 import { sharingState } from './connections/store'
+import { goLiveReadiness } from './connections/readiness'
 import { verificationState } from './verification/records'
 import { workOrderCommand } from './work-orders/commands'
 import { managementCommand } from './properties/terms'
@@ -59,7 +60,7 @@ if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
  for(const handler of [inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
  need(false,'Unknown command',404)
 }
-export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]}){
+export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]},view?:'channels'){
  await assertLive(env.DB,actor);const data=page?.data??await load(env.DB)
  if(actor.role==='cleaner'){data.guestPortalLinks=[];data.staffQuotes=[];data.inquiries=[];
   data.statementSchedules=[];
@@ -85,6 +86,16 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
  // The inbox's AI key stays sealed on the server; people see only its last four characters.
  data.verifications=verificationState(data,actor) as typeof data.verifications
  data.inbox=data.inbox.map(r=>({...r,ai:r.ai&&{...r.ai,keySealed:''}}))
+ if(view==='channels'){
+  const [restore,sharing,channelAgent]=await Promise.all([
+   restoreState(env.DB,actor),sharingState(env,actor),
+   actor.role==='owner'&&!actor.isAgent?agentState(env.DB):{accounts:[],profiles:[],actions:[]},
+  ])
+  const state=projectState({...data,restore,sharing,channelAgent,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',managed:managedInstall(env)},actor)
+  const goLive=await goLiveReadiness(env,state,state.sharing??[],state.restore)
+  await assertLive(env.DB,actor)
+  return {...state,goLive}
+ }
  if(['owner','manager'].includes(actor.role)&&!actor.isAgent){const selected=data.bookings.filter(b=>b.lifecycle?.price&&(!page?.balanceBookingIds||page.balanceBookingIds.includes(b.id))),balances=await paymentBalances(env.DB,selected);for(const b of selected)(b as any).reservationBalance=balances.get(b.id)}
  const full=page?{channelAgent:{accounts:[],profiles:[],actions:[]},agentKeys:[],importJobs:[],lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},direct:await calendarDirect(env.DB,page.balanceBookingIds??[])}:await (async()=>{
  return {channelAgent:actor.role==='owner'&&!actor.isAgent?await agentState(env.DB):{accounts:[],profiles:[],actions:[]},promotions:await promotionState(env.DB,actor),privacy:await privacyState(env.DB,actor),restore:await restoreState(env.DB,actor),sharing:await sharingState(env,actor),taxes:await taxState(env.DB,actor),ownerOperations:await ownerOperationsState(env.DB,actor),...guestState(data,actor),ledger:await ledgerState(env.DB,actor),trustBank:await bankState(env.DB,actor),financialExceptions:await Promise.all((await caseState(env.DB,actor)).map(async row=>({...row,evidence:await caseEvidence({db:env.DB,data,before:data,actor,queries:[],now:new Date().toISOString(),entityId:null},row)}))),qbo:await qboState(env,actor),books:actor.scope&&!actor.scope.actions.includes('*')?null:await booksState(env,actor),direct:await directState(env,actor),actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},agentKeys:await agentKeys(env,actor),importJobs:await importJobs(env.DB,actor)}

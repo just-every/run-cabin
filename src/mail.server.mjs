@@ -1,4 +1,5 @@
 import { createMailSender } from './modules/mail/index.mjs'
+import { productionMailConfig } from './mail-config.mjs'
 
 const mailOff = { async send() { return { status: 'rejected', provider: 'none', providerMessageId: null, code: 'mail_off' } } }
 
@@ -7,10 +8,11 @@ export function operatorMail(env) {
  if (env.RER_DEMO === '1' || env.AUTH_LOCAL === 'true') {
   return createMailSender({ provider: 'development', mode: 'development' })
  }
- if (!env.MAIL_PROVIDER || env.MAIL_PROVIDER === 'later' || env.MAIL_PROVIDER === 'development') return undefined
+ const config = productionMailConfig(env)
+ if (!config) return undefined
  return {
   async send(message) {
-   return createMailSender({ provider: env.MAIL_PROVIDER, mode: 'production', apiKey: env.MAIL_API_KEY, ...(env.MAIL_PROVIDER === 'rer' ? { relayUrl: env.MAIL_RELAY_URL } : {}), ...(env.MAIL_PROVIDER === 'cloudflare' ? { accountId: env.MAIL_ACCOUNT_ID } : {}) }).send(message)
+   return createMailSender(config).send(message)
   },
  }
 }

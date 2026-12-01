@@ -1,5 +1,6 @@
 import { channelAgentPanel } from '../channel-agent/ui'
 import { connections } from '../connections/ui'
+import { readinessChecklist } from '../connections/readiness-ui'
 import { h, badge, form, hidden, heading, panel, empty, select, area, approve, propertyName, dateRange } from './shared'
 import { chip, atHome } from './ops'
 import { channelName, span } from '../inventory'
@@ -45,7 +46,7 @@ function homes(s: any) {
   return s.properties.map((p: any) => {
     const rows = s.connections.filter((r: any) => r.propertyId === p.id), failing = rows.filter((r: any) => r.status === 'stale').length
     const summary = `${rows.filter((r: any) => r.channel !== 'ical').length} of 3 channels connected${failing ? ` · ${failing} failing` : ''}${s.exports.some((e: any) => e.propertyId === p.id) ? ' · export links ready' : ''}`
-    return `<details class="home-links"${failing ? ' open' : ''}><summary><strong>${h(p.name)}</strong> <span class="muted">${h(summary)}</span></summary><div class="links"><section><h3>Calendars Cabin reads</h3>${OTAS.map(ch => inbound(s, p, ch)).join('')}<h3>Other iCal calendars</h3>${rows.filter((r: any) => r.channel === 'ical').map((r: any) => connectionCard(s, r, s.homeSettings.find((x: any) => x.propertyId === p.id)?.timeZone || 'America/New_York')).join('')}${s.managed ? '' : form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', 'ical') + '<label>Calendar name<input name="name" maxlength="100" placeholder="Furnished Finder" required></label><label>External iCal URL<input name="url" type="url" required placeholder="https://…ics"></label><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label><p class="muted">Events close nights as blocks. They never send guest messages or take payments.</p>', 'Connect external calendar')}</section><section><h3>Cabin’s links for your channels</h3>${outbound(s, p)}</section></div></details>`
+    return `<details class="home-links" id="channel-home-${h(p.id)}"${failing ? ' open' : ''}><summary><strong>${h(p.name)}</strong> <span class="muted">${h(summary)}</span></summary><div class="links"><section><h3>Calendars Cabin reads</h3>${OTAS.map(ch => inbound(s, p, ch)).join('')}<h3>Other iCal calendars</h3>${rows.filter((r: any) => r.channel === 'ical').map((r: any) => connectionCard(s, r, s.homeSettings.find((x: any) => x.propertyId === p.id)?.timeZone || 'America/New_York')).join('')}${s.managed ? '' : form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', 'ical') + '<label>Calendar name<input name="name" maxlength="100" placeholder="Furnished Finder" required></label><label>External iCal URL<input name="url" type="url" required placeholder="https://…ics"></label><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label><p class="muted">Events close nights as blocks. They never send guest messages or take payments.</p>', 'Connect external calendar')}</section><section><h3>Cabin’s links for your channels</h3>${outbound(s, p)}</section></div></details>`
   }).join('')
 }
 // Pasted calendar files: for moving in or checking a feed by hand.
@@ -57,7 +58,7 @@ function reviews(s: any) {
   return (drafts ? panel('Calendar reviews',drafts) : '') + `<div class="columns">${panel('Review a calendar file',upload)}${panel('Approved calendar files',feeds || empty('No calendar files approved yet.'))}</div>`
 }
 export function channelPage(s: any,result?:any) {
-  const lead = heading('Vacation rental operations', 'Channel calendars', s.managed ? MANAGED_LINE : 'Cabin reads each channel’s calendar link on a schedule and publishes its own link for each channel, so availability flows both ways. The channel agent can also use your own isolated host profiles.') + connections(s)
+  const lead = heading('Vacation rental operations', 'Channel calendars', s.managed ? MANAGED_LINE : 'Cabin reads each channel’s calendar link on a schedule and publishes its own link for each channel, so availability flows both ways. The channel agent can also use your own isolated host profiles.') + (s.goLive && s.sharing?.length ? readinessChecklist(s.properties, s.goLive) : '') + connections(s)
   if (!s.properties.length) return lead + panel('Homes', empty('Add a home in Properties & people, or use Move in, to begin.'))
   return lead + channelAgentPanel(s,result) + '<p class="notice">iCal is polled every 15 to 60 minutes and cannot guarantee against double bookings. Cabin keeps existing blocks when a feed fails; browser closures appear separately in the action log and require channel confirmation.</p>' + `<section class="panel" id="channels"><h2>Homes</h2>${homes(s)}</section>` + reviews(s)
 }
