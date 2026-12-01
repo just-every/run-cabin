@@ -1,5 +1,6 @@
 import { type Context, type Booking, type Channel, type Request, need, text, newId, manager, property, exact } from './model'
-import { capacityBookings } from './capacity'
+import { capacityBookings, nights, overlaps } from './capacity'
+import { assignRoom, automaticAssignment, noAvailableRoom } from './reservations/assignment'
 import { blockUse, changeBlock, cancelBlock } from './blocks'
 import { emailOf, phoneOf } from './inbox/threads'
 // Listings consume explicit physical units for nights [first night, checkout).
@@ -13,9 +14,7 @@ export function channel(value: unknown, allowDirect = true): Channel {
  return v as Channel
 }
 export const addDays = (day: string, n: number) => new Date(Date.parse(day + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10)
-/** Nights as calendar dates: a timed checkout still frees that day's night. */
-export const nights = (b: { start: string; end: string }) => ({ first: b.start.slice(0, 10), checkout: b.end.slice(0, 10) })
-export function overlaps(a: { start: string; end: string }, b: { start: string; end: string }) { const x = nights(a), y = nights(b); return x.first < y.checkout && y.first < x.checkout }
+export { nights, overlaps }
 export const held = (c: { data: Parameters<typeof capacityBookings>[0] }, propertyId: string) => capacityBookings(c.data, propertyId)
 const short = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 export const span = (b: { start: string; end: string }) => { const n = nights(b); return `${short(n.first)} → ${short(n.checkout)}` }
@@ -40,11 +39,15 @@ export async function reservationCommand(c: Context, name: string, p: Record<str
   const start = day(p.start, 'arrival date'), end = day(p.end, 'checkout date')
   need(start < end, 'Checkout must follow arrival'); need(Date.parse(end) - Date.parse(start) <= 365 * 86_400_000, 'Hold at most 365 nights at a time')
   const guestName = kind === 'stay' ? text(p.guestName, 'guest name', 120) : '', note = optional(p.note, 'note', 300)
-  const hit = held(c, prop.id).find(b => overlaps(b, { start, end }))
-  const row: Request = { id: newId(), revision: newId(), propertyId: prop.id, channel: ch, kind, start, end, guestName, arrivalTime: kind === 'stay' ? arrival(p.arrivalTime) : null, note, status: hit ? 'declined' : 'accepted', reason: hit ? `Overlaps ${describe(hit)}` : null, overlaps: hit?.id ?? null, bookingId: null, requestedBy: c.actor.id, requestedAt: c.now }
-  if (!hit) {
+  const automatic = automaticAssignment(p.roomAssignment)
+  need(!automatic || kind === 'stay', 'Choose a specific home or room to block')
+  const propertyId = automatic ? assignRoom(c, prop.id, { start, end }) : prop.id
+  const hit = automatic ? undefined : held(c, prop.id).find(b => overlaps(b, { start, end }))
+  const reason = hit ? `Overlaps ${describe(hit)}` : propertyId ? null : noAvailableRoom
+  const row: Request = { id: newId(), revision: newId(), propertyId: propertyId ?? prop.id, channel: ch, kind, start, end, guestName, arrivalTime: kind === 'stay' ? arrival(p.arrivalTime) : null, note, status: reason ? 'declined' : 'accepted', reason, overlaps: hit?.id ?? null, bookingId: null, requestedBy: c.actor.id, requestedAt: c.now }
+  if (propertyId && !hit) {
    const use = kind === 'block' ? await blockUse(c, prop, p, note) : undefined
-   const booking: Booking = { id: newId(), revision: newId(), uid: `cabin-${row.id}`, start, end, summary: kind === 'block' ? note || 'Blocked' : guestName, cancelled: false, kind, propertyId: prop.id, channel: ch, status: 'confirmed', approvedAt: c.now, source: 'request', ...(use ? {blockUse:use} : {}), ...(kind === 'stay' ? { guestName, ...contact(p) } : {}), ...(row.arrivalTime ? { arrivalTime: row.arrivalTime } : {}) }
+   const booking: Booking = { id: newId(), revision: newId(), uid: `cabin-${row.id}`, start, end, summary: kind === 'block' ? note || 'Blocked' : guestName, cancelled: false, kind, propertyId, channel: ch, status: 'confirmed', approvedAt: c.now, source: 'request', ...(automatic ? { autoAssignedRoom: true } : {}), ...(use ? {blockUse:use} : {}), ...(kind === 'stay' ? { guestName, ...contact(p) } : {}), ...(row.arrivalTime ? { arrivalTime: row.arrivalTime } : {}) }
    c.data.bookings.push(booking); row.bookingId = booking.id
   }
   c.data.requests.push(row); c.entityId = row.id; return row

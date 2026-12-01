@@ -2,7 +2,11 @@
 
 In Properties & people, open Property details and select the physical rooms a listing consumes. Leave the selection empty for an independent unit. For example, Room A and Room B each use their own unit; the whole-home listing selects both rooms. A room sale holds that room and the whole home while the other room remains available. A whole-home sale holds both rooms.
 
-An interchangeable listing must have an explicit physical-room assignment before booking. Combined listings cannot be selected as physical rooms. A physical room referenced by another listing cannot be reassigned until that reference is removed. Future confirmed stays, blocks and quote holds prevent changing their listing's assignment. Assignment changes use the existing revision and transaction fences and invalidate saved staff quote and calendar-review baselines.
+To let staff sell the linked rooms individually, select at least two separate physical rooms on the whole-home listing and enable **Let staff book any one of these rooms**. In Reservations, choose that home and **Assign any free room from the selected home’s pool** when taking a request or creating a priced reservation. Cabin looks for one room available from arrival through the night before checkout. The saved reservation shows the assigned room, and its calendar, turnover and access use that room. A date change checks the same room. Staff can explicitly move the reservation to another home in an amendment.
+
+**Use the selected home** books the whole home and holds every linked room. A confirmed whole-home stay or hold also makes those rooms unavailable for pool assignment. Staff with limited property grants can book only rooms in their grant. Guest checkout, issued quotes and channel connections use the property selected for that existing flow.
+
+Combined listings cannot be selected as physical rooms. A physical room referenced by another listing cannot be reassigned until that reference is removed. Future confirmed stays, blocks and quote holds prevent changing their listing's assignment. Assignment changes use the existing revision and transaction fences and invalidate saved staff quote and calendar-review baselines.
 
 Native reservations, checkout, staff quote holds, owner blocks, maintenance, agreement amendments and extensions use the same physical-capacity intersection. Checkout dates remain exclusive. Existing independent listings retain their own inventory without configuration. Saved reservation terms, owner attribution, financial postings and guest tasks remain on the source listing.
 

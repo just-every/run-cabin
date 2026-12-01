@@ -18,7 +18,7 @@ export function reservationBody(s: any, b: any) {
   const allLinks = s.connections.filter((c: any) => c.propertyId === b.propertyId)
   const source = b.source === 'request' ? 'Created in Cabin' : b.source === 'migration' ? 'Imported from the previous system' : 'Imported from a channel calendar'
   const row = facts([
-    ['Home', propertyName(s, b.propertyId)], ['Type', kind], ['Status', direct ? ({ held: 'Held · awaiting payment', paid: 'Paid · confirmation pending', confirmed: 'Confirmed', expired: 'Expired checkout hold' } as Record<string, string>)[direct.phase] || direct.phase : b.status], ['Channel', channelName(b.channel)],
+    [b.autoAssignedRoom ? 'Assigned room' : 'Home', propertyName(s, b.propertyId)], ['Type', kind], ['Status', direct ? ({ held: 'Held · awaiting payment', paid: 'Paid · confirmation pending', confirmed: 'Confirmed', expired: 'Expired checkout hold' } as Record<string, string>)[direct.phase] || direct.phase : b.status], ['Channel', channelName(b.channel)],
     ['Guest', direct?.guestName || (block ? '' : b.guestName || 'Not supplied by the channel')], ['Reason', block ? b.summary : ''],
     [block && !direct ? 'First night' : 'Arrival', block && !direct ? `${b.start.slice(0, 10)} (${settings.timeZone})` : bookingMoment(s, b, 'arrival')], [block && !direct ? 'Open again (exclusive)' : 'Departure', block && !direct ? `${b.end.slice(0, 10)} (${settings.timeZone})` : bookingMoment(s, b, 'departure')],
     ['Payment', paymentState(s, b).label], ['Readiness', `${readinessLabel(readiness)}${readiness?.reasons.length ? ' · ' + readiness.reasons.join(' · ') : ''}`],
