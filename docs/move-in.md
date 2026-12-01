@@ -25,11 +25,13 @@ Use `import.provider.signoff` with `id`, `fingerprint`, `confirm: "yes"` and the
 
 ## Property-register kit
 
-The property-register kit (version 1) brings in homes, owners and commissions from one spreadsheet. It does not import bookings, guests, balances, statements or photos. You preview it first, approve the exact plan, and can undo it while imported homes are unchanged.
+The property-register kit imports homes, owners and commissions from one spreadsheet. It also preserves the optional register reference from a Cabin download. The CSV covers these property fields only. Use an installation archive for bookings, guests, balances, statements, photos and other records. You preview the CSV first, approve the exact plan, and can undo it while imported homes are unchanged.
 
 ## The CSV
 
-Save your register as a CSV with exactly these five columns, in this order. The working example is [properties.csv](https://github.com/just-every/run-cabin/blob/main/fixtures/properties.csv):
+Paste the original **Download property CSV** from **Properties & people**. Its fixed headings retain the property ID, name, owner name and email, commission percentage and, when enabled at the source, the **Register reference**. Cabin reverses its own formula-protection escaping on import. A destination with the reference hidden still stores it, and the owner sees it in the preview. Avoid resaving the download in a spreadsheet editor, which can change cell values.
+
+For a spreadsheet from another source, use exactly these five columns, in this order. The working example is [properties.csv](https://github.com/just-every/run-cabin/blob/main/fixtures/properties.csv):
 
 ```csv
 external_id,name,owner_name,owner_email,commission_bps

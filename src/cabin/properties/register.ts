@@ -3,6 +3,9 @@ import { type Actor, type Property } from '../model'
 import { hasAction } from '../permissions/policy'
 import { csvCell } from '../statements'
 
+export const propertyExportColumns = ['Property ID', 'Property name', 'Owner name', 'Owner email', 'Commission (%)']
+export const propertyReferenceColumn = 'Register reference'
+
 export function canReadPropertyRegister(actor: Actor) {
   return !actor.isAgent
     && (actor.role === 'owner' || actor.role === 'manager')
@@ -22,10 +25,12 @@ export function filterProperties(properties: Property[], query: string) {
 }
 
 export function propertyRegisterCsv(properties: Property[]) {
-  const label = cabinProfile.propertyReferenceLabel
+  const includeReference = Boolean(cabinProfile.propertyReferenceLabel)
   const rows = [
-    ['Property ID', 'Property name', 'Owner name', 'Owner email', 'Commission (%)', ...(label ? [label] : [])],
-    ...properties.map(p => [p.id, p.name, p.ownerName, p.ownerEmail, p.commissionBps / 100, ...(label ? [p.registerReference] : [])]),
+    [...propertyExportColumns, ...(includeReference ? [propertyReferenceColumn] : [])],
+    ...properties.map(p => [p.id, p.name, p.ownerName, p.ownerEmail, p.commissionBps / 100, ...(includeReference ? [p.registerReference] : [])]),
   ]
-  return rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+  // Escape literal leading apostrophes as well as formulas so Move in can
+  // reverse the spreadsheet protection without changing the stored values.
+  return rows.map(row => row.map(value => csvCell(typeof value === 'string' && value.startsWith("'") ? "'" + value : value)).join(',')).join('\r\n') + '\r\n'
 }

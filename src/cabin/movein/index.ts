@@ -16,7 +16,7 @@ export function importContext(db:D1Database,actor:Actor,reviewId?:string):D1Impo
 }
 const mapping:ImportMapping={version:mappingVersion,map(record){return {effects:[{targetKind:'property',targetId:record.sourceId,value:{...(record.payload as Record<string,string|number>),version:1,inUse:false}}]}}}
 const values=(plan:ImportPlan)=>plan.entries.flatMap(e=>e.effects.map(e=>e.value as Record<string,any>))
-const properties=(plan:ImportPlan)=>values(plan).map(v=>({id:v.id,name:v.name,ownerName:v.owner_name,ownerEmail:v.owner_email,commissionBps:v.commission_bps,revision:v.version}))
+const properties=(plan:ImportPlan)=>values(plan).map(v=>({id:v.id,name:v.name,ownerName:v.owner_name,ownerEmail:v.owner_email,commissionBps:v.commission_bps,revision:v.version,...(v.register_reference?{registerReference:v.register_reference}:{})}))
 interface Review {id:string;fingerprint:string;plan:string;actor_id:string;job_id:string|null}
 async function atomic(db:D1Database,actor:Actor,queries:ReturnType<typeof query>[]){const a=authority(actor);await db.batch([guard(a.sql,...a.params),...queries,query('UPDATE cb_meta SET version=version+1 WHERE id=1'),guard(a.sql,...a.params),query('DELETE FROM cb_guard')].map(q=>db.prepare(q.sql).bind(...q.params)))}
 export async function importCommand(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>):Promise<unknown>{

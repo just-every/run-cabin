@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/adapting.md": {
-      "sha256": "1d7bf0d07cfe229e88c40a617f8a13cfa457427243b4ffc7a5b7f1034ac8f86d",
+      "sha256": "059ac9cc5c3102017dcfdab7e8d6afe5c7b87e589856d321e63f362a9faed0a7",
       "executable": false
     },
     "docs/agent-access.md": {
@@ -288,7 +288,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "eea66935310ac6550bdd91fe0831a823f6f321885ac282f809e7d4a4fb89044c",
+      "sha256": "8154b2c6601300cacea24b88597873737594351261a6774c3e6b4c46d5bdd17b",
       "executable": false
     },
     "docs/native-pricing.md": {
@@ -2836,7 +2836,7 @@
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
-      "sha256": "aea30ff19f1ce64ccc4bb72ed31671854d55e77478f5d83c54fd916b0e0f8146",
+      "sha256": "4465a63c7713dc9c53cdea3cdde1e618985b02c3c371628f6f9acb28808c39bb",
       "executable": false
     },
     "src/cabin/movein/errors.ts": {
@@ -2844,7 +2844,7 @@
       "executable": false
     },
     "src/cabin/movein/index.ts": {
-      "sha256": "9cf4adb87c0bc232f5aed5c17be0ad3cf258180161b3e3e748249164790b44f5",
+      "sha256": "2326b55dce8544378432b5c60ba4f8e4c6c22ef93030e027da40dca696c3535f",
       "executable": false
     },
     "src/cabin/movein/provider-erasure.ts": {
@@ -2892,7 +2892,7 @@
       "executable": false
     },
     "src/cabin/movein/targets.ts": {
-      "sha256": "e0a78258d8db854a729d01642c89371178ac4a405b9ecae52e7f86655d24a167",
+      "sha256": "eeca4d41523b0e9031d135e37818f15624a3c71a74915e7a2ac6f0393bb56ca7",
       "executable": false
     },
     "src/cabin/notices.ts": {
@@ -3200,7 +3200,7 @@
       "executable": false
     },
     "src/cabin/properties/register.ts": {
-      "sha256": "ebd1188850c0c4ef1e8e940bcd731af1c8af6498794fd26f0b943f013672f8c1",
+      "sha256": "24cbc949dd0d1f50ce70e8207a7cba0770ed61553d2aa7200ac1b3467bca7895",
       "executable": false
     },
     "src/cabin/properties/terms-ui.ts": {
@@ -3568,7 +3568,7 @@
       "executable": false
     },
     "src/cabin/ui/movein.ts": {
-      "sha256": "f11673dd45ac9df5767fc51192195664c60a88116c63be9227c6245bc13c7b2a",
+      "sha256": "7ae9fbc88d7562c08b099fbaf6014a3cf34d8a5973058831c1c246e4a3c63009",
       "executable": false
     },
     "src/cabin/ui/ops.ts": {
@@ -6508,7 +6508,7 @@
       "executable": false
     },
     "tests/movein-register.test.mjs": {
-      "sha256": "4ec6fe01439141f43f8a0e0e17257ce0adbc4bad1d5f1c2b7abc8dcecce2063d",
+      "sha256": "29a854c4a57ec9607ea2d925343d7e7191b7c4d53a711ade9d04bd59a4d4a121",
       "executable": false
     },
     "tests/movein.test.mjs": {
@@ -6544,7 +6544,7 @@
       "executable": false
     },
     "tests/property-register.test.mjs": {
-      "sha256": "f5a7f11f6aa6afc78bdc4b0dad0132750da69f9ac1932c79b7f03a58bd7f9310",
+      "sha256": "7ca9891f1bf476f9f06b71034b7f7907f547d5225e46f0e39bdf96b6c948e754",
       "executable": false
     },
     "tests/qbo-archive.mjs": {

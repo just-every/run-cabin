@@ -84,7 +84,7 @@ test('Atlas config applies branding, the property reference and the handover pho
   const result = await h.send('/api/cabin/properties.csv?q=us-mw-042', undefined, h.owner)
   assert.equal(result.status, 200)
   assert.equal(result.headers.get('content-type'), 'text/csv; charset=utf-8')
-  assert.match(result.text, /"Cost center"\r\n.*"West Loop Deployment Flat".*"US-MW-042"/)
+  assert.match(result.text, /"Register reference"\r\n.*"West Loop Deployment Flat".*"US-MW-042"/)
   assert.doesNotMatch(result.text, /North Side Flat/)
   assert.match((await h.send('/api/cabin/properties.csv', undefined, h.owner)).text, /"'=1\+2"/)
   assert.equal((await h.send('/api/cabin/properties.csv')).status, 401)
