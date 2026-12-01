@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "7abcff15cd6c3aaec2af349c7d1ae520512f25016b80a510bba3108a5115a4f5",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "cbe70bc2a5f33533c8c3a8853fc4808729e7e04a03bb57f23ad124573ff09d6b",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "10d76aeb6268b2254dbd2c6caceec1e164c7934b62725a886b90e6b6b0b26865",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -356,7 +356,7 @@
       "executable": false
     },
     "docs/shared-inventory.md": {
-      "sha256": "a2d8f615243258a27c55f9f4e80c7956d695e2f367d2b862885b513a8b36fdc7",
+      "sha256": "35e60d768d5b4b4665759eff9995f5656956c0d9ebc7e15f89fc7ea0f5cbe7f1",
       "executable": false
     },
     "docs/site.json": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "src/cabin/capacity.ts": {
-      "sha256": "299d6eb0c4ed73dfa55e86fcb17b8b50087813dc4f4f979e43a9f0e413c188c6",
+      "sha256": "e823704f2fb799f588d0fe366cbef1b4ff38d992ebebf11b60678fc920b700d4",
       "executable": false
     },
     "src/cabin/channel-agent/accounts.ts": {
@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "5d3b64bc08da08dc407f103d52bc18cb16e8ba3f255f07ac192ec5a1abcb73df",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2744,7 +2744,7 @@
       "executable": false
     },
     "src/cabin/inventory.ts": {
-      "sha256": "919d7cc6ec4ce0002dd6a72904f4531bfd17eb9eff6c0fa5aa3b0a535b8892ab",
+      "sha256": "45a5168800c84136d0faeb1dc9bbd0febacea5ad177827c5f30466f20910882f",
       "executable": false
     },
     "src/cabin/issues/commands.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/cabin/model.ts": {
-      "sha256": "b830c674003d1d2501bcf2bf32ecb5fb2f314fc84659819b72c3a2b9f9671894",
+      "sha256": "4d47261c8e526598b4d9e1e2d9ff520d3b2c7e44db7ef1b3644d4830523a3fa5",
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
@@ -3164,7 +3164,7 @@
       "executable": false
     },
     "src/cabin/properties/profile.ts": {
-      "sha256": "5f4780f4ba413dd5162717a9f6188e9a4238fe4ab83033863c366f1654fd6a62",
+      "sha256": "2ab238f4f56d327da25b60d494cf8af596e8c606a119523e8a76b7d399c1a5b5",
       "executable": false
     },
     "src/cabin/properties/terms-ui.ts": {
@@ -3176,7 +3176,7 @@
       "executable": false
     },
     "src/cabin/properties/ui.ts": {
-      "sha256": "bac578ce0cd2043f3251a3ba4db05801087b98bba30fb76270d234b3b13e086a",
+      "sha256": "6f57fff13d502bcd6bc01fbe88615db524f2aa3610db380e1c5eab50ec30889c",
       "executable": false
     },
     "src/cabin/questions/commands.ts": {
@@ -3339,12 +3339,16 @@
       "sha256": "a4494f58914511f5dace8bf205e2669ec21689edbe2e2b3e974fbddb64fcf9df",
       "executable": false
     },
+    "src/cabin/reservations/assignment.ts": {
+      "sha256": "02ffbe9b7c6a341a0ab5a7162497bfa6ac58ee594b9d77ad69ca00ce75674770",
+      "executable": false
+    },
     "src/cabin/reservations/balances.ts": {
       "sha256": "36a651eac699cdd00a12cec3958c9368b213248a71f145e81d1bcb8bc1c5d02f",
       "executable": false
     },
     "src/cabin/reservations/commands.ts": {
-      "sha256": "32ca2499a0ff49058f7bb7014decdfa6aaaa2cbfd096b0137c29aa7338e9abe4",
+      "sha256": "026efae7cbfbb82964f682975393cd9f1731ce8d5422cd580d212cc378e8ebc1",
       "executable": false
     },
     "src/cabin/reservations/finance.ts": {
@@ -3352,7 +3356,7 @@
       "executable": false
     },
     "src/cabin/reservations/history.ts": {
-      "sha256": "571dd55a3521fdf15fd7dd1b3f6af050b7a3c17d138ddbcdfc44d57e66074253",
+      "sha256": "a1bfc1c0bd0e9540718f4d0bd55bf17cd19a217cc49fcc8ffec699cb6518d0e0",
       "executable": false
     },
     "src/cabin/reservations/inquiries-ui.ts": {
@@ -3372,11 +3376,11 @@
       "executable": false
     },
     "src/cabin/reservations/types.ts": {
-      "sha256": "5aebca4451751e0c227f83722a3152841e27c97307fdf29a7e21b815483be72c",
+      "sha256": "ae39b3c8345f5bf8b0dc7e95098a37899085ffdfdb9d37a0eabe14c2a27fbf96",
       "executable": false
     },
     "src/cabin/reservations/ui.ts": {
-      "sha256": "5e1ac9d8b3498a16ad81d5dc7766fcc2baec16304c303713fb564386e6db372d",
+      "sha256": "a704ff7c70ab5b194844a1aa7bb04f3c074dcfbf8f4501024d7cf696fba60b8f",
       "executable": false
     },
     "src/cabin/seal.ts": {
@@ -3468,7 +3472,7 @@
       "executable": false
     },
     "src/cabin/ui/calendar-detail.ts": {
-      "sha256": "31e04f9623025fafe76223912736b0c6bf1a8450c2ba78cf13606333c4572817",
+      "sha256": "857e87869186384c10caf2001d379172194abbedc3a5b2210cae2cb8e75c5812",
       "executable": false
     },
     "src/cabin/ui/calendar-grid.ts": {
@@ -3572,7 +3576,7 @@
       "executable": false
     },
     "src/cabin/ui/requests.ts": {
-      "sha256": "30f40c89e744aa47decb871cf35a0bebfc1523b1ec881146a61a5d091fc8cb0c",
+      "sha256": "aa8736a64833882dd38091d0f723948a8977ba317b68225cb03bb24e381b71ff",
       "executable": false
     },
     "src/cabin/ui/shared.ts": {
@@ -6596,7 +6600,7 @@
       "executable": false
     },
     "tests/reservations.test.mjs": {
-      "sha256": "6f1774e4fb5112535536cb4d2dd40e26fdd3ad1370e135a323bf61a1785936cd",
+      "sha256": "135c0e5bbe549d2d3b89873dd438286006adc6cc5e898b98f1426fbc2f23b2ea",
       "executable": false
     },
     "tests/runtime.mjs": {

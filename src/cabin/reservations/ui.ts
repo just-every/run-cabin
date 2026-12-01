@@ -1,14 +1,23 @@
 import { choose as originalChoose } from '../ui/ops'
 import { h,form,hidden,select as originalSelect,money,propertyName } from '../ui/shared'
+import { poolRooms } from '../capacity'
+import type { Data } from '../model'
 const select=(name:string,label:string,choices:[string,string][])=>originalSelect(name,label,choices).replace('<select ',`<select aria-label="${h(label)}" `)
 const choose=(name:string,label:string,choices:[string,string][],value:string,placeholder:string,attrs:string)=>originalChoose(name,label,choices,value,placeholder,attrs).replace('<select ',`<select aria-label="${h(label)}" `)
 const field=(name:string,label:string,value:unknown='',type='text',attrs='')=>`<label>${h(label)}<input name="${name}" type="${type}" value="${h(value??'')}" ${attrs}></label>`
 const dates=(b:any)=>`<div class="pair">${field('start','Arrival',b?.start?.slice(0,10),'date','required')}${field('end','Checkout',b?.end?.slice(0,10),'date','required')}</div>`
 const guest=(b:any)=>field('guestName','Guest name',b?.guestName,'text','required maxlength="120"')+`<div class="pair">${field('guestEmail','Guest email',b?.guestEmail,'email')}${field('guestPhone','Guest phone',b?.guestPhone,'tel')}</div>`+field('arrivalTime','Expected arrival time',b?.arrivalTime,'time')
 const prices=(p:any)=>`<fieldset><legend>Agreed price in USD</legend><div class="pair">${field('rentDollars','Rent (USD)',((p?.rentCents??0)/100).toFixed(2),'number','min="0" step="0.01" required')}${field('feesDollars','Fees (USD)',((p?.feesCents??0)/100).toFixed(2),'number','min="0" step="0.01" required')}</div>${field('taxDollars','Tax (USD)',((p?.taxCents??0)/100).toFixed(2),'number','min="0" step="0.01" required')}<p class="muted">A saved charge is an amount due. Record actual receipts or refunds in the trust ledger; Cabin never treats these terms as a payment.</p></fieldset>`
+export function bookingHomeFields(s: Pick<Data, 'properties' | 'propertyProfiles'>) {
+ const visible = new Set(s.properties.map(home => home.id))
+ const pools = new Set(s.properties.filter(home => poolRooms(s, home.id).some(id => visible.has(id))).map(home => home.id))
+ const homes: [string, string][] = s.properties.map(home => [home.id, pools.has(home.id) ? `${home.name} (room pool available)` : home.name])
+ return originalSelect('propertyId', 'Home', homes) + (pools.size ? choose('roomAssignment', 'Room assignment', [
+  ['fixed', 'Use the selected home'], ['automatic', 'Assign any free room from the selected home’s pool'],
+ ], 'fixed', '', 'required') : '')
+}
 export function createReservation(s:any){
- const homes=s.properties.map((p:any)=>[p.id,p.name])
- return `<details class="panel" id="create-reservation"><summary><strong>Create a priced reservation</strong></summary>${form('reservation.create','reservations',select('propertyId','Home',homes)+select('method','Booking method',[['phone','Phone'],['manual','Manual'],['direct','Direct'],['channel','Recorded channel booking']])+select('channel','Channel',[['direct','Direct'],['airbnb','Airbnb'],['vrbo','Vrbo'],['booking.com','Booking.com']])+field('sourceId','Unique booking or source reference','','text','required maxlength="160"')+guest(null)+dates(null)+prices(null)+`<fieldset><legend>Cancellation terms saved with this stay</legend>${field('policyName','Policy description','','text','required maxlength="300"')}${field('freeUntil','Free cancellation until (UTC, optional)','','text','placeholder="2026-11-01T16:00:00Z"')}<div class="pair">${field('retainedPercent','Cancellation charge (%)',0,'number','min="0" max="100" step="0.01" required')}${field('noShowPercent','No-show charge (%)',100,'number','min="0" max="100" step="0.01" required')}</div><p class="muted">100% is the full agreed total. This policy is frozen at booking.</p></fieldset>`,'Create reservation')}</details>`
+ return `<details class="panel" id="create-reservation"><summary><strong>Create a priced reservation</strong></summary>${form('reservation.create','reservations',bookingHomeFields(s)+select('method','Booking method',[['phone','Phone'],['manual','Manual'],['direct','Direct'],['channel','Recorded channel booking']])+select('channel','Channel',[['direct','Direct'],['airbnb','Airbnb'],['vrbo','Vrbo'],['booking.com','Booking.com']])+field('sourceId','Unique booking or source reference','','text','required maxlength="160"')+guest(null)+dates(null)+prices(null)+`<fieldset><legend>Cancellation terms saved with this stay</legend>${field('policyName','Policy description','','text','required maxlength="300"')}${field('freeUntil','Free cancellation until (UTC, optional)','','text','placeholder="2026-11-01T16:00:00Z"')}<div class="pair">${field('retainedPercent','Cancellation charge (%)',0,'number','min="0" max="100" step="0.01" required')}${field('noShowPercent','No-show charge (%)',100,'number','min="0" max="100" step="0.01" required')}</div><p class="muted">100% is the full agreed total. This policy is frozen at booking.</p></fieldset>`,'Create reservation')}</details>`
 }
 export function reservationEditor(s:any,b:any){
  if(b.kind==='block')return ''

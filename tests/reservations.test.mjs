@@ -77,6 +77,74 @@ test('RES-002: reviewed channel amendments deduplicate, legacy edits fence, and 
 })
 
 
+test('RES-005: staff assign one free physical room for the entire stay',async()=>{
+ const h=await harness({now:'2026-10-26T12:00:00Z'})
+ try{
+  const {rooms}=await import('./capacity-support.mjs')
+  const whole=await h.cmd('property.save',{name:'Harbor House',ownerName:'Morgan',ownerEmail:'morgan@stay.example',commissionBps:2000})
+  const {a,b,profile}=await rooms(h,whole)
+  const people=await h.send('/app/people',undefined,h.owner)
+  assert.match(people.text,/Let staff book any one of these rooms/)
+  const settings=(await h.state()).homeSettings.find(row=>row.propertyId===whole.id)
+  const post=(name,page,fields)=>h.mf.dispatchFetch(h.origin+`/app/action?name=${name}&returnTo=/app/${page}`,{
+   method:'POST',headers:{origin:h.origin,cookie:h.owner},body:new URLSearchParams(fields),
+  })
+  const configured=await post('property.profile','people',[
+   ['propertyId',whole.id],['revision',profile.revision],['homeRevision',settings.revision],
+   ['inventoryUnits',a.id],['inventoryUnits',b.id],['roomPool','true'],
+  ])
+  assert.equal(configured.status,200)
+  assert.equal((await h.state()).propertyProfiles.find(row=>row.propertyId===whole.id).roomPool,true)
+  const form=await h.send('/app/reservations',undefined,h.owner)
+  assert.match(form.text,/Harbor House \(room pool available\)/)
+  assert.match(form.text,/Assign any free room from the selected home’s pool/)
+
+  const block=(propertyId,start,end)=>h.cmd('reservation.request',{propertyId,kind:'block',note:'Maintenance',start,end})
+  const input={propertyId:whole.id,roomAssignment:'automatic',method:'phone',channel:'direct',sourceId:'POOL-1',guestName:'Rae Guest',start:'2026-12-10',end:'2026-12-13',rentDollars:'420',policyName:'Reviewed phone terms',retainedPercent:'0',noShowPercent:'100'}
+  assert.equal((await block(a.id,'2026-12-11','2026-12-12')).status,'accepted')
+  const formResult=await post('reservation.create','reservations',Object.entries(input))
+  assert.equal(formResult.status,200)
+  const resultText=await formResult.text()
+  assert.match(resultText,/Reservation saved in Room B/)
+  assert.match(resultText,/Rae Guest · Room B \(assigned room\)/)
+  let state=await h.state()
+  const assigned=state.bookings.find(row=>row.lifecycle?.sourceId==='POOL-1')
+  assert.deepEqual([assigned.propertyId,assigned.start,assigned.end],[b.id,input.start,input.end])
+  assert.equal(assigned.lifecycle.history[0].autoAssignedRoom,true)
+  assert.equal(state.turnovers.find(row=>row.bookingId===assigned.id).propertyId,b.id)
+  await h.restart()
+  const detail=await h.send('/app/calendar?from=2026-12-01&reservation='+assigned.id,undefined,h.owner)
+  assert.match(detail.text,/<dt>Assigned room<\/dt><dd>Room B<\/dd>/)
+
+  const wholeHold=await block(whole.id,'2026-12-17','2026-12-19')
+  assert.equal(wholeHold.status,'accepted')
+  const refused=await h.cmd('reservation.create',{...input,sourceId:'POOL-WHOLE',start:'2026-12-18',end:'2026-12-20'},h.owner,409)
+  assert.match(refused.error,/No room in this pool is available for the entire stay/)
+
+  assert.equal((await block(a.id,'2026-12-21','2026-12-22')).status,'accepted')
+  assert.equal((await block(b.id,'2026-12-22','2026-12-23')).status,'accepted')
+  const split=await h.cmd('reservation.request',{...input,start:'2026-12-21',end:'2026-12-23'})
+  assert.equal(split.status,'declined','a free room on each night does not permit a room switch')
+  const request=await h.cmd('reservation.request',{...input,start:'2026-12-22',end:'2026-12-23'})
+  assert.equal(request.status,'accepted','checkout is exclusive')
+  assert.equal(request.propertyId,a.id)
+
+  assert.equal((await block(a.id,'2026-12-27','2026-12-29')).status,'accepted')
+  const lastRoom={...input,start:'2026-12-27',end:'2026-12-29'}
+  const scoped=await h.cmd('member.save',{name:'Room A staff',email:'staff@stay.example',pmsRole:'reservation',propertyIds:[whole.id,a.id],actions:['reservations:read','reservation.create'],active:true})
+  await h.cmd('member.invite',{id:scoped.id})
+  const session=await h.signIn(scoped.email)
+  await h.cmd('reservation.create',{...lastRoom,sourceId:'POOL-SCOPED'},session,409)
+  const race=await Promise.all(['POOL-RACE-1','POOL-RACE-2'].map(sourceId=>
+   h.send('/api/cabin/command',{name:'reservation.create',input:{...lastRoom,sourceId}},h.owner)))
+  assert.deepEqual(race.map(response=>response.status).sort(),[200,409],race.map(response=>response.text).join('\n'))
+  state=await h.state()
+  const winners=state.bookings.filter(row=>row.lifecycle?.sourceId.startsWith('POOL-RACE-'))
+  assert.equal(winners.length,1)
+  assert.equal(winners[0].propertyId,b.id)
+ }finally{await h.close()}
+})
+
 test('RES-006: issued quotes retain revisions, reserve until expiry and convert once with current price and inventory',async()=>{
  const {quoteHarness,quoteDay}=await import('./quotes-support.mjs'),h=await quoteHarness()
  try{

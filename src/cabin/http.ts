@@ -63,6 +63,7 @@ import { signedAgreement } from './direct/public-ui'
 import { manager } from './model'
 import { inboxCommand } from './inbox/commands'
 import { smsResponse } from './inbox/sms'
+import { propertyName } from './ui/shared'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/books','/app/taxes','/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/recovery','/app/recovery/setup','/app/signin'])
@@ -134,6 +135,7 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='task.raise')return result.assigneeId?'Maintenance task added and its assignee emailed.':'Maintenance task added. Choose who fixes it.'
  if(name==='task.assign')return 'Task assigned and emailed.'
  if(name==='task.close')return 'Task closed.'
+ if(name==='reservation.create'&&result.autoAssignedRoom)return `Reservation saved in ${propertyName(state,result.propertyId)}.`
  if(name==='reservation.request')return result.status==='declined'?`Request declined: ${result.reason}.`:result.kind==='block'?'Nights blocked on every channel.':'Request accepted. These nights now close on every channel.'
  if(name==='channel.connect'||name==='channel.update'||name==='channel.sync')return result.connection.status==='ok'?`Synced: ${result.changes} change${result.changes===1?'':'s'}.`:`Sync failed: ${result.connection.error}`
  if(name==='reservation.move')return 'Stay moved. Its turnover, door codes and scheduled messages moved with it.'

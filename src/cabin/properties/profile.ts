@@ -6,6 +6,7 @@ import { photoList, storePhotos } from '../photos'
 
 export type PropertyProfile = {
  inventoryUnits?: string[]
+ roomPool?: true
  id: string; revision: string; propertyId: string; buildingName: string; unitName: string
  occupancyLimit: number; amenities: string[]; houseRules: string; emergencyName: string; emergencyPhone: string
  listingIds: { airbnb: string; vrbo: string; 'booking.com': string }; photos: StoredPhoto[]
@@ -53,6 +54,13 @@ export async function propertyProfileCommand(c: Context, name: string, p: Record
    need(!c.data.bookings.some(b => b.propertyId === prop.id && b.status === 'confirmed' && b.end.slice(0, 10) > c.now.slice(0, 10)), 'End or move this listing’s future stays and holds before changing physical units.', 409)
   }
  }
+ const poolInput = p.roomPool
+ need(poolInput === undefined || typeof poolInput === 'boolean' || poolInput === 'true' || poolInput === 'false', 'Choose whether staff can book individual rooms from this listing')
+ const roomPool = poolInput === undefined ? old?.roomPool : poolInput === true || poolInput === 'true'
+ need(!roomPool || (inventoryUnits && inventoryUnits.length >= 2 && !inventoryUnits.includes(prop.id)), 'Choose at least two separate physical rooms for automatic assignment')
+ if (roomPool && (poolInput !== undefined || 'inventoryUnits' in p)) {
+  need(inventoryUnits!.every(id => permitsProperty(c.actor, id)), 'Physical unit is outside your property grant', 403)
+ }
 
  const listing = p.listingIds
  need(listing === undefined || (listing !== null && typeof listing === 'object' && !Array.isArray(listing)), 'Enter listing IDs as an object')
@@ -67,6 +75,7 @@ export async function propertyProfileCommand(c: Context, name: string, p: Record
  need(retained.length + uploads.length <= 12, 'Keep at most 12 property photos; remove an existing photo before adding more')
  const row: PropertyProfile = {
   ...(inventoryUnits ? { inventoryUnits } : {}),
+  roomPool: roomPool ? true : undefined,
   id: old?.id ?? newId(), revision: newId(), propertyId: prop.id,
   buildingName: optional(p.buildingName ?? old?.buildingName, 'building name', 160),
   unitName: optional(p.unitName ?? old?.unitName, 'unit name', 160),

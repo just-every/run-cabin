@@ -10,6 +10,7 @@ import { stays,saveStay } from '../direct/store'
 import { unsettled } from '../direct/refund-calculation'
 import { price,policy } from './finance'
 import { lifecycle } from './history'
+import { assignRoom, automaticAssignment, noAvailableRoom } from './assignment'
 const commands=new Set(['reservation.create','reservation.amend','reservation.end','reservation.reconcile'])
 const optional=(v:unknown,max:number)=>v===undefined||v===null||v===''?undefined:text(v,'reservation detail',max)
 function details(p:Record<string,unknown>){
@@ -32,7 +33,10 @@ export async function lifecycleCommand(c:Context,name:string,p:Record<string,unk
   const home=property(c,p.propertyId),method=String(p.method??'phone');need(['direct','phone','manual','channel'].includes(method),'Choose how this stay was booked')
   const ch=channel(p.channel??'direct'),sourceId=text(p.sourceId,'source reference',160)
   need(!c.data.bookings.some(b=>b.lifecycle?.sourceId===sourceId&&b.channel===ch),'That source reference already exists. Open its reservation.',409)
-  const b:Booking={id:newId(),revision:newId(),uid:`manual-${newId()}`,propertyId:home.id,channel:ch,source:'request',status:'confirmed',cancelled:false,kind:'stay',approvedAt:c.now,summary:text(p.guestName,'guest name',120),...dates(p),...details(p),...(ch!=='direct'?{channelRef:sourceId}:{}),lifecycle:{method:method as 'phone',sourceId,policy:policy(p),price:price(p),history:[],events:[]}}
+  const stay=dates(p), automatic=automaticAssignment(p.roomAssignment)
+  const propertyId=automatic?assignRoom(c,home.id,stay):home.id
+  need(propertyId,noAvailableRoom,409)
+  const b:Booking={id:newId(),revision:newId(),uid:`manual-${newId()}`,propertyId,channel:ch,source:'request',status:'confirmed',cancelled:false,kind:'stay',approvedAt:c.now,summary:text(p.guestName,'guest name',120),...stay,...details(p),...(automatic?{autoAssignedRoom:true}:{}),...(ch!=='direct'?{channelRef:sourceId}:{}),lifecycle:{method:method as 'phone',sourceId,policy:policy(p),price:price(p),history:[],events:[]}}
   availability(c,b);c.data.bookings.push(b);c.entityId=b.id;return b
  }
  const b=c.data.bookings.find(b=>b.id===text(p.id,'reservation'));need(b&&(b.kind??'stay')==='stay','Reservation not found',404);property(c,b.propertyId)
@@ -67,6 +71,7 @@ export async function lifecycleCommand(c:Context,name:string,p:Record<string,unk
    for(const job of c.data.turnovers.filter(job=>job.bookingId===b.id&&job.status!=='cancelled')){job.status='cancelled';job.cancelReason='Reservation moved to a different home';job.revision=newId()}
    for(const message of c.data.scheduled.filter(m=>m.bookingId===b.id&&m.status==='scheduled')){message.status='cancelled';message.reason='Reservation moved to a different home';message.revision=newId()}
    next.managementTerms=structuredClone(managementFor(c.data,target.id,next.start))
+   next.autoAssignedRoom=undefined
    // Channel links identify inventory on the old listing; a native move retires that association.
    delete next.connectionId;next.source='request'
   }
