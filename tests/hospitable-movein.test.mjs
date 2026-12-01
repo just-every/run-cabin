@@ -14,6 +14,14 @@ async function sourceFiles() {
   })))
 }
 
+function oneReservation(files, listing = '546546') {
+  const [header, row] = files[0].text.trimEnd().split('\n')
+  return [
+    { ...files[0], text: [header, row.replace(',546546,', `,${listing},`)].join('\n') },
+    { ...files[1], text: files[1].text.replaceAll(',546546,', `,${listing},`) },
+  ]
+}
+
 function approve(h, job, cookie = h.owner, status = 200) {
   return h.cmd('import.provider.apply', { id: job.id, fingerprint: job.fingerprint }, cookie, status)
 }
@@ -39,6 +47,10 @@ test('Hospitable Full Reservation Details imports through Move in and reports sk
   assert.equal(response.status, 200)
   const html = await response.text()
   assert.ok(html.includes('Hospitable Full Reservation Details'), html.match(/role="alert"[^>]*>([^<]+)/)?.[1])
+  assert.match(html, /Columns excluded from import/)
+  assert.match(html, /<div>payout<\/div>/)
+  assert.match(html, /<div>property_timezone<\/div>/)
+  assert.doesNotMatch(html, /<div>824\.19<\/div>/)
   const preview = await h.state()
   assert.equal(preview.properties.length, 0)
   assert.equal(preview.bookings.length, 0)
@@ -51,6 +63,16 @@ test('Hospitable Full Reservation Details imports through Move in and reports sk
     location: { file: 'reservations.csv', row: 2 },
   })
   assert.deepEqual(job.plan.stays.filter(stay => stay.guestId === guestId).map(stay => stay.location.row), [2, 18])
+  assert.deepEqual(job.plan.stays.find(stay => stay.location.row === 18).guestContact, {
+    name: 'Élena "Nell" García', email: '', phone: '+1 (503) 555-0198',
+  })
+  assert.deepEqual(job.plan.mappings.find(mapping => mapping.file === 'reservations.csv').unmapped, [
+    { column: 'currency', populatedRows: 17 },
+    { column: 'payout', populatedRows: 4 },
+    { column: 'property_timezone', populatedRows: 1 },
+    { column: 'guest_count', populatedRows: 1 },
+    { column: 'thread_uuid', populatedRows: 0 },
+  ])
   assert.equal(job.plan.refusals.length, 9)
   for (const [row, reason] of [
     [10, /duplicate source reservation/i], [11, /unsupported Hospitable status/i],
@@ -76,6 +98,9 @@ test('Hospitable Full Reservation Details imports through Move in and reports sk
   assert.equal(booking.guestName, 'Élena "Nell" García')
   assert.equal(booking.guestEmail, 'elena@guest.example')
   assert.deepEqual([booking.start, booking.end, booking.status, booking.channel], ['2026-10-17', '2026-10-21', 'confirmed', 'airbnb'])
+  const returning = state.bookings.find(stay => stay.channelRef === 'HMNT47H2R7')
+  assert.ok(!returning.guestEmail)
+  assert.equal(returning.guestPhone, '+1 (503) 555-0198')
   const bookingCom = state.bookings.find(stay => stay.channelRef === '4817006822')
   assert.deepEqual([bookingCom.start, bookingCom.end, bookingCom.channel], ['2026-11-01', '2026-11-04', 'booking.com'])
   assert.equal(state.bookings.find(stay => stay.channelRef === 'HMJR38Q67H').status, 'cancelled')
@@ -83,6 +108,8 @@ test('Hospitable Full Reservation Details imports through Move in and reports sk
   const blankContact = state.bookings.find(stay => stay.channelRef === 'HA-622JQH')
   assert.equal(blankContact.guestName, 'Saoirse')
   assert.ok(!blankContact.guestEmail)
+  assert.deepEqual(state.scheduled, [])
+  assert.deepEqual(state.payouts, [])
   const sources = await h.db.prepare('SELECT data FROM cb_movein_guests').all()
   assert.equal(sources.results.length, 8)
   assert.ok(sources.results.every(row => !/duplicate@|unmapped@|overlap@|private@/.test(row.data)))
@@ -98,6 +125,48 @@ test('Hospitable Full Reservation Details imports through Move in and reports sk
   const kpi = await h.cmd('import.provider.preview', { ...input, files: [{ name: 'kpis.csv', text: 'identifier,title,value_type,value\nreservations,Reservations,number,17' }] })
   assert.equal(kpi.plan.stays.length, 0)
   assert.match(kpi.plan.refusals[0].reason, /Full Reservation Details CSV.*uuid/)
+
+  const signoff = { id: job.id, fingerprint: job.fingerprint, confirm: 'yes' }
+  await h.cmd('import.provider.signoff', signoff, h.owner, 400)
+  const signed = await h.cmd('import.provider.signoff', {
+    ...signoff, reservationsExplanation: 'Accounted for eight excluded source rows in Hospitable.',
+    futureNightsExplanation: 'Excluded source rows account for the night difference.',
+    refusalsExplanation: 'Reviewed each refused listing and reservation against Hospitable.',
+  })
+  assert.equal(signed.status, 'signed-off')
+  assert.deepEqual((await h.state()).scheduled, [])
+  assert.equal((await h.cmd('import.provider.undo', { id: job.id })).status, 'undone')
+  assert.deepEqual((await h.state()).bookings, [])
+})
+
+test('Hospitable reports missing guest columns and duplicate reservations across cutover plans', async t => {
+  const h = await harness({ now: `${asOf}T12:00:00Z` })
+  t.after(() => h.close())
+  const files = await sourceFiles()
+  const preview = files => h.cmd('import.provider.preview', { provider: 'hospitable', asOf, files })
+  const defaultReport = {
+    name: 'hospitable-default.csv',
+    text: 'uuid,code,property_id,property_name,checkin_date,checkout_date,platform,status,guest_count,guests_pets,nights,currency,payout\n' +
+      `${reservationId},HMAP4K6Z5X,546546,Lake House,46312,46316,airbnb,accepted,2,0,4,USD,824.19\n`,
+  }
+  const missingNames = await preview([defaultReport, files[1]])
+  assert.equal(missingNames.plan.stays.length, 0)
+  assert.match(missingNames.plan.refusals[0].reason, /enable guest name columns/)
+  const historical = { ...defaultReport, text: defaultReport.text
+    .replace('currency,payout\n', 'currency,payout,guest_first_name\n')
+    .replace('46312,46316', '44627,44634').replace('824.19\n', '824.19,Alex\n') }
+  const initial = await preview([historical, files[1]])
+  assert.deepEqual(initial.plan.stays.map(stay => [stay.start, stay.end]), [['2022-03-07', '2022-03-14']])
+  assert.equal(initial.reconciliation.destination.futureNights, 0)
+
+  const alternate = await preview(oneReservation(files, '777777'))
+  assert.equal(alternate.plan.stays.length, 1)
+  await approve(h, initial)
+  await approve(h, alternate, h.owner, 409)
+  const duplicate = await preview(oneReservation(files, '777777'))
+  assert.equal(duplicate.plan.stays.length, 0)
+  assert.ok(duplicate.plan.refusals.some(refusal => refusal.externalId === reservationId && /reservation already exists/.test(refusal.reason)))
+  assert.equal((await h.state()).bookings.length, 1)
 })
 
 test('Hospitable import jobs and records stay in the owning Cabin installation', async t => {
@@ -131,4 +200,14 @@ test('Hospitable import jobs and records stay in the owning Cabin installation',
     assert.equal(state.properties.find(home => home.id === propertyId).ownerEmail, ownerEmail)
     assert.equal(state.importJobs.length, 1)
   }
+  const before = await second.state()
+  assert.deepEqual(before.scheduled, [])
+  await second.cmd('inbox.lifecycle', {
+    propertyId, revision: before.inbox[0]?.revision ?? '', managerEmail: 'owner@second-company.example',
+    email: 'on', checkoutEnabled: 'on',
+  })
+  const after = await second.state()
+  assert.ok(after.scheduled.length)
+  assert.ok(after.scheduled.every(message => message.propertyId === propertyId && message.rule === 'checkout'))
+  assert.deepEqual((await first.state()).scheduled, [])
 })

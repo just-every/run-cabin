@@ -6,13 +6,15 @@ import { type Context, type Booking, type Connection, kinds, query, need, newId 
 import { dispatch } from '../dispatch'
 import { scheduleMessages } from '../inbox/schedule'
 import type { Normalized } from './providers'
-import { listingId } from './provider-plan'
+import { importedReservationIds, listingId } from './provider-plan'
 export interface Inventory { properties:unknown[]; records:{kind:string;id:string;data:string}[]; guests:{id:string;source_id:string;data:string}[]; balances:{id:string;property_id:string;source_id:string;owner_email:string;amount_cents:number;as_of:string}[] }
 export function capture(c:Context,ids:Set<string>):Inventory{
  const bookings=new Set(c.data.bookings.filter(b=>ids.has(b.propertyId)).map(b=>b.id)),guests=new Set(c.data.guests.filter(g=>bookings.has(g.bookingId)).map(g=>g.id))
  return {properties:c.data.properties.filter(p=>ids.has(p.id)),records:kinds.flatMap(kind=>c.data[kind].filter(r=>'propertyId' in r&&ids.has(String(r.propertyId))||kind==='guests'&&'bookingId' in r&&bookings.has(String(r.bookingId))||kind==='guestMerges'&&'fromId' in r&&'intoId' in r&&(guests.has(String(r.fromId))||guests.has(String(r.intoId)))).map(r=>({kind,id:r.id,data:JSON.stringify(r)}))),guests:[],balances:[]}
 }
 export async function installRecords(c:Context,id:string,plan:Normalized):Promise<Inventory>{
+ const importedIds=await importedReservationIds(c.db,plan.provider,c.data.bookings)
+ need(!plan.stays.some(stay=>importedIds.has(stay.externalId)),'A provider reservation now exists. Preview the exports again.',409)
  const ids=new Set<string>()
  for(const home of plan.homes){
   const propertyId=listingId(plan.provider,home.externalId);ids.add(propertyId)
@@ -27,7 +29,7 @@ export async function installRecords(c:Context,id:string,plan:Normalized):Promis
   c.data.exports.push({id:newId(),revision:newId(),propertyId,token:Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join(''),createdAt:c.now,createdBy:c.actor.id})
  }
  for(const stay of plan.stays){
-  const guest=plan.guests.find(g=>g.externalId===stay.guestId)!
+  const guest=stay.guestContact??plan.guests.find(g=>g.externalId===stay.guestId)!
   const booking:Booking={id:`${id}:stay:${stay.externalId}`,revision:newId(),uid:stay.icalUid??`${plan.provider}:${stay.externalId}`,propertyId:listingId(plan.provider,stay.listingId),channel:stay.channel,start:stay.start,end:stay.end,summary:guest.name,kind:'stay',status:stay.status,cancelled:stay.status==='cancelled',approvedAt:c.now,source:'migration',guestName:guest.name,...(guest.email?{guestEmail:guest.email}:{}),...(guest.phone?{guestPhone:guest.phone}:{}),channelRef:stay.channelRef??stay.externalId}
   c.data.bookings.push(booking)
  }

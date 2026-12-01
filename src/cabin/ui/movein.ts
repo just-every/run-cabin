@@ -1,5 +1,6 @@
 import { h, heading, panel, form, field, area, hidden, empty, badge, money, select } from './shared'
 import { atHome } from './ops'
+import type { SourceMapping } from '../movein/providers/types'
 
 const providers: [string, string][] = [['guesty', 'Guesty'], ['hostaway', 'Hostaway'], ['ownerrez', 'OwnerRez'], ['hospitable', 'Hospitable']]
 const metrics = [
@@ -22,7 +23,9 @@ function records(plan: any) {
     p.links.length ? p.links.map((l: any) => `${h(l.channel)}<small>${h(l.url)}</small>`).join('<br>') : 'None',
   ]))}</details>
   <details class="movein-details"><summary>Reservations · ${plan.stays.length}</summary>${table('Reservations', ['Source ID', 'Home', 'Guest', 'Arrival / checkout', 'Channel', 'Status'], plan.stays.map((b: any) => [
-    h(b.externalId), homeName(b.listingId), h(guests.get(b.guestId)?.name ?? b.guestId), `${h(b.start)} → ${h(b.end)}`, h(b.channel), h(b.status),
+    `${h(b.externalId)}${b.channelRef ? `<small>Channel reference ${h(b.channelRef)}</small>` : ''}`, homeName(b.listingId), b.guestContact
+      ? `${h(b.guestContact.name)}<small>${[b.guestContact.email, b.guestContact.phone].filter(Boolean).map(h).join(' · ') || 'No contact on this stay'}</small>`
+      : h(guests.get(b.guestId)?.name ?? b.guestId), `${h(b.start)} → ${h(b.end)}`, h(b.channel), h(b.status),
   ]))}</details>
   <details class="movein-details"><summary>Guests · ${plan.guests.length}</summary>${table('Guests', ['Name / source ID', 'Email', 'Phone'], plan.guests.map((g: any) => [
     `${h(g.name)}<small>${h(g.externalId)}</small>`, h(g.email), h(g.phone),
@@ -57,13 +60,15 @@ function signoff(job: any) {
 function providerJob(s: any, job: any) {
   const plan = job.plan
   const name = providers.find(([id]) => id === job.provider)?.[1] ?? job.provider
+  const unmapped = plan.mappings.flatMap((m: SourceMapping) => (m.unmapped ?? []).map(column => [h(m.file), h(column.column), h(column.populatedRows)]))
   const refusals = plan.refusals.length ? `<div class="notice error"><strong>${plan.refusals.length} refused row${plan.refusals.length === 1 ? '' : 's'} — excluded from import</strong><p>Accepted rows can still be imported. Explain how every refused row is resolved before signing off.</p></div>${table('Refused rows', ['File', 'Row', 'Kind / source ID', 'Reason'], plan.refusals.map((r: any) => [h(r.file), h(r.row), `${h(r.kind)}${r.externalId ? `<small>${h(r.externalId)}</small>` : ''}`, h(r.reason)]))}` : '<p class="muted">No refused rows.</p>'
   const accepted = plan.homes.length
   return `<article class="record movein-job"><div class="record-title"><h3>${h(name)} move-in</h3>${badge(job.status)}</div><p class="muted">Cutover ${h(plan.asOf)} · Previewed ${h(atHome(s, null, job.createdAt))}</p>
     ${reconciliation(job)}${refusals}
     ${plan.warnings.length ? `<div class="notice"><strong>Review notes</strong><ul>${plan.warnings.map((w: string) => `<li>${h(w)}</li>`).join('')}</ul></div>` : ''}
+    ${unmapped.length ? `<details class="movein-details" open><summary>Columns excluded from import · ${unmapped.length}</summary><p>Keep the source files for these values. Cabin does not save them when importing.</p>${table('Excluded columns', ['File', 'Column', 'Rows with a value'], unmapped)}</details>` : ''}
     ${records(plan)}
-    <details class="movein-details"><summary>Source mapping &amp; fingerprint</summary>${table('Recognized source columns', ['File', 'Record kind', 'Columns'], plan.mappings.map((m: any) => [h(m.file), h(m.kind), m.columns.map(h).join(', ')]))}<p>Job <code>${h(job.id)}</code></p><p>Fingerprint <code>${h(job.fingerprint)}</code></p></details>
+    <details class="movein-details"><summary>Source mapping &amp; fingerprint</summary>${table('Source columns', ['File', 'Record kind', 'Columns'], plan.mappings.map((m: SourceMapping) => [h(m.file), h(m.kind), m.columns.map(h).join(', ')]))}<p>Job <code>${h(job.id)}</code></p><p>Fingerprint <code>${h(job.fingerprint)}</code></p></details>
     ${job.status === 'review' ? accepted ? form('import.provider.apply', 'import', hidden('id', job.id) + hidden('fingerprint', job.fingerprint) + '<p>Import the accepted homes, guests, reservations and balances in this exact preview. Refused rows stay excluded.</p>', 'Import accepted records') : '<p>No accepted records to import. Correct the source files and preview again.</p>' : ''}
     ${job.status === 'imported' ? signoff(job) : ''}
     ${job.signedOffAt ? `<p>Signed off ${h(atHome(s, null, job.signedOffAt))}.</p><details class="movein-details"><summary>Recorded explanations</summary><dl class="facts">${[...metrics, ['refusals', 'Refused rows']].filter(([key]) => job.explanations?.[key]).map(([key, label]) => `<dt>${h(label)}</dt><dd>${h(job.explanations[key])}</dd>`).join('') || '<dd>No differences or refused rows required explanations.</dd>'}</dl></details>` : ''}
@@ -92,8 +97,8 @@ function legacyResult(result: any) {
 export function movein(s: any, extras: any) {
   const jobs = s.importJobs ?? []
   const upload = form('import.provider.preview', 'import', select('provider', 'Current property manager', providers) + field('asOf', 'Cutover date', 'date', new Date().toISOString().slice(0, 10)) +
-    '<label>Native export files<input type="file" name="sourceFiles" accept=".csv,text/csv" multiple required aria-describedby="movein-files"></label><p class="muted" id="movein-files">Select the original CSV exports together. Keep source IDs and column headings intact; see <a href="/docs/move-in-formats">supported provider reports</a>.</p>' +
-    '<label>Supplementary cutover file (optional)<input type="file" name="sourceFiles" accept=".csv,text/csv" aria-describedby="movein-supplement"></label><p class="muted" id="movein-supplement">Add missing ownership, commission, opening balances or iCal links using the <a href="/docs/move-in-formats">documented cutover format</a>. OwnerRez reservation rows also need channel and status in this file.</p>' +
+    '<label>Native export files<input type="file" name="sourceFiles" accept=".csv,text/csv" multiple required aria-describedby="movein-files"></label><p class="muted" id="movein-files">Select the original CSV exports together. Keep source IDs and column headings intact. In Hospitable, enable the guest name columns before exporting Full Reservation Details. See <a href="/docs/move-in-formats">supported provider reports</a>.</p>' +
+    '<label>Supplementary cutover file<input type="file" name="sourceFiles" accept=".csv,text/csv" aria-describedby="movein-supplement"></label><p class="muted" id="movein-supplement">Supply ownership, commission, opening balances and any retained iCal links using the <a href="/docs/move-in-formats">documented cutover format</a>. OwnerRez reservation rows also need channel and status in this file.</p>' +
     '<p>Preview saves the source mapping and accepted records for review. It creates no homes or reservations.</p>', 'Preview exports', 'enctype="multipart/form-data"')
   const legacy = `<details class="movein-details"><summary>Property-register CSV · homes only</summary><p>Use the original five-column kit to import homes, owners and commissions.</p>${form('import.preview', 'import', area('csv', 'Property register CSV', 'external_id,name,owner_name,owner_email,commission_bps\nhome-1,Seabreeze Cottage,Morgan Lee,morgan@property.example,1500') + '<p><a href="/docs/move-in">CSV shape and example fixture</a></p>', 'Preview move-in')}</details>`
   return heading('Move in with a review', 'Move in', 'Bring your homes, reservations, guests and opening owner balances from your property manager. Preview the exports, import the accepted records, then reconcile and sign off.') +

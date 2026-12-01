@@ -1,8 +1,8 @@
 import { key, value } from './csv'
-import type { NativeHome, NativeStay, Provider, Table } from './types'
+import type { NativeHome, NativeStay, Provider, Table, UnmappedColumn } from './types'
 import { hospitableRows } from './hospitable'
 
-export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string } {
+export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string; unmapped?: UnmappedColumn[] } {
   const columns = new Set(table.columns.map(key))
   const has = (...names: string[]) => names.every(name => columns.has(key(name)))
   if (provider === 'guesty' && has('Listing ID') && !has('Confirmation code')) {

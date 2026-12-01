@@ -8,7 +8,12 @@ export interface LifecycleSettings { homes: LifecycleHome[]; optouts: { bookingI
 export const lifecycleSettings = (inbox: InboxSettings): LifecycleSettings => inbox.lifecycle ?? { homes: [], optouts: [] }
 export function lifecycleHome(data: { inbox: InboxSettings[] }, propertyId: string): LifecycleHome {
  const inbox = inboxSettings(data), home = inbox.lifecycle?.homes.find(h => h.propertyId === propertyId)
- return home ?? { propertyId, revision: '', schedule: inbox.schedule, quietFrom: '', quietUntil: '', channels: ['email', 'sms', 'booking.com'], managerEmail: '' }
+ if (home) return home
+ // Hospitable may still be sending for these stays. Only an explicit home schedule enables Cabin messages.
+ const schedule = propertyId.startsWith('migrate:hospitable:')
+  ? Object.fromEntries(RULES.map(rule => [rule, { ...inbox.schedule[rule], enabled: false }])) as LifecycleHome['schedule']
+  : inbox.schedule
+ return { propertyId, revision: '', schedule, quietFrom: '', quietUntil: '', channels: ['email', 'sms', 'booking.com'], managerEmail: '' }
 }
 export function lifecycleCommand(c: Context, name: string, p: Record<string, unknown>) {
  if (name === 'inbox.lifecycle') {

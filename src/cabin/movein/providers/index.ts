@@ -29,7 +29,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     try {
       const native = nativeRows(provider, table)
       nativeHomes.push(...native.homes); nativeStays.push(...native.stays)
-      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns })
+      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns, ...(native.unmapped?.length ? { unmapped: native.unmapped } : {}) })
     } catch (error) { out.refusals.push({ file: table.name, row: 1, kind: 'file', reason: error instanceof Error ? error.message : 'Unrecognized report' }) }
   }
   if (supplemental.homes.size > 100) throw new Error('Initial move-in supports at most 100 homes')
@@ -86,12 +86,17 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
       ...(channelRef ? { channelRef } : {}), ...(icalUid ? { icalUid } : {}), location: stay.location })
   }
   for (const [id, row] of supplemental.reservations) if (!usedSupplements.has(id)) out.refusals.push({ ...row.location, kind: 'reservation', externalId: id, reason: 'Supplemental Reservation ID has no matching native report row' })
-  if (!nativeStays.length) out.warnings.push('No native reservation rows were found. Check the source report date range, filters and reservation count.')
+  if (!nativeStays.length) out.warnings.push(provider === 'hospitable'
+    ? 'No native reservation rows were found. Check the source report date range, filters and reservation count.'
+    : 'No native reservation rows were found. Export the full future date range, including cancellations, and check the source reservation count.')
   if (!out.balances.length) out.warnings.push('No opening owner balances were supplied. Add explicit USD balance rows, including zero balances, reconciled to owner statements at cutover.')
   if (out.homes.some(home => !home.links.length)) out.warnings.push('Some homes have no retained channel iCal links. Provide each existing channel export URL in the Cabin cutover file.')
   if (provider === 'hostaway') out.warnings.push('Rental Activity does not include guest email/phone or native listing IDs. Homes match exact listing names; guest contact details remain empty where absent.')
   if (provider === 'ownerrez') out.warnings.push('Date Range Stay report lacks channel/status. Each reservation needs verified Channel and Status in the Cabin cutover file; blocks and pending holds are not imported as confirmed stays.')
   if (provider === 'guesty') out.warnings.push('Guesty reservations reports exclude owner stays. Export properties separately to include vacant homes; owner stays require separate handling.')
-  if (provider === 'hospitable') out.warnings.push('Hospitable excludes muted properties and may filter out cancellations. Check the export settings and compare the reservation count before cutover.')
+  if (provider === 'hospitable') {
+    out.warnings.push('Hospitable excludes muted properties and may filter out cancellations. Check the export settings and compare the reservation count before cutover.')
+    out.warnings.push('Automatic guest messages for these homes start disabled. Verify each home’s time zone and arrival and departure times, then turn off Hospitable messages before enabling schedules in Cabin’s Inbox.')
+  }
   return out
 }

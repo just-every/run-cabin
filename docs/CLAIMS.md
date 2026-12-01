@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:MIGRATE-006:start -->
+MIGRATE-006 · Switching from automation and field-operations sources · partial.
+
+Evidence: `src/cabin/movein/providers/hospitable.ts`; `tests/hospitable-movein.test.mjs`; `docs/move-in-formats.md`.
+
+Remaining: Hospitable’s Full Reservation Details CSV imports homes, historical and future stays, and guest contacts with supplementary owner terms, opening USD balances and retained iCal links. Preview shows source-row refusals and named excluded columns. Automatic guest messaging for imported homes starts disabled pending explicit home configuration. Full acceptance still requires a permissioned account export and live cutover, Hospitable guest-message, automation, pricing, lock and statement history, Breezeway field-operations import, and the single-workflow and readiness journey.
+<!-- contract-status:MIGRATE-006:end -->

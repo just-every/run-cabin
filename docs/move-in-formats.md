@@ -18,9 +18,11 @@ The report lacks stable listing IDs and guest contact columns. Match `Listing na
 
 ### Hospitable
 
-In Hospitable, go to **Metrics → Exports → Reservations & Financials**. Select the properties and date range you are moving. Keep the `uuid`, `property_id`, `property_name`, `checkin_date`, `checkout_date`, `platform`, and `status` columns. Add `guest_first_name` and `guest_last_name`, and include `guest_uuid`, `guest_email`, `guest_phone`, and `code` when available. Download the **Full Reservation Details** CSV. The separate KPI CSV has only summary totals. [Hospitable export instructions and field list](https://help.hospitable.com/en/articles/5651284-reservations-financials-export).
+In Hospitable, go to **Metrics → Exports → Reservations & Financials**. Select the properties and dates you are moving, including past stays and cancellations where available. Keep `uuid`, `property_id`, `property_name`, `checkin_date`, `checkout_date`, `platform`, and `status`. Under **+Columns**, enable `guest_first_name` and `guest_last_name`. Include `guest_uuid`, `guest_email`, `guest_phone`, and `code` to retain the available guest and channel references. Request the export by email and upload the **Full Reservation Details** CSV. The KPI CSV contains summary totals. [Hospitable export instructions and field list](https://help.hospitable.com/en/articles/5651284-reservations-financials-export).
 
 In Cabin, choose **Move in → Hospitable**, set the cutover date, and upload the report with `cabin-cutover-hospitable.csv`. Use `hospitable` in `Provider` and the report's `property_id` as `Listing ID` for the home, balance, and link rows. Preview, review the refusals and reconciled totals, then import the accepted records. Excel date serials and ISO dates are accepted. Cabin imports `accepted` stays as confirmed and `cancelled` stays as canceled when included in the report. Manual stays use Cabin's direct channel. Blank contact details are allowed. Use the cutover file for verified ownership, opening USD balances, and retained iCal links. The report's `payout` does not establish an opening balance.
+
+**Columns excluded from import** lists each unmapped column and its populated row count. Keep the original CSV to retrieve guest counts, reservation times, property time zones, listing and thread IDs, payout currency and financial details. Cabin uses the imported calendar dates to calculate nights and the cutover file for opening balances. Automatic guest messages for imported homes start disabled. Verify each home’s time zone and check-in and checkout times, then turn off Hospitable’s guest messages before enabling home schedules in Cabin’s **Inbox**.
 
 ### OwnerRez
 
@@ -79,7 +81,7 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 
 [The native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) include a reservation export and a separate Cabin cutover CSV. The Guesty, Hostaway, and OwnerRez fixtures each import two homes and three reservations with no refusals. The Hospitable report contains 17 reservation rows and imports nine stays. `calendar.example.com` links are reserved-domain examples.
 
-[API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain one response bundle per provider. The public move-in flow test includes recorded-response adapter assertions. From the application root, run:
+[API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain recorded-response examples for Guesty, Hostaway and OwnerRez. From the application root, run:
 
 ```sh
 node --test tests/movein.test.mjs tests/hospitable-movein.test.mjs

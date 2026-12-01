@@ -1,18 +1,18 @@
-uuid,code,property_id,property_name,checkin_date,checkout_date,platform,status,guest_uuid,guest_first_name,guest_last_name,guest_email,guest_phone,currency,payout
-a84ea0af-3f1c-49d8-bf76-4e3438043b01,HMAP4K6Z5X,546546,"Cabaña ""Luna"", Lake House",46312,46316,airbnb,accepted,5b6cf406-9460-48bb-815e-3e403c318d01,"Élena ""Nell""",García,elena@guest.example,+1 (503) 555-0130,USD,824.19
-a84ea0af-3f1c-49d8-bf76-4e3438043b02,HA-M42KQ7,546546,"Cabaña ""Luna"", Lake House",46316,46318,vrbo,accepted,,Ioana,Ionescu,,,USD,361.12
-a84ea0af-3f1c-49d8-bf76-4e3438043b03,4817006822,546547,Juniper Loft,2026-11-01,2026-11-04,booking,accepted,,Min-jun,박,minjun@guest.example,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b04,HOST-6H2QLW,546547,Juniper Loft,46303,46305,direct,accepted,,Amelia,Brown,,,USD,210.00
-a84ea0af-3f1c-49d8-bf76-4e3438043b05,HMJR38Q67H,546546,"Cabaña ""Luna"", Lake House",46321,46323,airbnb,cancelled,,Zoë,Price,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b06,HOST-3Z2H1G,546546,"Cabaña ""Luna"", Lake House",46321,46323,manual,accepted,,Mina,Al-Hassan,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b07,HMD7Q2L5ZW,546547,Juniper Loft,46310,46315,airbnb,accepted,,Tobias,Müller,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b08,HA-622JQH,546547,Juniper Loft,46319,46321,vrbo,accepted,,Saoirse,,,+1 (541) 555-0112,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b01,HMAP4K6Z5X,546546,"Cabaña ""Luna"", Lake House",46312,46316,airbnb,accepted,50f3f4ae-c1ea-4c95-9703-e455c0177ebe,Duplicate,Guest,duplicate@guest.example,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b10,HM5AB38GDH,546547,Juniper Loft,46335,46338,airbnb,inquiry,,Eva,Klein,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b11,HA-GA53PL,546546,"Cabaña ""Luna"", Lake House",60,46337,vrbo,accepted,,Rejected,Date,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b12,HOST-KM8T2R,,"Cabaña ""Luna"", Lake House",46339,46341,direct,accepted,,Unknown,Property,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b13,HA-TT2QP3,546549,Larch Ridge,46340,46343,vrbo,accepted,5b6cf406-9460-48bb-815e-3e403c318d01,Unmapped,Guest,unmapped@guest.example,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b14,EX-922110,546546,"Cabaña ""Luna"", Lake House",46347,46349,expedia,accepted,,Gabriela,Díaz,,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b15,HMTR6439TT,546546,"Cabaña ""Luna"", Lake House",46352,46354,airbnb,accepted,,,,private@guest.example,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b16,HA-66H2LF,546546,"Cabaña ""Luna"", Lake House",46313,46315,vrbo,accepted,,Overlapping,Guest,overlap@guest.example,,USD,
-a84ea0af-3f1c-49d8-bf76-4e3438043b17,HMNT47H2R7,546546,"Cabaña ""Luna"", Lake House",46325,46329,airbnb,accepted,5b6cf406-9460-48bb-815e-3e403c318d01,"Élena ""Nell""",García,elena@guest.example,+1 (503) 555-0130,USD,768.25
+uuid,code,property_id,property_name,checkin_date,checkout_date,platform,status,guest_uuid,guest_first_name,guest_last_name,guest_email,guest_phone,currency,payout,property_timezone,guest_count,thread_uuid
+a84ea0af-3f1c-49d8-bf76-4e3438043b01,HMAP4K6Z5X,546546,"Cabaña ""Luna"", Lake House",46312,46316,airbnb,accepted,5b6cf406-9460-48bb-815e-3e403c318d01,"Élena ""Nell""",García,elena@guest.example,+1 (503) 555-0130,USD,824.19,America/Los_Angeles,2,
+a84ea0af-3f1c-49d8-bf76-4e3438043b02,HA-M42KQ7,546546,"Cabaña ""Luna"", Lake House",46316,46318,vrbo,accepted,,Ioana,Ionescu,,,USD,361.12,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b03,4817006822,546547,Juniper Loft,2026-11-01,2026-11-04,booking,accepted,,Min-jun,박,minjun@guest.example,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b04,HOST-6H2QLW,546547,Juniper Loft,46303,46305,direct,accepted,,Amelia,Brown,,,USD,210.00,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b05,HMJR38Q67H,546546,"Cabaña ""Luna"", Lake House",46321,46323,airbnb,cancelled,,Zoë,Price,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b06,HOST-3Z2H1G,546546,"Cabaña ""Luna"", Lake House",46321,46323,manual,accepted,,Mina,Al-Hassan,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b07,HMD7Q2L5ZW,546547,Juniper Loft,46310,46315,airbnb,accepted,,Tobias,Müller,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b08,HA-622JQH,546547,Juniper Loft,46319,46321,vrbo,accepted,,Saoirse,,,+1 (541) 555-0112,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b01,HMAP4K6Z5X,546546,"Cabaña ""Luna"", Lake House",46312,46316,airbnb,accepted,50f3f4ae-c1ea-4c95-9703-e455c0177ebe,Duplicate,Guest,duplicate@guest.example,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b10,HM5AB38GDH,546547,Juniper Loft,46335,46338,airbnb,inquiry,,Eva,Klein,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b11,HA-GA53PL,546546,"Cabaña ""Luna"", Lake House",60,46337,vrbo,accepted,,Rejected,Date,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b12,HOST-KM8T2R,,"Cabaña ""Luna"", Lake House",46339,46341,direct,accepted,,Unknown,Property,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b13,HA-TT2QP3,546549,Larch Ridge,46340,46343,vrbo,accepted,5b6cf406-9460-48bb-815e-3e403c318d01,Unmapped,Guest,unmapped@guest.example,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b14,EX-922110,546546,"Cabaña ""Luna"", Lake House",46347,46349,expedia,accepted,,Gabriela,Díaz,,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b15,HMTR6439TT,546546,"Cabaña ""Luna"", Lake House",46352,46354,airbnb,accepted,,,,private@guest.example,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b16,HA-66H2LF,546546,"Cabaña ""Luna"", Lake House",46313,46315,vrbo,accepted,,Overlapping,Guest,overlap@guest.example,,USD,,,,
+a84ea0af-3f1c-49d8-bf76-4e3438043b17,HMNT47H2R7,546546,"Cabaña ""Luna"", Lake House",46325,46329,airbnb,accepted,5b6cf406-9460-48bb-815e-3e403c318d01,"Élena ""Nell""",García,,+1 (503) 555-0198,USD,768.25,,,
