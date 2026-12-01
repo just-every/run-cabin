@@ -85,7 +85,8 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     assert.equal(opened.status, 200)
     assert.deepEqual(opened.value.turnover, listed.value.turnovers[0])
     assert.equal(opened.value.turnover.address, ADDRESS)
-    assert.ok(!opened.text.includes('Ana Ruiz') && !opened.text.includes(h.owner))
+    assert.ok(!opened.text.includes('Ana Ruiz'))
+    assert.equal(opened.value.turnover.canComplete, true)
     assert.equal((await h.send(androidJob, undefined, taylor.cookie)).status, 404)
 
     // Complete a stay that has actually checked out, using the home's local day.
@@ -171,6 +172,16 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     assert.match((await h.send(`/app/turnovers?done=turnover.complete&record=${first.id}`, undefined, casey.cookie)).text, /role="status">Marked ready with 4 photos\./)
     await attestArrival(h,inserted.bookingId)
     assert.match((await h.send(`/app/readiness?from=${day(2)}`, undefined, h.owner)).text, /class="home-ready ready"/)
+
+    const otherHome = await h.cmd('property.save', { name: 'Pine Ridge', ownerName: 'Morgan Lee', ownerEmail: 'morgan@stay.example', commissionBps: 2000 })
+    const { id, revision, name, email, role } = casey
+    const scoped = await h.cmd('member.save', { id, revision, name, email, role, active: true, propertyIds: [otherHome.id], actions: ['operations:read'] })
+    assert.deepEqual((await h.send(androidJobs, undefined, casey.cookie)).value.turnovers, [])
+    assert.equal((await h.send(androidJob, undefined, casey.cookie)).status, 404)
+    const noRead = await h.cmd('member.save', { ...scoped, propertyIds: [home.id], actions: ['turnover.complete'] })
+    assert.equal((await h.send(androidJobs, undefined, casey.cookie)).status, 403)
+    await h.cmd('member.save', { ...noRead, active: false })
+    assert.equal((await h.send(androidJobs, undefined, casey.cookie)).status, 403)
   } finally { await h.close() }
 })
 

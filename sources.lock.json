@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "db5309b94d927377886c79de3cda87f11b13b95bfe336f13f9dad67da5bc9258",
       "executable": false
     },
     "agent-surface.json": {
@@ -113,6 +113,58 @@
     },
     "AGENTS.md": {
       "sha256": "d4888b53b2f10b547b71f23492b17367fe4e7bf5052615f3efabb44da5604da1",
+      "executable": false
+    },
+    "android/.gitignore": {
+      "sha256": "dae669029eee7f497e8a201991a5292e994f03487c79f6f964d02779f25f2bba",
+      "executable": false
+    },
+    "android/app/build.gradle": {
+      "sha256": "4f137f2a946f284ea5f41c6b40d89b44c3ab1cc7cb75f0d426772e320aed7533",
+      "executable": false
+    },
+    "android/app/src/debug/res/xml/network_security.xml": {
+      "sha256": "d1237c366fa334b95c4bca4a3943a29ba58606c1afa460cadd9a75e88a5c16bc",
+      "executable": false
+    },
+    "android/app/src/main/AndroidManifest.xml": {
+      "sha256": "c6847f2fe91fe622ba87d660417805842a1d4ef743e27bcaaa7f8e3bd1dc564a",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/cabin/cleaner/CabinClient.java": {
+      "sha256": "ea4c69161afe28be3aec256a030ec52720b1fd0f1cb0b28c85b80a4e43223e41",
+      "executable": false
+    },
+    "android/app/src/main/java/com/runeditrun/cabin/cleaner/CleanerActivity.java": {
+      "sha256": "f076ba4741576908d04a128e2488adcee8f2624699c8b7ffb203fdc7c8aa7475",
+      "executable": false
+    },
+    "android/app/src/main/res/drawable-nodpi/cabin_icon.png": {
+      "sha256": "57b3e03f5586aec63b640c2a7a7d0a3621a0cf78c703e390589ccbc96978f907",
+      "executable": false
+    },
+    "android/app/src/main/res/values/strings.xml": {
+      "sha256": "f1532b4bc4ffacec06447ca05b9c9c686fac93bc540514f3364adfc149999ff7",
+      "executable": false
+    },
+    "android/app/src/main/res/xml/camera_paths.xml": {
+      "sha256": "fcc05065c66fc56a2aca63190520dd936ce82161772a1a95960ed49adea75c7c",
+      "executable": false
+    },
+    "android/app/src/main/res/xml/network_security.xml": {
+      "sha256": "6796c4822a2cb2517005230f0523371eff5284248a755ecf9f5dca0f4bf2760c",
+      "executable": false
+    },
+    "android/gradle.properties": {
+      "sha256": "dc0a9c12649cfa326f96f22f5acc5d94eebbd7839ae4aa2655b98346d67e7ddc",
+      "executable": false
+    },
+    "android/README.md": {
+      "sha256": "c05a8d66855fdb8f5a6f8a68dfe9fa8a368442f19999e3240289870cc9a68764",
+      "executable": false
+    },
+    "android/settings.gradle": {
+      "sha256": "04de0403e9091a1debdb881cc89c42b750b527a582e4ae0f4d8da0489a7a633b",
       "executable": false
     },
     "base-copies.json": {
@@ -128,7 +180,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "2586820f32e4def3bed926f70954e8df3e5ba06f43a0a36dc617279d87e3a7d9",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +232,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "7ac2d5bc73a22b24d4314b8b149b4e8976b1c17f4022671534f3df0b9d5f0d11",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -328,7 +380,7 @@
       "executable": false
     },
     "docs/remaining-dependencies.md": {
-      "sha256": "db55e1e44f3227c6b28de140b6a972a453816d8d24a24c6e5397a09116021259",
+      "sha256": "2bfbdf9e53389b39fd1decda3b3492508a60113a9c67a945da36ca694227576b",
       "executable": false
     },
     "docs/rental-agreements.md": {
@@ -384,7 +436,7 @@
       "executable": false
     },
     "docs/team-access.md": {
-      "sha256": "6fb9e642516d19059ccb684b3e13f196d431f702fbb1c3a001df1310fb976b3a",
+      "sha256": "3fc7f7aad70eb5520690c0dad02ea29ca53c54b992af8e9aa2c94c3a05057bb8",
       "executable": false
     },
     "docs/trust-banking.md": {
@@ -1008,7 +1060,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "993ea12f1c7548ed72d439fdd271b02abcec082c70aff2a060457f7e679dbee2",
+      "sha256": "dad9afb59e359a5cc271663a8f4b2a8b40ecd1ea13125a19d664075f6e9bc7d1",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -2044,7 +2096,7 @@
       "executable": false
     },
     "src/cabin/android-turnovers.ts": {
-      "sha256": "fc3eeabb6dab61daa2c2fd8c2eaa529d3160226002d5641fa9b840a75ca994f9",
+      "sha256": "baef89090abdbd05db16878cc61a4d37e2582e9f297fb22e9f5cb62c50e3f962",
       "executable": false
     },
     "src/cabin/archive-policy.mjs": {
@@ -6179,6 +6231,10 @@
       "sha256": "86174cca174866d2054801f2bd722b56340a17740aa3ac1cf3c50ba2cec3deec",
       "executable": false
     },
+    "tests/android-cleaner.test.mjs": {
+      "sha256": "1f34b13e9337d11185f55082d882a8f4b62dc1dda83b4e80dbd21ece76c406c1",
+      "executable": false
+    },
     "tests/archive-records.mjs": {
       "sha256": "e83c0d3111d10e8e37822c1fd1c62038a3ecde15e801bb9b992ee76f2a2a9533",
       "executable": false
@@ -6632,7 +6688,7 @@
       "executable": false
     },
     "tests/turnovers.test.mjs": {
-      "sha256": "659c0d51dee793890fe5474366e42fca275ec3b6e0535b46f242765692e2a5b5",
+      "sha256": "d4fb4f01492b1bda50039276dc9b5294be85ba4f7080b4eac6aa5f9031c7fdcc",
       "executable": false
     },
     "tests/website-browser.test.mjs": {

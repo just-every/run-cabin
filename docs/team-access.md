@@ -12,4 +12,4 @@ Rental-owner invitations require an existing current interest: the property's pr
 
 Offboarding refuses the next app/API request, invalidates captured delegated grants and revokes the member's issued code records. Connected locks receive removal through the existing Seam boundary; a provider acknowledgment is recorded separately from physically testing the door. Manual keypad removal remains a host action, as OPS-005 already states. Pending guest replies, quotes, statements, channel closures and scheduled reports retain their initiating authority and recheck it before an effect. Deterministic system automation retains its separately granted recovery/provider authority.
 
-API-001 and MOBILE-001 must apply these same property/action grants and offboarding to their future app credentials and device sessions. Broader live lock verification remains OPS-005/007/008’s own requirement.
+The Android cleaner app uses these property and action grants and rechecks offboarding on each request. API-001 and further MOBILE-001 workflows inherit the same scope. Broader live lock verification remains OPS-005/007/008’s own requirement.

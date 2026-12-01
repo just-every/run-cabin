@@ -5,7 +5,8 @@ import { assertLive, load } from './storage'
 import { windowText } from './ui/ops'
 
 export async function androidTurnovers(db: D1Database, actor: Actor, id?: string) {
-  need(actor.role === 'cleaner' && actor.memberId, 'Cleaner access required', 403)
+  need(actor.role === 'cleaner' && actor.memberId && (!actor.scope || actor.scope.pmsRole === 'cleaner'),
+    'Cleaner access required', 403)
   const data = await load(db)
   const jobs = data.turnovers.filter(job => job.cleanerId === actor.memberId &&
     permitsProperty(actor, job.propertyId) && (job.status === 'approved' || job.status === 'completed') &&

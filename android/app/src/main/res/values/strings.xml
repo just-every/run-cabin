@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Cabin Cleaner</string>
+    <string name="photo_count">Photos taken: %1$d · Required: %2$d</string>
+</resources>

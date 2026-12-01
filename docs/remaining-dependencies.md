@@ -6,7 +6,7 @@
 
 Homepage rows 5 and 31 require eligible USD payout evidence; 12, 15, 16, 42 and 46 require OTA partner accounts; 17 requires channel messaging, US A2P and WhatsApp access; 26 requires live locks and channel recovery; 33 is proved by the 26 October QBO sandbox journey; 35 requires an authorized filing partner; and 14 requires pricing-provider access. None changed status. The expanded brief therefore selected CONTRACT clauses beyond those rows.
 
-These are all remaining target/push-further clauses: **27 partial and 25 missing** (including the 19 October SYNC-011 launch route). A dependency can be unfinished product work, permissioned source evidence, another clause, or an outside account. This table does not imply that every remaining task requires an account. The round selected partial clauses; missing clauses remain separate product work.
+These are all remaining target/push-further clauses: **28 partial and 24 missing** (including the 19 October SYNC-011 launch route). A dependency can be unfinished product work, permissioned source evidence, another clause, or an outside account. This table does not imply that every remaining task requires an account. The round selected partial clauses; missing clauses remain separate product work.
 
 | Clause | Status | Remaining dependency |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ These are all remaining target/push-further clauses: **27 partial and 25 missing
 | MIGRATE-005 | missing | Permissioned Lodgify corpus, adapter, retained documents/media and website/domain cutover. |
 | MIGRATE-006 | missing | Permissioned Hospitable/Breezeway corpora/accounts and migration/reconnection adapters. |
 | MIGRATE-007 | partial | Full source history and live parallel cutover/rollback using approved existing OTA listing accounts. |
-| MOBILE-001 | missing | Native iOS/Android clients, device/offline/push implementation and distribution authority. |
+| MOBILE-001 | partial | The online Android cleaner app is implemented. iOS, broader manager, field and owner workflows, offline reconciliation, push acknowledgments and distribution remain. |
 | INTERFACE-001 | partial | Full accessibility/error-recovery journeys, pagination and 40-home/three-year volume proof; complete reports and target booking/inbox workflows. |
 | RUNTIME-001 | partial | Remaining provider job implementations/accounts plus interrupted external acceptance and clean macOS/Linux lifecycle proof. |
 | AGENT-001 | partial | Automatic relocation/rescheduling, collision/recurrence handling and real channel/lock readiness evidence. |

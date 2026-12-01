@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:MOBILE-001:start -->
+MOBILE-001 · Native manager and field-team apps · partial.
+
+Evidence: `android/` — debug APK and lint passed; `tests/turnovers.test.mjs` — role, assignment, property/action scope and offboarding through the Android read routes. `tests/android-cleaner.test.mjs` defines the emulator journey from email sign-in and reassignment refusal through camera checklist submission and manager photo readback..
+
+Remaining: The online Android cleaner flow uses Cabin email-link sessions and the existing turnover completion command. The Cloud software emulator stalled during APK installation, so the Android journey remains unverified. Remaining work includes iOS, broader native manager, field and owner workflows, offline reconciliation, push acknowledgments and distribution.
+<!-- contract-status:MOBILE-001:end -->
