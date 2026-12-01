@@ -2784,7 +2784,7 @@
       "executable": false
     },
     "src/cabin/listings/review.ts": {
-      "sha256": "591b60c3920588038d4a1f374222108f6a7f93ea2a20e7450a8cc63e5c16d336",
+      "sha256": "eb6d1e1f64e550a4e6dafbe677b471d4d20e69444ace7c90e0507fed0050bae1",
       "executable": false
     },
     "src/cabin/locks.ts": {
@@ -3496,7 +3496,7 @@
       "executable": false
     },
     "src/cabin/ui/channels.ts": {
-      "sha256": "1c9f42b64c3e15db12b0331396c62c7fe48ba60ce2904ad46578354f2c100fb3",
+      "sha256": "5a89cc0bbe1f3d96310986baf1fd5bf6cbfeaadcdf50cb5bc0283d960dac9eea",
       "executable": false
     },
     "src/cabin/ui/departures.ts": {
@@ -6464,7 +6464,7 @@
       "executable": false
     },
     "tests/listing-reviews.test.mjs": {
-      "sha256": "85c04bb29a156118210ff10e283af2c7dddd59f2fc385e2445ab11055d6eef3c",
+      "sha256": "b4e89013e01512097389238477345bda564b656846a490015605a8ee5aaf2dce",
       "executable": false
     },
     "tests/mail-edge.mjs": {

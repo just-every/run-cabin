@@ -33,6 +33,7 @@ interface ListingReview {
  propertyId: string
  revision: string
  overrides: Overrides
+ overridesRevision?: string
  preview?: Preview
 }
 export interface ListingPage {
@@ -59,23 +60,24 @@ function channel(value: unknown): ListingChannel {
 
 function sourceQueries(db: D1Database, propertyId: string) {
  return [
-  db.prepare('SELECT id,name FROM cb_properties WHERE id=?').bind(propertyId),
+  db.prepare('SELECT id,name,version FROM cb_properties WHERE id=?').bind(propertyId),
   db.prepare("SELECT data FROM cb_records WHERE kind='propertyProfiles' AND json_extract(data,'$.propertyId')=?").bind(propertyId),
-  db.prepare("SELECT json_extract(data,'$.description') AS description FROM cb_direct_homes WHERE property_id=?").bind(propertyId),
-  db.prepare(`SELECT listing.value AS data FROM cb_booking_site site, json_each(site.data,'$.listings') listing
-   WHERE site.id='site' AND json_extract(listing.value,'$.propertyId')=?`).bind(propertyId),
+  db.prepare("SELECT json_extract(data,'$.description') AS description,json_extract(data,'$.revision') AS revision FROM cb_direct_homes WHERE property_id=?").bind(propertyId),
+  db.prepare(`SELECT listing.value AS data,json_extract(site.data,'$.revision') AS revision FROM cb_booking_site site
+   LEFT JOIN json_each(site.data,'$.listings') listing ON json_extract(listing.value,'$.propertyId')=?
+   WHERE site.id='site'`).bind(propertyId),
   db.prepare('SELECT data FROM cb_records WHERE kind=? AND id=?').bind(kind, recordId(propertyId)),
  ]
 }
 
 type SourceRow = Record<string, unknown>
 
-function sources(results: D1Result<SourceRow>[]) {
+async function sources(results: D1Result<SourceRow>[]) {
  const [propertyRow, profileRow, directRow, siteRow, reviewRow] = results.map(result => result.results[0])
- const home = propertyRow as { id: string; name: string } | undefined
- need(home, 'Home not found', 404)
+ need(propertyRow, 'Home not found', 404)
+ const home = { id: propertyRow.id as string, name: propertyRow.name as string }
  const profile: PropertyProfile | undefined = profileRow && JSON.parse(profileRow.data as string)
- const listing: WebsiteListing | undefined = siteRow && JSON.parse(siteRow.data as string)
+ const listing: WebsiteListing | undefined = siteRow?.data ? JSON.parse(siteRow.data as string) : undefined
  const review: ListingReview | undefined = reviewRow && JSON.parse(reviewRow.data as string)
  const content: ListingContent | undefined = profile && {
   name: home.name,
@@ -87,10 +89,11 @@ function sources(results: D1Result<SourceRow>[]) {
   listingIds: profile.listingIds,
   overrides: review?.overrides ?? {},
  }
- return { home, content, review }
+ // Re-saving a source does not reauthorize an older download, even if its text or photos are restored.
+ const versions = [propertyRow.version, profile?.revision, siteRow?.revision, listing?.description ? null : directRow?.revision, review?.overridesRevision]
+ const baseline = content && await sha(JSON.stringify([versions, content]))
+ return { home, content, review, baseline }
 }
-
-const baseline = (content: ListingContent) => sha(JSON.stringify(content))
 
 export function listingUpdate(content: ListingContent, channel: ListingChannel) {
  const { name, description, photos, amenities, occupancy, houseRules, listingIds, overrides } = content
@@ -104,9 +107,9 @@ export async function listingPage(db: D1Database, actor: Actor, selected: string
  const propertyId = selected || homes[0]?.id
  if (!propertyId) return { homes, revision: '', overrides: {}, stale: false, ready: false }
  requireProperty(actor, propertyId)
- const { home, content, review } = sources(await db.batch<SourceRow>(sourceQueries(db, propertyId)))
+ const { home, content, review, baseline } = await sources(await db.batch<SourceRow>(sourceQueries(db, propertyId)))
  const preview = review?.preview
- const stale = !!preview && (!content || preview.baseline !== await baseline(content))
+ const stale = !!preview && preview.baseline !== baseline
  await assertLive(db, actor)
  return { homes, home, revision: review?.revision ?? '', overrides: review?.overrides ?? {}, preview, stale, ready: !!content }
 }
@@ -124,27 +127,29 @@ export async function listingCommand(db: D1Database, actor: Actor, name: string,
  return mutate(db, actor, name, async c => {
   const { id: propertyId } = property(c, input.propertyId)
   requireProperty(actor, propertyId)
-  const { content, review } = sources(await db.batch<SourceRow>(sourceQueries(db, propertyId)))
+  const { content, review, baseline } = await sources(await db.batch<SourceRow>(sourceQueries(db, propertyId)))
   const row = review ?? { id: recordId(propertyId), propertyId, revision: '', overrides: {} }
   if (name === 'listing.override') {
    exact(row, input.revision ?? '')
    const destination = channel(input.channel)
    need(typeof input.description === 'string' && input.description.trim().length <= 2000, 'Enter a channel description up to 2000 characters')
    const description = input.description.trim()
-   if (description) row.overrides[destination] = description
-   else delete row.overrides[destination]
-   save(c, row, row.id, 'saved')
+   if (description !== (row.overrides[destination] ?? '')) {
+    if (description) row.overrides[destination] = description
+    else delete row.overrides[destination]
+    row.overridesRevision = newId()
+    save(c, row, row.id, 'saved')
+   }
    return { revision: row.revision }
   }
   need(name === 'listing.prepare' || name === 'listing.approve', 'Unknown listing review command', 404)
-  need(content, 'Save the property profile before preparing a listing preview.', 409)
-  const current = await baseline(content)
+  need(content && baseline, 'Save the property profile before preparing a listing preview.', 409)
   if (name === 'listing.prepare') {
-   if (row.preview?.baseline === current) return row.preview
+   if (row.preview?.baseline === baseline) return row.preview
    const revision = newId()
-   row.preview = { id: revision, revision, baseline: current, status: 'draft', content }
+   row.preview = { id: revision, revision, baseline, status: 'draft', content }
   } else {
-   need(row.preview?.baseline === current, 'Listing content changed. Prepare a fresh preview and approve it.', 409)
+   need(row.preview?.baseline === baseline, 'A listing source changed. Prepare a fresh preview and approve it.', 409)
    approve(c, 'listing', row.preview, input.revision)
   }
   save(c, row, row.preview.id, row.preview.status)
@@ -164,10 +169,10 @@ async function listingFiles(db: D1Database, actor: Actor, propertyId: string, re
   JOIN json_each(listing.value,'$.photoIds') selected ON selected.value=p.id
   WHERE json_extract(profile.data,'$.propertyId')=? AND (? IS NULL OR p.id=?)`).bind(propertyId, propertyId, photoId ?? null, photoId ?? null)
  const results = await db.batch<SourceRow>([...sourceQueries(db, propertyId), files])
- const { content, review } = sources(results.slice(0, -1))
+ const { review, baseline } = await sources(results.slice(0, -1))
  const preview = review?.preview
  need(preview?.revision === revision, 'Listing preview not found', 404)
- need(content && preview.baseline === await baseline(content), 'Listing content changed. Prepare a fresh preview and approve it.', 409)
+ need(preview.baseline === baseline, 'A listing source changed. Prepare a fresh preview and approve it.', 409)
  if (!photoId) need(preview.status === 'approved' && preview.approval, 'Approve this listing preview before downloading.', 409)
  const photos = photoId ? preview.content.photos.filter(photo => photo.id === photoId) : preview.content.photos
  if (photoId) need(photos.length, 'Photo not found', 404)

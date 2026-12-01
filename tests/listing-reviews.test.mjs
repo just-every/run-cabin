@@ -104,9 +104,11 @@ test('SYNC-005: channel listing reviews preserve overrides, release only selecte
    })
   }
 
-  await h.cmd('direct.site.save', { ...saved, listings: [{ propertyId, description: 'New shared website copy', photoIds: [] }] })
+  const withdrawn = await h.cmd('direct.site.save', { ...saved, listings: [{ propertyId, description: 'New shared website copy', photoIds: [] }] })
   assert.equal((await get(root + '/airbnb.json')).status, 409)
   assert.equal((await get(root + '/photos/' + approved.id)).status, 409)
   assert.match(await screen(), /Prepare fresh preview/)
+  await h.cmd('direct.site.save', { ...saved, revision: withdrawn.revision })
+  assert.equal((await get(root + '/airbnb.json')).status, 409, 'reselecting the photo still requires fresh approval')
  } finally { await h.close() }
 })
