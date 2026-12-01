@@ -46,7 +46,7 @@ test('OPS-008: desktop and phone day board explain declined requests and open th
 })
 
 
-test('REPORT-001: desktop and phone reports filter, explain denominators, drill to sources and download complete totals',{timeout:120000},async()=>{
+test('REPORT-001: desktop and phone reports filter, explain denominators, drill to sources and download complete totals',{timeout:process.env.CABIN_REPORT_SHOTS?240000:120000},async()=>{
  const setupName='Ashgrove Mountain Stays and Property Management'
  const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,brandName:setupName});let browser
  try{
