@@ -74,6 +74,19 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     const mine = await h.accessState(casey.cookie)
     assert.deepEqual(mine.turnovers.map(t => t.id), [first.id]); assert.deepEqual(mine.codes.map(r => r.id), [caseyCode.id])
     assert.ok(mine.bookings.every(b => !b.guestName)); assert.equal(mine.homeSettings[0].address, ADDRESS)
+    const androidJobs = '/api/cabin/android/turnovers', androidJob = `${androidJobs}/${first.id}`
+    assert.equal((await h.send(androidJobs)).status, 401)
+    assert.equal((await h.send(androidJobs, undefined, h.owner)).status, 403)
+    const listed = await h.send(androidJobs, undefined, casey.cookie)
+    assert.equal(listed.status, 200)
+    assert.equal(listed.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(listed.value.turnovers.map(t => t.id), [first.id])
+    const opened = await h.send(androidJob, undefined, casey.cookie)
+    assert.equal(opened.status, 200)
+    assert.deepEqual(opened.value.turnover, listed.value.turnovers[0])
+    assert.equal(opened.value.turnover.address, ADDRESS)
+    assert.ok(!opened.text.includes('Ana Ruiz') && !opened.text.includes(h.owner))
+    assert.equal((await h.send(androidJob, undefined, taylor.cookie)).status, 404)
 
     // Complete a stay that has actually checked out, using the home's local day.
     // Changing requirements after dispatch reaches the same unfinished job.
@@ -95,6 +108,8 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     await h.cmd('turnover.complete', ready, taylor.cookie, 404)
     const done = await h.cmd('turnover.complete', ready, casey.cookie)
     assert.equal(done.completion.photos.length, 3)
+    assert.equal((await h.send(androidJob, undefined, casey.cookie)).value.turnover.status, 'completed')
+    assert.equal((await h.send(androidJob, undefined, taylor.cookie)).status, 404)
     for (const p of done.completion.photos) assert.equal((await h.mf.dispatchFetch(`${h.origin}/api/cabin/photos/${p.id}`, { headers: { cookie: h.owner } })).status, 200)
     const board = async () => (await h.send(`/app/readiness?from=${day(7)}`, undefined, h.owner)).text
     await attestArrival(h,kai.id)

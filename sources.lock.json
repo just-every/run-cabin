@@ -2043,6 +2043,10 @@
       "sha256": "37091a1d5ccb1517fd92b5c562854d169a2eaa9f7352cf6529c80f591884b322",
       "executable": false
     },
+    "src/cabin/android-turnovers.ts": {
+      "sha256": "fc3eeabb6dab61daa2c2fd8c2eaa529d3160226002d5641fa9b840a75ca994f9",
+      "executable": false
+    },
     "src/cabin/archive-policy.mjs": {
       "sha256": "235aebf1aecf37c134fb5bb0eeb167cf2658ed3b3a211eecf37fb07c23f7f801",
       "executable": false
@@ -2604,7 +2608,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "955c4ee05e8d46fe3acec1dc06132036659503f85c93f6a1fd40be20d3e62b9b",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2992,7 +2996,7 @@
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
-      "sha256": "ca6937526cc340a750dc0a7b2bdbe7e7a301cfb46d7f9a5e317a465b7afcb572",
+      "sha256": "2cd65cf9f19ce594c4a6def33ad7c8e75ffd86dda2c5ccc22468c26e322638d9",
       "executable": false
     },
     "src/cabin/permissions/rental-owner.ts": {
@@ -6628,7 +6632,7 @@
       "executable": false
     },
     "tests/turnovers.test.mjs": {
-      "sha256": "efa000bbb8bffb7fb488e4efeadbd62fb46e23ae8eed6b7d9bff91ac2827fa89",
+      "sha256": "659c0d51dee793890fe5474366e42fca275ec3b6e0535b46f242765692e2a5b5",
       "executable": false
     },
     "tests/website-browser.test.mjs": {
