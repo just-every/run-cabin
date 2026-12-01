@@ -12,7 +12,16 @@ const bundles = new Map()
 export async function harness(options = {}) {
   // The demo entry keeps the app's own mail sender: a demo suppresses mail itself.
   const entry = options.entry ?? 'tests/worker.ts', plugins = options.entry ? [] : [{ name: 'mail-network-edge', setup(builder) { builder.onResolve({filter:/^(?:\.\.?\/)+mail\.server\.mjs$/}, () => ({path: join(process.cwd(),'tests/mail-edge.mjs')})) } }]
-  const key = JSON.stringify([options.entry ?? null, options.now ?? null])
+  const sourceSettings = options.workOrderDefaults ? [{
+    name: 'work-order-source-settings',
+    setup(builder) {
+      builder.onLoad({ filter: /[\/]cabin[\/]work-orders[\/]defaults\.json$/ }, () => ({
+        contents: JSON.stringify(options.workOrderDefaults), loader: 'json',
+      }))
+    },
+  }] : []
+  plugins.push(...sourceSettings)
+  const key = JSON.stringify([options.entry ?? null, options.now ?? null, options.workOrderDefaults ?? null])
   const banner = options.now ? { js: `const RealDate = globalThis.Date; const pinnedNow = ${Date.parse(options.now)}; globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [pinnedNow])) } static now() { return pinnedNow } };` } : undefined
   if (!bundles.has(key)) bundles.set(key, await build({ banner, entryPoints: [entry], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module','main'], conditions: ['workerd', 'worker', 'browser'], external: ['node:*', 'cloudflare:*'], target: 'es2023', plugins }))
   const bundle = bundles.get(key)
@@ -78,7 +87,7 @@ export async function harness(options = {}) {
       Object.assign(auth, overrides.auth ?? {})
       if (overrides.productionMail || overrides.now) {
         const timedBanner = overrides.now ? { js: `const RealDate = globalThis.Date; const pinnedNow = ${Date.parse(overrides.now)}; globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : [pinnedNow])) } static now() { return pinnedNow } };` } : banner
-        const rebuilt = await build({ banner: timedBanner, entryPoints: [overrides.productionMail ? 'tests/worker.ts' : entry], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module','main'], conditions: ['workerd','worker','browser'], external: ['node:*','cloudflare:*'], target: 'es2023', plugins: overrides.productionMail ? [] : plugins })
+        const rebuilt = await build({ banner: timedBanner, entryPoints: [overrides.productionMail ? 'tests/worker.ts' : entry], bundle: true, write: false, format: 'esm', platform: 'neutral', mainFields: ['module','main'], conditions: ['workerd','worker','browser'], external: ['node:*','cloudflare:*'], target: 'es2023', plugins: overrides.productionMail ? sourceSettings : plugins })
         script = rebuilt.outputFiles[0].text
       }
       mf = new Miniflare({ ...configuration(script), resourcePersistencePath: dir })

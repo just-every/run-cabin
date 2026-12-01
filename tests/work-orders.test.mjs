@@ -61,9 +61,9 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
 })
 
 test('a maintenance grant shows only its assigned jobs and authorized controls', async () => {
- const h = await harness()
+ const defaults = JSON.parse(await readFile('examples/fernleaf-field-services/work-orders.json', 'utf8'))
+ const h = await harness({ workOrderDefaults: defaults })
  try {
-  const defaults = JSON.parse(await readFile('src/cabin/work-orders/defaults.json', 'utf8'))
   const property = name => h.cmd('property.save', { name, ownerName: 'Dispatch', ownerEmail: 'dispatch@stay.example', commissionBps: 0 })
   const north = await property('North campus'), east = await property('East campus')
   const email = 'crew-lead@stay.example'
@@ -76,7 +76,7 @@ test('a maintenance grant shows only its assigned jobs and authorized controls',
   const task = await h.cmd('task.raise', { propertyId: north.id, assigneeId: lead.id, title: 'Trim west hedge', serviceReference: 'N-431' })
   const unassigned = await h.cmd('task.raise', { propertyId: north.id, title: 'Clear planter beds', serviceReference: 'N-432' })
   const outside = await h.cmd('task.raise', { propertyId: east.id, assigneeId: lead.id, title: 'Check irrigation', serviceReference: 'E-217' })
-  assert.deepEqual(task.work.checklist, defaults.newTaskChecklist ?? ['Verify repair'])
+  assert.deepEqual(task.work.checklist, defaults.newTaskChecklist)
   const page = await h.send('/app/maintenance', undefined, cookie)
   assert.equal(page.status, 200)
   assert.match(page.text, /Trim west hedge/)
@@ -91,23 +91,66 @@ test('a maintenance grant shows only its assigned jobs and authorized controls',
   assert.match(current.text, /Complete work with evidence/)
   assert.doesNotMatch(current.text, /Submit a quote/)
   await h.cmd('work.quote', { id: accepted.id, revision: accepted.revision }, cookie, 403)
-  const photo = { photo: (await readFile('tests/fixtures/checklist.png')).toString('base64'), mimeType: 'image/png' }
-  const completed = await h.cmd('work.complete', { id: accepted.id, revision: accepted.revision, checks: task.work.checklist, note: 'Site left clear', photos: [photo] }, cookie)
-  assert.equal(completed.status, 'closed')
-  const csv = path => h.send('/app/maintenance?format=csv&reference=' + path, undefined, cookie)
-  if (defaults.serviceReferenceLabel) {
-   assert.equal(completed.serviceReference, 'N-431')
-   const filtered = await csv('n-431')
-   assert.equal(filtered.status, 200)
-   assert.match(filtered.text, /"Trim west hedge","closed","N-431"/)
-   assert.doesNotMatch((await csv('')).text, /N-432|E-217/)
-   assert.doesNotMatch((await csv('E-217')).text, /Check irrigation/)
-   assert.match((await h.send('/app/maintenance?reference=n-431', undefined, cookie)).text, /Trim west hedge/)
-   assert.doesNotMatch((await h.send('/app/maintenance?reference=E-217', undefined, cookie)).text, /Trim west hedge|Check irrigation/)
-  } else {
-   assert.equal(completed.serviceReference, undefined)
-   assert.equal((await csv('')).status, 404)
+  const photo = new File([await readFile('tests/fixtures/checklist.png')], 'work.png', { type: 'image/png' })
+  const submit = async (name, fields, session = cookie) => {
+   const form = new FormData()
+   for (const [key, value] of fields) form.append(key, value)
+   return fetch(h.origin + '/app/action?returnTo=/app/maintenance&name=' + name, {
+    method: 'POST', headers: { origin: h.origin, cookie: session }, body: form,
+   })
   }
+  assert.match(current.text, /name="completedChecks"/)
+  await submit('work.complete', [
+   ['id', accepted.id], ['revision', accepted.revision], ['note', 'Site left clear'], ['photoFiles', photo],
+   ...defaults.newTaskChecklist.map(check => ['completedChecks', check]),
+  ])
+  const completed = (await h.state(cookie)).tasks.find(t => t.id === task.id)
+  assert.equal(completed.status, 'closed')
+  assert.equal(completed.closePhotos.length, 1)
+  const csv = path => h.send('/app/maintenance?format=csv&reference=' + path, undefined, cookie)
+  assert.equal(completed.serviceReference, 'N-431')
+  const filtered = await csv('n-431')
+  assert.equal(filtered.status, 200)
+  assert.match(filtered.text, /"Trim west hedge","closed","N-431"/)
+  assert.doesNotMatch((await csv('')).text, /N-432|E-217/)
+  assert.doesNotMatch((await csv('E-217')).text, /Check irrigation/)
+  assert.match((await h.send('/app/maintenance?reference=n-431', undefined, cookie)).text, /Trim west hedge/)
+  assert.doesNotMatch((await h.send('/app/maintenance?reference=E-217', undefined, cookie)).text, /Trim west hedge|Check irrigation/)
+
+  const reporterEmail = 'inspector@stay.example'
+  const reporter = await h.cmd('member.save', {
+   name: 'Inspector', email: reporterEmail, pmsRole: 'inspector', propertyIds: [north.id],
+   actions: ['operations:read', 'task.raise'], active: true,
+  })
+  await h.cmd('member.invite', { id: reporter.id })
+  const reporterSession = await h.confirmMail(reporterEmail)
+  const assign = row => h.cmd('task.assign', { id: row.id, revision: row.revision, assigneeId: reporter.id })
+  const northReport = await h.cmd('task.raise', {
+   sourceTaskId: (await assign(unassigned)).id, title: 'Check the gate latch', serviceReference: 'N-433',
+  }, reporterSession)
+  assert.equal(northReport.propertyId, north.id)
+  assert.equal(northReport.serviceReference, 'N-433')
+  await h.cmd('task.raise', {
+   sourceTaskId: (await assign(outside)).id, title: 'Check another gate latch',
+  }, reporterSession, 404)
+
+  // A bracket-prefixed single line must remain literal through both work forms.
+  const check = '[North gate] Clear the path'
+  const currentUnassigned = (await h.state()).tasks.find(t => t.id === unassigned.id)
+  const settings = new FormData()
+  for (const [key, value] of [['id', currentUnassigned.id], ['revision', currentUnassigned.revision], ['checklistLines', check]]) settings.set(key, value)
+  const configured = await h.mf.dispatchFetch(h.origin + '/app/action?returnTo=/app/maintenance&name=work.configure', {
+   method: 'POST', headers: { origin: h.origin, cookie: h.owner, 'content-type': 'application/x-www-form-urlencoded' },
+   body: new URLSearchParams(settings).toString(),
+  })
+  assert.equal(configured.status, 200)
+  const single = (await h.state()).tasks.find(t => t.id === unassigned.id)
+  assert.deepEqual(single.work.checklist, [check])
+  const started = await h.cmd('work.accept', { id: single.id, revision: single.revision })
+  await submit('work.complete', [
+   ['id', started.id], ['revision', started.revision], ['note', 'Gate clear'], ['photoFiles', photo], ['completedChecks', check],
+  ], h.owner)
+  assert.equal((await h.state()).tasks.find(t => t.id === single.id).status, 'closed')
  } finally {
   await h.close()
  }

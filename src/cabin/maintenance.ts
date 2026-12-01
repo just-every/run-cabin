@@ -2,6 +2,7 @@ import { newTaskChecklist, serviceReferenceLabel, serviceReferenceLimit } from '
 import { initialWork } from './work-orders/records'
 import { workOrderCommand } from './work-orders/commands'
 import { type Context, type Task, need, text, newId, manager, property, exact } from './model'
+import { requireProperty } from './permissions/policy'
 import { photoList, storePhotos } from './photos'
 import { homeSettings } from './homes'
 // Broken things become tasks with photos: a cleaner reports one from their
@@ -30,6 +31,7 @@ export async function taskCommand(c: Context, name: string, p: Record<string, un
    if (p.turnoverId) { const t = c.data.turnovers.find(r => r.id === text(p.turnoverId, 'turnover ID')); need(t, 'Turnover not found', 404); propertyId = t.propertyId; turnoverId = t.id }
    else propertyId = property(c, p.propertyId).id
   }
+  requireProperty(c.actor,propertyId)
   return createMaintenanceTask(c,propertyId,turnoverId,p,actorName(c),c.actor.role==='cleaner'?null:assignee(c,p.assigneeId))
  }
  if (name === 'task.assign') {

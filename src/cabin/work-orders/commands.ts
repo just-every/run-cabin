@@ -61,7 +61,7 @@ function configure(c: Context, task: Task, p: Record<string, unknown>) {
  if (p.spendLimitCents !== undefined && spendLimitCents !== (old?.spendLimitCents ?? 0)) owner(c.actor)
  const work: WorkOrder = {
   ...old, asset: text(p.asset ?? old?.asset ?? task.title, 'asset', 200), priority, dueDate,
-  checklist: items(p.checklist ?? old?.checklist ?? ['Verify repair'], 'checklist items'),
+  checklist: items(p.checklistLines ?? p.checklist ?? old?.checklist ?? ['Verify repair'], 'checklist items'),
   requiresInspection, inspectorId, recurrenceDays: integer(Number(p.recurrenceDays ?? old?.recurrenceDays ?? 0), 'Recurrence days', 0, 365), spendLimitCents,
   ownerTerms: old?.ownerTerms ?? ownerTerms(c, task, dueDate),
  }

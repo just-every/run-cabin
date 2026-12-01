@@ -12,6 +12,8 @@ first `rer dev`, apply these public source settings from that checkout:
 ```sh
 cp examples/fernleaf-field-services/branding.json src/branding.json
 cp examples/fernleaf-field-services/work-orders.json src/cabin/work-orders/defaults.json
+node scripts/edition-authoring/cli.mjs lock
+node scripts/edition-authoring/cli.mjs check
 rer dev
 ```
 
@@ -32,7 +34,8 @@ Search by `sj-431` and download the matching references CSV. As crew lead,
 accept and complete the first job using all three checks and a photo. The
 Gateway task and its ticket are outside the grant.
 
-Before upgrading or moving, retain the exact business source revision and a
+Commit the branding, work-order settings, and regenerated source lock in your
+adapted checkout. Before upgrading or moving, retain the exact business source revision and a
 [private archive](../../docs/backup.md). In a restored copy, check the public
 site copy, both tickets as owner, the retained photo, and the North crew lead's
 grant. The new-work checklist comes from source. Existing orders retain the

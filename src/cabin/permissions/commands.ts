@@ -1,7 +1,7 @@
 import { type Actor, type Data, need } from '../model'
 import { assertLive, load } from '../storage'
 import { hasAction, permitsProperty } from './policy'
-const targetKeys=new Set(['id','bookingId','propertyId','statementId','taskId','turnoverId','draftId','quoteId','messageId','reservationId','agreementId','verificationId'])
+const targetKeys=new Set(['id','bookingId','propertyId','statementId','taskId','sourceTaskId','turnoverId','draftId','quoteId','messageId','reservationId','agreementId','verificationId'])
 /** Resolve every supplied resource against server records, never just the claimed home. */
 export async function commandScope(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>){
  await assertLive(db,actor)

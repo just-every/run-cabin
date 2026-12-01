@@ -76,7 +76,7 @@ still use and restart the reviewed current reservations. Review historical
 payment operations directly with the provider. The restore leaves old queued
 effects inactive.
 
-For a system outside Cabin, use the [portable records guide](/docs/portable-records)
+For a system outside Cabin, use the [portable records guide](portable-records.md)
 to read the complete archive. Individual CSV downloads cover their named
 reports. The archive also includes attachment bytes and record relationships.
 
