@@ -47,8 +47,7 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   assert.equal(restoredHome.enabled, false, 'restoring preserves the existing direct-site pause')
   assert.deepEqual(restoredHome.ratePlanner, overridden.ratePlanner, 'restore preserves the source, dates, USD values, revisions and overrides')
   assert.deepEqual(saved.propertyProfiles.find(p=>p.propertyId===saved.staffQuotes[0].propertyId).inventoryUnits,[a.id,b.id].sort());assert.equal(saved.staffQuotes.length,1);assert.equal(saved.staffQuotes[0].versions[0].price.totalCents,58300);assert.equal(saved.staffQuotes[0].versions[0].price.cancellationPolicy.retainedBps,5000)
-  const restoredHome=saved.direct.homes.find(home=>home.propertyId===quote.propertyId),quotedHome=saved.staffQuotes[0].versions[0].home
-  assert.equal(restoredHome.enabled,false,'restored booking pages remain unpublished')
+  const quotedHome=saved.staffQuotes[0].versions[0].home
   for(const [field,days] of Object.entries(weekdays)){
    assert.deepEqual(restoredHome[field],days)
    assert.deepEqual(quotedHome[field],days)

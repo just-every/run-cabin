@@ -22,10 +22,19 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
     source.exec(insert('oa_bootstrap', { singleton: 1, claim_id: 'operator', claimed_at: 1 }))
     source.exec(insert('oa_sessions', { id: 'session', token_hash: 'private-session-secret', operator_id: 'operator', operator_version: 1, kind: 'native', source_token_id: null, created_at: 1, expires_at: 100, revoked_at: null }))
     source.exec(insert('cb_properties', { id: 'home', name: 'Home', owner_name: 'Host', owner_email: 'host@stay.example', commission_bps: 1000, version: 1 }))
+    source.exec(insert('cb_members', { id: 'manager', name: 'Manager', email: 'manager@stay.example', role: 'manager', active: 1, version: 1 }))
+    const credential = {
+      id: 'credential', operator_id: 'operator', operator_version: 1, member_id: 'manager', member_version: 1,
+      property_id: 'home', label: 'Reservation integration', token_hash: hash('hosted backup fixture'),
+      created_at: 1, expires_at: 4_102_444_800_000, revoked_at: null,
+    }
+    source.exec(insert('cb_reservation_api_credentials', credential))
+    const receipt = { bookingId: 'charge', propertyId: 'home', fingerprint: hash('reservation request fixture') }
     const records = [
       { id: 'turnover', kind: 'turnovers', data: { id: 'turnover', propertyId: 'home', status: 'completed' } },
       { id: 'send', kind: 'messages', data: { id: 'send', propertyId: 'home', status: 'pending', text: 'Guest code: 1234' } },
       { id: 'charge', kind: 'bookings', data: { id: 'charge', propertyId: 'home' } },
+      { id: 'reservation-api:receipt', kind: 'reservationApiReceipts', data: receipt },
       { id: 'agreement', kind: 'rentalAgreements', data: { id: 'agreement', propertyId: 'home', documents: [{ text: 'Signed terms', sha256: hash('Signed terms') }] } },
     ]
     for (const row of records) source.exec(insert('cb_records', { ...row, revision: 'original', data: JSON.stringify(row.data) }))
@@ -37,11 +46,13 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
     const backup = await sanitizeDump(dump(source))
     archive = await openBackup(backup.text)
     assert.equal(readRows(archive, 'oa_sessions').length, 0)
+    assert.equal(readRows(archive, 'cb_reservation_api_credentials').length, 0)
     assert.equal(readRows(archive, 'oa_operators')[0].id, 'operator')
     assert.deepEqual(Buffer.from(readRows(archive, 'cb_photos')[0].bytes), bytes)
     assert.equal(archive.prepare('SELECT size FROM cb_archive_extra').get().size, bytes.length)
     const saved = readRows(archive, 'cb_records').map(row => ({ ...row, data: JSON.parse(row.data) }))
     assert.equal(saved.find(r => r.id === 'charge').data.restorePaused, true)
+    assert.deepEqual(saved.find(r => r.kind === 'reservationApiReceipts').data, receipt)
     assert.equal(saved.find(r => r.id === 'send').data.status, 'discarded')
     assert.equal(saved.find(r => r.id === 'agreement').data.documents[0].text, 'Signed terms')
     assert.ok(readRows(archive, 'cb_provider_sharing').every(row => row.enabled === 0))
@@ -61,12 +72,17 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
     assert.equal(readRows(target, 'cb_restore_review')[0].reviewed, 0)
     assert.equal(readRows(target, 'oa_operators')[0].id, 'operator')
     assert.equal(readRows(target, 'oa_sessions').length, 0)
+    assert.equal(readRows(target, 'cb_reservation_api_credentials').length, 0)
+    assert.deepEqual(JSON.parse(target.prepare("SELECT data FROM cb_records WHERE kind='reservationApiReceipts'").get().data), receipt)
     assert.throws(() => restorePlan(archive, target, seeded), /empty product data/)
     assert.throws(() => target.exec("DELETE FROM cb_events"), /permanent/)
     await assert.rejects(openBackup(backup.text.replace('PRAGMA', 'PRAGMX')), /checksum/)
     // A recomputed transport hash cannot turn active work into a valid archive.
     const unsafe = openDump(backup.text.slice(backup.text.indexOf('\n') + 1)).db
     try {
+      unsafe.exec(insert('cb_reservation_api_credentials', credential))
+      await assert.rejects(openBackup(seal(dump(unsafe))), /contains installation credentials or session rows: cb_reservation_api_credentials/)
+      unsafe.exec('DELETE FROM cb_reservation_api_credentials')
       unsafe.exec("UPDATE cb_records SET data=json_set(data,'$.status','pending') WHERE id='send'")
       await assert.rejects(openBackup(seal(dump(unsafe))), /active provider work/)
     } finally { unsafe.close() }

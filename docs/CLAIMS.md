@@ -347,3 +347,11 @@ Evidence: `tests/direct.test.mjs` — “PRICE-003 compares 60 nights, keeps ass
 
 Remaining: Live publication of rates, fees and restrictions to authorized channel listings, accepted price readback, automatic drift detection and one-step republish remain open.
 <!-- contract-status:PRICE-003:end -->
+
+<!-- contract-status:API-001:start -->
+API-001 · Documented API, webhooks and Zapier automation · partial.
+
+Evidence: `docs/reservation-api.md`; `src/cabin/http.ts`; `src/cabin/permissions/reservation-api.ts`; `src/cabin/reservations/commands.ts`; `tests/reservations.test.mjs` covers v1 manual direct reservations, concurrent retries, pagination, cross-home isolation, AUTH-002 property/action grants, revocation and offboarding; `tests/archive.test.mjs` covers reservation and retry receipt restore with fresh credentials.
+
+Remaining: Other domain APIs, signed webhook delivery and replay, and live Zapier consumption remain open.
+<!-- contract-status:API-001:end -->

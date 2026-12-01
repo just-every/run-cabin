@@ -30,6 +30,10 @@ export function authority(a: Actor): Query {
  let sql = operator
  if (a.role === 'agent') { sql += ' AND EXISTS(SELECT 1 FROM cb_agent_keys WHERE id=? AND owner_id=? AND owner_version=? AND revoked_at IS NULL AND expires_at>?)'; params.push(a.keyId, a.id, a.operatorVersion, Date.now()) }
  if (a.role === 'manager' || a.role === 'cleaner') { sql += ' AND EXISTS(SELECT 1 FROM cb_members WHERE id=? AND email=? COLLATE NOCASE AND role=? AND active=1'+(a.memberVersion===undefined?'':' AND version=?')+')'; params.push(a.memberId, a.email, a.role);if(a.memberVersion!==undefined)params.push(a.memberVersion);if(a.scope){sql+=' AND EXISTS(SELECT 1 FROM cb_member_scopes WHERE member_id=? AND revision=?)';params.push(a.memberId,a.scope.revision);if(a.scope.pmsRole==='rental_owner'){for(const interest of a.interests??[]){sql+=' AND EXISTS(SELECT 1 FROM cb_properties WHERE id=? AND version=?)';params.push(interest.propertyId,interest.propertyRevision);if(interest.termsId){sql+=" AND EXISTS(SELECT 1 FROM cb_records WHERE kind='managementTerms' AND id=? AND revision=?)";params.push(interest.termsId,interest.termsRevision)}}}} }
+ if (a.reservationApi) {
+  sql += " AND EXISTS(SELECT 1 FROM cb_reservation_api_credentials k JOIN cb_properties p ON p.id=k.property_id WHERE k.id=? AND k.operator_id=? AND k.operator_version=? AND k.member_id=? AND k.member_version=? AND k.property_id=? AND k.revoked_at IS NULL AND k.expires_at>unixepoch('subsec')*1000)"
+  params.push(a.reservationApi.id,a.id,a.operatorVersion,a.memberId,a.memberVersion,a.reservationApi.propertyId)
+ }
  return query(sql, ...params)
 }
 export async function assertLive(db: D1Database, actor: Actor) { const a = authority(actor); need(await db.prepare(`SELECT 1 WHERE ${a.sql}`).bind(...a.params).first(), 'Access expired or revoked', 403) }
