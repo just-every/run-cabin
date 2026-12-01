@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {mkdir,readFile} from 'node:fs/promises'
 import {chromium,expect} from '@playwright/test'
 import {harness} from './harness.mjs'
@@ -9,6 +10,8 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CA
 const h=await harness({assets:true,now:'2026-10-28T12:00:00Z'})
 try{
  const f=await taxPeriods(h),[state,county]=f.jurisdictions
+ for(const jurisdiction of f.jurisdictions)await h.cmd('tax.jurisdiction.save',{...jurisdiction,recipient:''})
+ await h.restart({auth:{MAIL_PROVIDER:'none',MAIL_FROM:''},productionMail:true})
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true})
  try{
   const [name,value]=h.owner.split('=');await context.addCookies([{name,value,url:h.origin}])
@@ -52,6 +55,35 @@ try{
   assert.equal(exported.period.key,'2026-Q1');assert.equal(exported.obligations.length,1)
   assert.equal(exported.obligations[0].hostCents,2100);assert.equal(exported.packets[0].period.end,'2026-04-01')
   assert.deepEqual(exported.deliveries,[]);assert.deepEqual(exported.evidence,[],'Approval creates no filing, mail or payment receipt')
+  const packetDownload=page.waitForEvent('download')
+  await card.getByRole('link',{name:'Download frozen jurisdiction packet'}).click()
+  const packet=await readFile(await (await packetDownload).path())
+  assert.equal(JSON.parse(packet).obligation.jurisdiction.id,state.id)
+  await card.getByText('Manual filing handoff',{exact:true}).click()
+  const handoff=card.locator('form[action*="tax.report.handoff"]')
+  await handoff.getByLabel('Handoff method').fill('Authority portal')
+  await handoff.getByLabel('Handoff date').fill('2026-10-28')
+  await handoff.getByLabel('Handoff reference').fill('BROWSER-HANDOFF')
+  await handoff.getByRole('checkbox').check()
+  await handoff.getByRole('button',{name:'Record manual handoff'}).click()
+  card=page.locator('details.tax-review').filter({has:page.locator(`input[name="id"][value="${report.id}"]`)})
+  await expect(card).toContainText('Awaiting filing acknowledgement')
+  const record=card.locator('form[action*="tax.evidence.record"]')
+  async function recordEvidence(kind,reference,amount){
+   await card.getByText('Record authority or payment evidence',{exact:true}).click()
+   await record.getByLabel('External evidence',{exact:true}).selectOption(kind)
+   await record.getByLabel('External confirmation / bank reference').fill(reference)
+   await record.getByLabel('Date on external evidence').fill('2026-10-28')
+   if(amount)await record.getByLabel('Payment only').fill(amount)
+   await record.getByLabel('Document details and custody location').fill('Finance archive, browser fixture')
+   await record.getByRole('checkbox').check()
+   await record.getByRole('button',{name:'Record external evidence'}).click()
+  }
+  await recordEvidence('acknowledgement','BROWSER-ACK')
+  await expect(card).toContainText('Filing status · Filed')
+  await recordEvidence('payment','BROWSER-PAYMENT','2100')
+  await expect(card).toContainText('paid evidence $21.00 · remaining $0.00')
+  assert.equal((await f.exported(report)).deliveries[0].digest,createHash('sha256').update(packet).digest('hex'))
   // Use the same native phone controls and export link, retaining a separate county obligation.
   await page.setViewportSize({width:390,height:1000})
   await prepare.getByLabel('Property',{exact:true}).selectOption(f.home.id);await prepare.getByLabel('Review period',{exact:true}).selectOption('quarter')
@@ -59,12 +91,14 @@ try{
   await prepare.getByRole('button',{name:'Prepare tax review'}).click()
   const phoneReport=(await h.state()).taxes.reports.at(-1),phone=page.locator('details.tax-review').filter({has:page.locator(`input[name="id"][value="${phoneReport.id}"]`)})
   await phone.getByRole('checkbox').check();await phone.getByRole('button',{name:'Approve and freeze review'}).click()
+  await expect(phone).toContainText('Filing status · Not filed')
+  await expect(phone).toContainText('paid evidence $0.00 · remaining $6.00')
   await phone.scrollIntoViewIfNeeded();await page.screenshot({path:`${directory}/phone-county-approved-390.png`,fullPage:true})
   const phoneDownload=page.waitForEvent('download');await phone.getByRole('link',{name:'Download exact review and evidence'}).click();await (await phoneDownload).path()
  }finally{await context.close()}
  await workpaperBrowser()
 }finally{await h.close();await browser.close()}
-console.log('Quarterly tax native preparation, exact approval, separate levy export and phone smoke PASS')
+console.log('Quarterly tax native review, mail-disabled filing and payment, and separate county phone export PASS')
 console.log('Year-end 1099 native payment, classification and frozen CSV at desktop and phone widths PASS')
 
 async function workpaperBrowser(){

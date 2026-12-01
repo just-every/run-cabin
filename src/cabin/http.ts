@@ -151,6 +151,7 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='payout.import'||name==='payout.stripe')return `${result.imported.length} payout lines imported; ${result.matched} matched to stays. ${result.duplicates.length} already imported lines skipped.`
  if(name==='statement.approve')return 'Statement approved and frozen. Owner email delivery status is shown below.'
  if(name==='statement.deliver')return 'Owner email requested. Check delivery status below.'
+ if(name==='tax.report.handoff')return 'Manual handoff recorded. Add the authority’s acknowledgement when it arrives.'
  if(name==='turnover.complete')return readyMessage(state,result.id)
  if(name==='turnover.checkout')return 'Check-out recorded.'
  if(name==='turnover.accept')return 'Accepted. Your current window, instructions and door code are shown below.'
@@ -329,8 +330,11 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(path==='/app/owners/preview'){manager(who);const state=await snapshot(env,who),home=state.properties.find(p=>p.id===url.searchParams.get('property'));need(home,'Home not found',404);return portalPage(await portalState(env,home.ownerEmail),true)}
    const preview=path.match(/^\/api\/cabin\/promotions\/([\w-]+)\/preview$/)
    if(preview){manager(who);need(!who.isAgent,'Human access required',403);const row=(await promotionRows<PromotionOffer>(env.DB,'promotionOffers')).find(o=>o.id===preview[1]);need(row&&!row.restorePaused,'Offer not found',404);const token=await unseal(env.SESSION_SECRET,'promotion-offer',row.tokenSealed);need(token,'Offer link unavailable',410);await record(env.DB,who,'human.promotion.link',{kind:'promotionOffers',id:row.id,propertyId:row.propertyId,bookingId:row.bookingId,result:'released'});await assertLive(env.DB,who);return new Response(null,{status:303,headers:{...headers,location:'/offers/'+token}})}
-   const tax=path.match(/^\/api\/cabin\/taxes\/([\w-]+)\.json$/)
-   if(tax)return new Response(await taxExport(env.DB,who,tax[1]),{headers:{...headers,'content-type':'application/json; charset=utf-8','content-disposition':`attachment; filename="cabin-tax-${tax[1]}.json"`}})
+   const tax=path.match(/^\/api\/cabin\/taxes\/([\w-]+)(?:\/packets\/([\w-]+))?\.json$/)
+   if(tax){
+    const [,reviewId,jurisdictionId]=tax,filename='cabin-tax-'+reviewId+(jurisdictionId?'-'+jurisdictionId:'')+'.json'
+    return new Response(await taxExport(env.DB,who,reviewId,jurisdictionId),{headers:{...headers,'content-type':'application/json; charset=utf-8','content-disposition':`attachment; filename="${filename}"`}})
+   }
    const books=path.match(/^\/api\/cabin\/books\/([\w-]+)\.(csv|iif)$/)
    if(books)return new Response(await exportBooks(env.DB,who,books[1],books[2] as 'csv'|'iif'),{headers:{...headers,'content-type':'text/plain; charset=utf-8','content-disposition':`attachment; filename="cabin-books-${books[1]}.${books[2]}"`}})
    if(path==='/api/cabin/channel-agent/evidence')return new Response(await evidence(env,who,url.searchParams.get('id')??'',url.searchParams.get('side')??''),{headers:{...headers,'content-type':'image/png','content-security-policy':"default-src 'none'; sandbox"}})

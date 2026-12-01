@@ -11,6 +11,7 @@ import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
 import { homeDay } from './home-calendar.mjs'
 import { exportRow } from '../src/cabin/archive/transform.mjs'
+import { taxPeriods } from './tax-periods-support.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/.bin/rer')
 const command = async (cwd, args, expected = 0) => {
@@ -71,6 +72,18 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(packet.status,200)
     assert.equal(packet.value.dueAt,'2026-01-14T18:45:00.000Z')
     assert.equal(packet.value.packet.turnovers[0].photos[0].base64,(await readFile('tests/fixtures/checklist.png')).toString('base64'))
+    const taxes=await taxPeriods(h),[state]=taxes.jurisdictions
+    const report=await taxes.prepare('2026-01','month')
+    const approved=await taxes.approve(report)
+    const target={id:report.id,revision:report.revision,jurisdictionId:state.id,date:approved.approvedAt.slice(0,10),confirm:'yes'}
+    const taxPacketPath=`/api/cabin/taxes/${report.id}/packets/${state.id}.json`
+    const taxPacket=await h.send(taxPacketPath,undefined,h.owner)
+    assert.equal(taxPacket.status,200)
+    const handoff=await h.cmd('tax.report.handoff',{...target,destination:'State authority',method:'Portal',reference:'ARCHIVE-HANDOFF'})
+    const evidence=[]
+    for(const [kind,reference,amountCents] of [['rejection','ARCHIVE-REJECTED',0],['acknowledgement','ARCHIVE-ACCEPTED',0],['payment','ARCHIVE-PAID',1000]]){
+      evidence.push(await h.cmd('tax.evidence.record',{...target,kind,reference,amountCents,document:'Document in finance archive'}))
+    }
     const proof=await populateArchive(h,p,cleaner)
     const backup=await approveArchiveBackup(h,p,cleaner)
     const payment=await h.cmd('tax.workpaper.payment',{legalEntity:'Archive host',payeeName:'Private workpaper contractor',
@@ -173,6 +186,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const restoredBackup=await h.db.prepare("SELECT data FROM cb_records WHERE kind='lockFailures' AND id=?").bind(backup.record.id).first()
     assert.ok(restoredBackup,'restored database retains the lock failure')
     assert.deepEqual(JSON.parse(restoredBackup.data),backup.record)
+    assert.equal((await h.send(taxPacketPath,undefined,signed)).text,taxPacket.text)
+    const taxReview=await h.send(`/api/cabin/taxes/${report.id}.json`,undefined,signed)
+    assert.equal(taxReview.status,200)
+    assert.deepEqual(taxReview.value.deliveries,[handoff])
+    assert.deepEqual(taxReview.value.evidence.sort((a,b)=>a.sequence-b.sequence),evidence)
+    assert.deepEqual(evidence.map(row=>row.sequence),[1,2,3])
+    assert.deepEqual(taxReview.value.balances.find(row=>row.jurisdictionId===state.id),{jurisdictionId:state.id,hostCents:1000,paidCents:1000,remainingCents:0,filingStatus:'filed'})
     const calendar=await checkRestored(h,signed,proof)
     assert.equal(outbound,0)
     const sharing=(await h.accessState(signed)).sharing.find(p=>p.id==='calendars')

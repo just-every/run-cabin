@@ -14,6 +14,7 @@ export async function readScope(db:D1Database,actor:Actor,url:URL){
  if(['/api/cabin/reports.json','/api/cabin/reports.csv','/api/cabin/report-sharing.json'].includes(path)){requireAction(actor,'reports:read');return}
  if(chargebackPath.test(path)){requireAction(actor,'finance:read');return}
  if(path.startsWith('/api/cabin/report-artifacts/')){requireAction(actor,'reports:read');return}
+ if(path.startsWith('/api/cabin/taxes/'))return // Tax exports check the report's property and finance grant.
  const statement=path.match(/^\/api\/cabin\/statements\/([\w-]+)\.(?:pdf|csv)$/)
  const agreement=path.match(/^\/api\/cabin\/agreements\/([\w-]+)\/[\w-]+$/)
  const quote=path.match(/^\/api\/cabin\/quotes\/([\w-]+)\/link$/)
