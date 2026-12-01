@@ -44,6 +44,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
+    const payment=await h.cmd('tax.workpaper.payment',{legalEntity:'Archive host',payeeName:'Private workpaper contractor',
+      payeeReference:'PRIVATE-WORKPAPER-VENDOR',reference:'PRIVATE-WORKPAPER-EVIDENCE',paidOn:'2025-12-30',amount:'42.50',confirm:'yes'})
+    await h.cmd('tax.workpaper.review',{year:'2025',sourceId:payment.id,classification:'compensation'})
+    const workpapers=await h.send('/app/workpapers?year=2025',undefined,h.owner)
+    const digest=workpapers.text.match(/name="digest" value="([a-f0-9]{64})"/)?.[1]
+    assert.ok(digest, 'completed workpaper is ready to freeze')
+    await h.cmd('tax.workpaper.freeze',{year:'2025',digest,confirm:'yes'})
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
@@ -52,6 +59,9 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
     await command(source,['export','--output',old])
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
+    assert.doesNotMatch(bytes,/Private workpaper contractor|PRIVATE-WORKPAPER-VENDOR|PRIVATE-WORKPAPER-EVIDENCE/)
+    const manifest=JSON.parse(bytes.split('\n',1)[0])
+    for(const table of ['cb_1099_payments','cb_1099_reviews','cb_1099_exports'])assert.ok(manifest.excludedTables.includes(table),table)
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
     let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null

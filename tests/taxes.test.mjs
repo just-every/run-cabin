@@ -33,12 +33,14 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
  assert.ok((await h.state()).workExpenses.some(e=>e.taskId===task.id&&e.amountCents===49000))
 
  const actions=['tax.workpaper.read','tax.workpaper.payment','tax.workpaper.review','tax.workpaper.freeze']
- const accountant=async (label,propertyIds)=>{
-  const member=await h.cmd('member.save',{name:label,email:label+'@stay.example',pmsRole:'accountant',active:true,propertyIds,actions})
+ const accountant=async (label,propertyIds,granted=actions)=>{
+  const member=await h.cmd('member.save',{name:label,email:label+'@stay.example',pmsRole:'accountant',active:true,propertyIds,actions:granted})
   await h.cmd('member.invite',{id:member.id})
   return {...member,cookie:await h.signIn(member.email)}
  }
  const company=await accountant('company-accountant',['*']),limited=await accountant('limited-accountant',[home.id])
+ const readOnly=await accountant('view-accountant',['*'],['tax.workpaper.read'])
+ const legacy=await h.person('LegacyManager','manager')
  const get=(path=page,cookie=company.cookie)=>h.send(path,undefined,cookie)
  const command=(name,input,status=200,cookie=company.cookie)=>h.cmd(prefix+name,input,cookie,status)
  const formPost=async (name,input,cookie=company.cookie)=>{
@@ -50,6 +52,10 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
  const payment={legalEntity,payeeName:'Private Synthetic Contractor',payeeReference:'VENDOR-42',
   reference:'CONTRACTOR-BANK-2',paidOn:'2026-12-22',amount:'650.25',confirm:'yes'}
  await command('payment',{...payment,confirm:''},400)
+ const invalid=await formPost('payment',{...payment,amount:'650.255'})
+ assert.match(invalid.text,/role="alert"/)
+ assert.match(invalid.text,/name="amount" type="text" value="650\.255"/)
+ assert.match(invalid.text,/name="payeeName" type="text" value="Private Synthetic Contractor"/)
  const posted=await formPost('payment',payment)
  assert.equal(posted.status,303,posted.text)
  assert.equal(posted.location,page)
@@ -65,12 +71,19 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
  const review=(id,classification,extra={},status=200)=>command('review',{
   year:'2026',sourceId:id,classification,payeeName:'Synthetic Owner Payee',...extra,
  },status)
- for(const source of [ownerPayment,mistaken,reversal])await review(source.id,'rents')
+ for(const source of [ownerPayment,mistaken])await review(source.id,'rents')
+ const reversalReview=await review(reversal.id,'rents')
  const contractorReview=await review(contractor.id,'compensation')
  await review(excluded.id,'excluded',{},400)
  const excludedReview=await review(excluded.id,'excluded',{reason:'Documented expense reimbursement'})
  assert.match((await command('freeze',{year:'2026',digest:'unavailable',confirm:'yes'},409)).error,/calendar year ends/)
  await h.restart({now:'2027-01-02T12:00:00Z'})
+ const landing=await get('/app',readOnly.cookie)
+ assert.equal(landing.headers.get('location'),'/app/workpapers')
+ const readOnlyPage=await get(landing.headers.get('location'),readOnly.cookie)
+ assert.match(readOnlyPage.text,/2026 payment review/)
+ assert.doesNotMatch(readOnlyPage.text,/Record verified payment|Update review|Freeze accountant CSV/)
+ await command('payment',payment,403,readOnly.cookie)
 
  const currentDigest=async()=> {
   const response=await get()
@@ -81,6 +94,16 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
   return digest
  }
  const stale=await currentDigest()
+ const cleanReview=(await get()).text
+ assert.match(cleanReview,/option value="compensation" selected/)
+ const wrong=await review(reversal.id,'excluded',{
+  revision:reversalReview.revision,reason:'Misclassified reversal',
+ })
+ const conflict=await get()
+ assert.match(conflict.text,/Reversal review differs/)
+ assert.doesNotMatch(conflict.text,/Freeze accountant CSV/)
+ assert.match((await command('freeze',{year:'2026',digest:stale,confirm:'yes'},409)).error,/same-year reversal/)
+ await review(reversal.id,'rents',{revision:wrong.revision})
  await review(contractor.id,'compensation',{revision:contractorReview.revision})
  await review(contractor.id,'other',{revision:contractorReview.revision},409)
  await command('freeze',{year:'2026',digest:stale,confirm:'yes'},409)
@@ -105,6 +128,8 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
  assert.equal(owners.find(row=>row['Source ID']===reversal.id)['Reverses journal'],mistaken.id)
  assert.equal(vendors.length,2)
  assert.equal(vendors.find(row=>row['Evidence reference']===payment.reference)['Reportable USD cents'],'65025')
+ assert.equal(vendors.find(row=>row['Evidence reference']===payment.reference)['Payment verified at'],'2026-12-28T12:00:00.000Z')
+ assert.ok(vendors.find(row=>row['Evidence reference']===payment.reference)['Payment verified by'])
  assert.equal(vendors.find(row=>row['Classification']==='Excluded')['Exclusion reason'],'Documented expense reimbursement')
  assert.equal(sum(vendors,'Evidence USD cents'),73025)
  assert.equal(sum(vendors,'Reportable USD cents'),65025)
@@ -117,7 +142,7 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
  assert.equal(revised.id,excluded.id)
  await h.restart()
  assert.equal((await get(path)).text,downloaded.text,'review edits and restart preserve the frozen bytes')
- for(const user of [cleaner,limited]){
+ for(const user of [cleaner,limited,legacy]){
   for(const door of [page,path]){
    const denied=await get(door,user.cookie)
    assert.equal(denied.status,403)
@@ -130,6 +155,12 @@ test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews
   const ordinary=JSON.stringify(await h.state(user.cookie))
   assert.doesNotMatch(ordinary,/Private Synthetic Contractor|VENDOR-42|CONTRACTOR-BANK-2/)
  }
+ await run(async other=>{
+  const pageResponse=await other.send(page,undefined,other.owner)
+  assert.equal(pageResponse.status,200)
+  assert.doesNotMatch(pageResponse.text,/Private Synthetic Contractor|VENDOR-42|OWNER-BANK-1/)
+  assert.equal((await other.send(path,undefined,other.owner)).status,404)
+ },{now:'2027-01-02T12:00:00Z'})
  assert.doesNotMatch(JSON.stringify(await h.state()),/Private Synthetic Contractor|VENDOR-42|CONTRACTOR-BANK-2/)
  assert.equal((await get(path,'')).status,401)
  await h.cmd('member.save',{...company,active:false})

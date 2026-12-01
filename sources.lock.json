@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "953cd7d9557f373cebd990155e66aef090fcf6b7066363096bc829d1faedc9fb",
+      "sha256": "6d7337d931ef8ad760afcd98fb3f6affa4059ed11001b2570f70bf05019b3c76",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "966f7532acabba8e109139a0e23ddbd0447c97d3a9ba8fedfc20a665069ec416",
+      "sha256": "21af9de6399f22b65aad5b4d47a42db1efa831849874519629c6bf1645056260",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "f6473009a094d95477fdfac02cb609caa2e42f0bd1aeae2615026d7e61552b2e",
+      "sha256": "4d75d35f8fd0f46b8afe8a2db2a15c693b95b2278d171505a6fbd246565ceac8",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/portable-records.md": {
-      "sha256": "2380b94fcea82983b1aa251fc9abbfcc53047f2db2e4cd0b31a786b989fec0a8",
+      "sha256": "962f335e02cc07e650542a1d46202fe9573352eef573cd00c5571e533fa3185c",
       "executable": false
     },
     "docs/portfolio-calendar.md": {
@@ -1040,7 +1040,7 @@
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
-      "sha256": "bf535207212730058e05f29e49dfa6007c349f8cc28719c171315b6f98dd6a09",
+      "sha256": "1748e9797682548e2ffa677698d41834653422179494e6c54421d62e2393e5a0",
       "executable": false
     },
     "scripts/backup/format.mjs": {
@@ -2608,7 +2608,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "4957152c2adf078e735fe31f8d10d73ef08fe7bfcdcb10a88b5364ef7f8b0f43",
+      "sha256": "9e4a5e57cd2b891aff7267d0413aaa31a3d9fe9532c232491bfd115e00f92cb3",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -3448,11 +3448,11 @@
       "executable": false
     },
     "src/cabin/taxes/workpapers-ui.ts": {
-      "sha256": "9fdc2e61b81a0447cc62a26449837c504c2bd1b738402b369c34a007e0f2797e",
+      "sha256": "75ad5cdf061e108453cdb9595725835514b0c76ad9360066dc6b8563eaa4c247",
       "executable": false
     },
     "src/cabin/taxes/workpapers.ts": {
-      "sha256": "edeca2baae0cb1597efa315aa3fc4949f5b057dcc1f31c4640d6d0237de87eb2",
+      "sha256": "6613d275fed6ce3b55ee5927a510b21cc6cb929be22266581ea1aa248a4bacc2",
       "executable": false
     },
     "src/cabin/turnover-window.ts": {
@@ -3532,7 +3532,7 @@
       "executable": false
     },
     "src/cabin/ui/index.ts": {
-      "sha256": "45d9ba2d44b41f861bfa913877e028de1656d44213d340f10cc17d58de5b3cec",
+      "sha256": "7485175e0f3a5803c684d59bd97b07d4a5e3961240ee585c49974e0c42f233ca",
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {
@@ -3588,7 +3588,7 @@
       "executable": false
     },
     "src/cabin/ui/shared.ts": {
-      "sha256": "f6d4325f4aacc8d919eb8afc20b7b28bac8cc1ed02edf695d2f39d20a825aff5",
+      "sha256": "f53443d04a07e5e539bf366c5460c012465afa78883a84e60fa9f017d335d18b",
       "executable": false
     },
     "src/cabin/ui/statements.ts": {
@@ -6192,7 +6192,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "6b7abe1e770f42291681862eaa42a9d15e00b22a0ffa63c030ed03ab0135e72c",
+      "sha256": "aeca6f5b0b1d7e0ae07db02b780db66f8e691fa142c7c1d9452c6e7af09b8c16",
       "executable": false
     },
     "tests/audit.test.mjs": {
@@ -6424,7 +6424,7 @@
       "executable": false
     },
     "tests/hosted-backup.test.mjs": {
-      "sha256": "6299479e6a230e9aa0ee70f984102e41ac430f61ee4204b6a38f21e9710d2ef0",
+      "sha256": "65ece6175ec2eafea555b1bc7b3017585b0353418b5ecff8384caf8e0d3f5d05",
       "executable": false
     },
     "tests/inbox.test.mjs": {
@@ -6628,7 +6628,7 @@
       "executable": false
     },
     "tests/tax-periods-browser.mjs": {
-      "sha256": "2efde434aaf878c6cba8313f9c75c236720b032320e263ad9ddf4e99e5dfb2a0",
+      "sha256": "69bed0b481b6a8598d96e5ad86926e3be382f2d2e29c89aabe3e4fe9450e09ca",
       "executable": false
     },
     "tests/tax-periods-support.mjs": {
@@ -6636,7 +6636,7 @@
       "executable": false
     },
     "tests/taxes.test.mjs": {
-      "sha256": "b0960d7f49dc23cde924ba91386fb67490c530985208b49b9ba23c67df5a6dec",
+      "sha256": "10022b103f5087e50857e7ba9c2c49ef34ba8be1a04b40d76e6c59a99665db41",
       "executable": false
     },
     "tests/turnovers.test.mjs": {

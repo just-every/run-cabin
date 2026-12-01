@@ -1,7 +1,7 @@
 import { cents, sumCents } from '../finance/csv'
 import { distributionJournals } from '../ledger/store'
 import { need, newId, query, sha, text, type Actor, type Data } from '../model'
-import { hasAction, requireAction } from '../permissions/policy'
+import { requireAction } from '../permissions/policy'
 import { csvCell } from '../statements'
 import { assertLive, mutate } from '../storage'
 import { date } from './calculate'
@@ -25,10 +25,9 @@ type Frozen = {id:string; year:string; digest:string; frozenAt:string}
 
 /** The workpaper spans the installation, including distributions for historical properties. */
 export function canReadWorkpapers(actor:Actor) {
- return !actor.isAgent && (actor.role==='owner' || actor.role==='manager' && (
-  !actor.scope || (['manager','accountant'].includes(actor.scope.pmsRole) &&
-   actor.scope.propertyIds.includes('*') && hasAction(actor,'tax.workpaper.read'))
- ))
+ return !actor.isAgent && (actor.role==='owner' || actor.role==='manager' && !!actor.scope &&
+  ['manager','accountant'].includes(actor.scope.pmsRole) && actor.scope.propertyIds.includes('*') &&
+  actor.scope.actions.includes('tax.workpaper.read'))
 }
 export function requireWorkpapers(actor:Actor) {
  need(canReadWorkpapers(actor),'Company-wide tax workpaper access required',403)
@@ -78,21 +77,33 @@ export async function readWorkpapers(db:D1Database,actor:Actor,requestedYear:str
    ownerNames.set(source.id,owner.ownerName)
  }))
  await assertLive(db,actor)
- return {year,thisYear,rows,exports,digest,ownerNames}
+ return {year,thisYear,rows,exports,digest,ownerNames,reversalConflicts:reversalConflicts(rows)}
 }
 
 export function reportableCents({source,review}:WorkpaperRow) {
  return review&&review.classification!=='excluded'?source.amountCents:0
 }
+
+function reversalConflicts(rows:WorkpaperRow[]) {
+ const reviews=new Map(rows.map(row=>[row.source.id,row.review]))
+ return new Set(rows.flatMap(({source,review})=>{
+  if(source.kind!=='owner'||!source.reversalOf||!review)return []
+  const original=reviews.get(source.reversalOf)
+  if(!original)return []
+  return original.classification!==review.classification||original.payeeName!==review.payeeName
+   ?[source.id,source.reversalOf]:[]
+ }))
+}
 function accountantCsv(year:string,rows:(WorkpaperRow&{review:Review})[]) {
  const header=['Tax year','Paying legal entity','Payee type','Payee reference','Payee name','Effective date',
   'Evidence reference','Source ID','Ledger source revision','Reverses journal','Classification','Exclusion reason',
-  'Evidence USD cents','Reportable USD cents','Reviewed by','Reviewed at']
+  'Evidence USD cents','Reportable USD cents','Reviewed by','Reviewed at','Payment verified by','Payment verified at']
  const records=rows.map(row=>{
   const {source:s,review:r}=row
   return [year,s.legalEntity,s.kind,s.payeeReference,r.payeeName,s.date,s.reference,s.id,
    s.kind==='owner'?s.sourceRevision:'',s.kind==='owner'?s.reversalOf:'',
-   classifications[r.classification],r.reason,s.amountCents,reportableCents(row),r.by,r.at]
+   classifications[r.classification],r.reason,s.amountCents,reportableCents(row),r.by,r.at,
+   s.kind==='contractor'?s.verifiedBy:'',s.kind==='contractor'?s.verifiedAt:'']
  })
  return [header,...records].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'
 }
@@ -151,6 +162,7 @@ export async function workpaperCommand(db:D1Database,actor:Actor,name:string,inp
   const digest=text(input.digest,'review digest',64)
   const previous=await db.prepare('SELECT id FROM cb_1099_exports WHERE tax_year=? AND digest=?').bind(year,digest).first<{id:string}>()
   if(previous)return {id:previous.id,year}
+  need(!reversalConflicts(rows).size,'Use the same payee name and classification for each payment and its same-year reversal',409)
   need(digest===await sha(JSON.stringify(rows)),'Payment evidence or reviews changed. Reload before freezing the CSV',409)
   need(rows.length&&rows.every((row):row is WorkpaperRow&{review:Review}=>!!row.review),'Review every payment or reversal before freezing the CSV',409)
   const id=newId()

@@ -28,7 +28,8 @@ import { documentDownload } from './agreements/ui'
 import { agreementOf } from './agreements/records'
 import { taxCommand } from './taxes/commands'
 import { taxExport } from './taxes/export'
-import { downloadWorkpaper, readWorkpapers, requireWorkpapers, workpaperCommand, workpaperPage } from './taxes/workpapers'
+import type { WorkpaperForm } from './taxes/workpapers-ui'
+import { canReadWorkpapers, downloadWorkpaper, readWorkpapers, requireWorkpapers, workpaperCommand, workpaperPage } from './taxes/workpapers'
 import { importHistory } from './audit/imports'
 import { history, exportHistory } from './audit/read'
 import { record } from './audit/write'
@@ -203,13 +204,13 @@ async function signInSettings(request:Request,env:Bindings){
  const r=await authResponse(new Request(new URL('/auth/settings/identity',request.url),{headers}),env)
  return r?.ok?await r.json() as {idpSignIn?:boolean}:null
 }
-async function renderWorkpapers(env:Bindings,who:Actor,params:URLSearchParams,error?:string){
+async function renderWorkpapers(env:Bindings,who:Actor,params:URLSearchParams,error?:string,workpaperForm?:WorkpaperForm){
  requireWorkpapers(who)
  await assertLive(env.DB,who)
  const data=await load(env.DB)
  const workpapers=await readWorkpapers(env.DB,who,params.get('year'),data)
  const state=await snapshot(env,who,{data,balanceBookingIds:[]})
- return renderApp(state,workpaperPage,{workpapers,error})
+ return renderApp(state,workpaperPage,{workpapers,error,workpaperForm})
 }
 export async function cabinResponse(request:Request,original:Bindings):Promise<Response|null>{
  const url=new URL(request.url),path=url.pathname
@@ -221,7 +222,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  if(path.startsWith('/stay/'))return guestStayResponse(request,runtimeBindings(original))
  if(path==='/inbound/sms')return smsResponse(request,runtimeBindings(original))
  if(!path.startsWith('/api/cabin/')&&path!=='/app'&&!path.startsWith('/app/'))return null
- const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',thread=new URLSearchParams(returnQuery).get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined
+ const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',thread=new URLSearchParams(returnQuery).get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,workpaperForm:WorkpaperForm|undefined
  try{
   need(url.origin===env.AUTH_ORIGIN&&(!request.headers.has('host')||request.headers.get('host')===url.host),'Wrong application origin',403)
   need(request.method==='GET'||request.method==='POST','Method not allowed',405)
@@ -231,7 +232,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(request.method==='POST'&&!isAgent)need(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Cross-site request refused',403)
   who=await principal(request,env,isAgent)
   if((path==='/app'||path==='/app/rental-owner'||path.startsWith('/app/rental-owner/'))&&who.scope?.pmsRole==='rental_owner')return rentalOwnerResponse(request,env,who)
-  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements']].find(([action])=>hasAction(who!,action));if(first)return new Response(null,{status:303,headers:{...headers,location:'/app/'+first[1]}})}
+  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements']].find(([action])=>hasAction(who!,action));if(first||canReadWorkpapers(who))return new Response(null,{status:303,headers:{...headers,location:first?'/app/'+first[1]:workpaperPage}})}
   if(path==='/api/cabin/qbo/callback'&&request.method==='GET'){await qboCallback(env,who,url);return new Response(null,{status:303,headers:{...headers,location:'/app/books'}})}
   if(path==='/api/cabin/qbo/state'&&request.method==='GET'){await import('./finance/qbo/store').then(m=>m.requireOwner(env.DB,who!));return json(await qboState(env,who))}
   if(request.method==='GET'){
@@ -278,7 +279,9 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(path==='/api/cabin/questions')return json(answer)
    return renderApp(await snapshot(env,who),'/app/questions',{questionAnswer:answer})
   }else if(path==='/app/action'){
-   const input=await inputBody(request),name=url.searchParams.get('name')??'',result=await execute(request,env,who,name,input)
+   const input=await inputBody(request),name=url.searchParams.get('name')??''
+   if(name.startsWith('tax.workpaper.'))workpaperForm={name,input}
+   const result=await execute(request,env,who,name,input)
    if(name.startsWith('tax.workpaper.'))return new Response(null,{status:303,headers:{...headers,location:workpaperPage+'?year='+encodeURIComponent((result as {year:string}).year)}})
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
@@ -296,7 +299,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(who&&request.method==='POST'){try{await assertLive(env.DB,who);await record(env.DB,who,'command.denied',{result:status===403?'denied':'refused'})}catch{}}
   if(path==='/app/action'&&status===403&&url.searchParams.get('name')?.startsWith('tax.workpaper.'))return json({error:message},403)
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
-  if(path==='/app/action'&&who){try{if(back===workpaperPage)return await renderWorkpapers(env,who,new URLSearchParams(returnQuery),message);return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
+  if(path==='/app/action'&&who){try{if(back===workpaperPage)return await renderWorkpapers(env,who,new URLSearchParams(returnQuery),message,status===400?workpaperForm:undefined);return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
   return json({error:message},status)
  }

@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:FIN-009:start -->
 FIN-009 · US owner and contractor tax reporting · partial.
 
-Evidence: `src/cabin/taxes/workpapers.ts`; `src/cabin/taxes/workpapers-ui.ts`; `migrations/core/0070_1099_workpapers.sql`; `tests/taxes.test.mjs` — company-wide review of owner distributions, reversals, verified contractor payments and exclusions. The year-end journey reconciles the frozen accountant CSV to paid evidence and verifies cleaner and property-limited access restrictions. Workpapers stay out of ordinary archives..
+Evidence: `src/cabin/taxes/workpapers.ts`; `src/cabin/taxes/workpapers-ui.ts`; `migrations/core/0070_1099_workpapers.sql`; `tests/taxes.test.mjs`; `tests/tax-periods-browser.mjs`. Explicit whole-portfolio grants guard the year-end review and accountant CSV. Paid evidence reconciles to export totals, unpaid invoices stay outside the workpaper, same-year reversals must match the original review, and frozen CSVs retain their exact bytes. The synthetic journey exercises desktop and phone, rejects cleaner and property-limited access, and checks isolation between installations. `docs/portable-records.md` documents workpaper data omitted from ordinary archives.
 
-Remaining: Restricted W-9 and tax ID custody, authorized e-file submission, partner acceptance and rejection, corrections, and recipient delivery remain open.
+Remaining: Restricted W-9 and tax ID custody, authorized partner submission, acceptance and rejection, filing corrections, and recipient delivery remain open.
 <!-- contract-status:FIN-009:end -->
