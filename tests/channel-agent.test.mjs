@@ -7,6 +7,108 @@ import { harness } from './harness.mjs'
 import { channelEdge,provision } from './channel-agent-edge.mjs'
 const dates={start:'2026-12-10',end:'2026-12-13'}
 
+test('SYNC-006: Channels measures closure receipts, keeps an assigned breach after restart, and pauses only new direct bookings',async()=>{
+ const now='2026-12-01T12:00:00.000Z',sessions=new Map()
+ const h=await harness({now,assets:true,auth:{STRIPE_TEST_SECRET_KEY:['sk','test','closurefixture'].join('_')},outbound:async request=>{
+  const url=new URL(request.url)
+  assert.equal(url.hostname,'api.stripe.com')
+  if(request.method==='POST'&&url.pathname==='/v1/checkout/sessions'){
+   const form=new URLSearchParams(await request.text()),stayId=form.get('metadata[stayId]'),id='cs_test_'+sessions.size
+   const session={id,url:'https://checkout.stripe.com/c/pay/'+id,metadata:{stayId}}
+   sessions.set(id,session)
+   return Response.json(session)
+  }
+  const session=sessions.get(url.pathname.split('/').at(-1))
+  assert.ok(session,'read back an existing Stripe fixture checkout')
+  return Response.json({...session,status:'complete',payment_status:'paid',payment_intent:{id:'pi_closure_fixture',status:'succeeded',amount_received:30000,currency:'usd'}})
+ }})
+ const edge=await channelEdge()
+ try{
+  const {home,runner}=await provision(h,edge)
+  const settings={enabled:true,description:'A quiet home by the lake.',nightlyCents:10000,cleaningCents:0,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:1,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxBps:0,countyTaxBps:0,agreement:'Please observe quiet hours.'}
+  const cfg=await h.cmd('direct.configure',{...settings,propertyId:home.id,slug:'lake-loft'})
+  const other=await h.cmd('property.save',{name:'Cedar House',ownerName:'Karen Ortiz',ownerEmail:'karen@stay.example',commissionBps:2000})
+  await h.cmd('direct.configure',{...settings,propertyId:other.id,slug:'cedar-house'})
+  const guest={guests:2,homeRevision:cfg.revision,guestName:'Morgan Example',email:'morgan@stay.example',signature:'Morgan Example',consent:'yes'}
+  const existing=await h.send('/book/lake-loft/checkout',{...guest,...dates})
+  assert.equal(existing.status,200)
+  const stayPath=new URL(existing.value.bookingUrl).pathname
+  assert.equal((await h.send(stayPath+'/refresh',{})).value.stay.phase,'confirmed')
+  const held=(await h.state()).bookings.find(b=>b.propertyId===home.id)
+  assert.equal(held.kind,'stay')
+  const agreement=(await h.send(stayPath+'/agreement')).text
+  const freshDates={start:'2026-12-16',end:'2026-12-19'}
+  assert.equal((await h.send('/book/lake-loft/quote',{...freshDates,guests:2})).status,200)
+
+  const receipts=new Map()
+  for(let i=0;i<3;i++){
+   const {job}=await runner({op:'claim'})
+   assert.equal(job.kind,'close')
+   assert.equal(job.bookingId,held.id)
+   const result=await edge.run(job)
+   assert.equal(result.outcome,'succeeded')
+   receipts.set(job.channel,{op:'complete',id:job.id,lease:job.lease,...result})
+  }
+  const page=()=>h.send('/app/channels',undefined,h.owner)
+  const actions=async()=>(await h.state()).channelAgent.actions.filter(a=>a.kind==='close')
+  await h.restart({now:'2026-12-01T12:00:30.000Z'})
+  for(const channel of ['airbnb','booking.com']) await runner(receipts.get(channel))
+  const onTime=(await page()).text
+  assert.equal((onTime.match(/· 30 seconds/g)||[]).length,2)
+  assert.equal((await actions()).filter(a=>a.inventoryCommittedAt===now).length,3)
+  await h.restart({now:'2026-12-01T12:02:00.000Z'})
+  assert.doesNotMatch((await page()).text,/Closure confirmation missing after two minutes/)
+  await h.restart({now:'2026-12-01T12:02:01.000Z'})
+  await (await h.mf.getWorker()).scheduled({cron:'* * * * *'})
+  const delayed=(await actions()).find(a=>a.channel==='vrbo')
+  assert.equal(delayed.status,'running')
+  const exception=delayed.closureException
+  assert.equal(exception.reason,'overdue')
+  assert.equal(exception.assignedName,'Jordan Venue')
+  assert.ok(exception.assignedTo)
+  assert.equal(exception.openedAt,'2026-12-01T12:02:01.000Z')
+  assert.match((await page()).text,/Vrbo · Closure confirmation missing after two minutes/)
+
+  await h.restart()
+  assert.deepEqual((await actions()).filter(a=>a.closureException).map(a=>a.closureException),[exception])
+  assert.match((await page()).text,/assigned to <strong>Jordan Venue<\/strong>/)
+  const manager=await h.person('ClosureManager','manager')
+  const pause={propertyId:home.id,paused:'yes',revision:'initial'}
+  await h.cmd('channelAgent.stopSell',pause,manager.cookie,403)
+  const paused=await h.send('/app/action?name=channelAgent.stopSell&returnTo=%2Fapp%2Fchannels',pause,h.owner)
+  assert.equal(paused.status,200)
+  assert.match(paused.text,/Resume new direct bookings/)
+  await h.restart()
+  assert.match((await h.send('/book/lake-loft')).text,/New direct bookings are temporarily paused/)
+  assert.doesNotMatch((await h.send('/book/lake-loft')).text,/Check price and availability/)
+  assert.equal((await h.send('/book/lake-loft/quote',{...freshDates,guests:2})).status,409)
+  const blocked=await h.send('/book/lake-loft/checkout',{...guest,...freshDates})
+  assert.equal(blocked.status,409)
+  assert.match(blocked.value.error,/New direct bookings are temporarily paused/)
+  assert.equal(sessions.size,1,'blocked checkout makes no new payment session')
+  assert.equal((await h.send('/book/cedar-house/quote',{...freshDates,guests:2})).status,200)
+  assert.equal((await h.send(stayPath+'/refresh',{})).value.stay.phase,'confirmed')
+  assert.equal((await h.send(stayPath+'/agreement')).text,agreement)
+  assert.deepEqual((await h.state()).bookings,[held])
+  const feed=await h.cmd('export.publish',{propertyId:home.id})
+  assert.match((await h.send('/ical/'+feed.token+'/vrbo.ics')).text,/DTSTART;VALUE=DATE:20261210/)
+
+  await runner(receipts.get('vrbo'))
+  const confirmed=(await actions()).find(a=>a.channel==='vrbo')
+  assert.deepEqual(confirmed.closureException,{...exception,resolvedAt:'2026-12-01T12:02:01.000Z',resolution:'confirmed'})
+  const recovered=(await page()).text
+  assert.match(recovered,/· 121 seconds/)
+  assert.match(recovered,/Closure exception resolved/)
+  assert.doesNotMatch(recovered,/Closure confirmation missing after two minutes/)
+  assert.match(recovered,/Direct bookings paused/)
+  const current=(await h.state()).channelAgent.stopSells.find(row=>row.propertyId===home.id)
+  await h.cmd('channelAgent.stopSell',{...pause,paused:'no'},h.owner,409)
+  await h.cmd('channelAgent.stopSell',{...pause,paused:'no',revision:current.revision})
+  assert.equal((await h.send('/book/lake-loft/checkout',{...guest,...freshDates})).status,200)
+  assert.equal(sessions.size,2)
+ }finally{await edge.close();await h.close()}
+})
+
 test('channel agent connects isolated profiles, closes other channels from an iCal booking, and safely reopens its own closures',async()=>{
  let feed='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:megan-stay\r\nDTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261213\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
  const h=await harness({assets:true,outbound:()=>new Response(feed)}),edge=await channelEdge(),screens=await channelScreens(h)

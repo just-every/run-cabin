@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "497613e904bf0862307bb99378c80e16d3f76fbee827ee13034bdacfd45429c7",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "1fd6db54cb294cd689009bd88a52320374fce43050d0a732a8ec06c5ca17d28b",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "56b920a55b2d9a953dfeeb82c630e717b153fe1f934642d1e04e9882089728b0",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -440,7 +440,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "0c3adeb8484c7b84b06c8770aa3cc92f588094a606c9708c9f430a30fc687636",
+      "sha256": "813b4272bf93d10283f3988f5c139983fbdb3d0c88500a8fa24ee40212183161",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -2119,12 +2119,16 @@
       "sha256": "8f1767e38655bff141921cc22d272ad58afa7a393e03c40237a3d25b67157e25",
       "executable": false
     },
+    "src/cabin/channel-agent/closures.ts": {
+      "sha256": "2e432a12ea7f0ae42d2ed3060cd9f538410cb091c51bda3b8571e6221a6e0086",
+      "executable": false
+    },
     "src/cabin/channel-agent/commands.ts": {
-      "sha256": "0aeac9dcd58fa5fc9d77bad8ea73280e9bd36f3c3affd3f797461f816aae0359",
+      "sha256": "e0d7ccb39cebe6afd43a40d99afdaff8169c1c9a0acdac524a0962dd1e23b48a",
       "executable": false
     },
     "src/cabin/channel-agent/queue.ts": {
-      "sha256": "3702cf9aa13f4d0d801163db8286e3861afb2180a255938d6108d0603fb73645",
+      "sha256": "c4221bdbcc5d49e11baee73fb29c940458198684efce7d9c06b3365cf6835f31",
       "executable": false
     },
     "src/cabin/channel-agent/read-import.ts": {
@@ -2140,11 +2144,11 @@
       "executable": false
     },
     "src/cabin/channel-agent/runner.ts": {
-      "sha256": "8b642fc7e563c63f7d45213f2a4e920f3f93008dcf2405beedbe0aca5a35c67f",
+      "sha256": "64a43517a315a64feb3252369266786f71836805e00f65f40704b8b8f7e74d94",
       "executable": false
     },
     "src/cabin/channel-agent/store.ts": {
-      "sha256": "e33cdbbf17a4129d8a255af6d40b8840ee7718d390c39fa32aa107fd37ad9ffa",
+      "sha256": "49f3058ac0a5f738c335ba53a87b20673311632943b42820eb05389489798cef",
       "executable": false
     },
     "src/cabin/channel-agent/terms.ts": {
@@ -2152,11 +2156,11 @@
       "executable": false
     },
     "src/cabin/channel-agent/types.ts": {
-      "sha256": "d9f33f7288c5ce3fc1d0f817cf67966e39866ccece57b4599320bd1fc919ea61",
+      "sha256": "ccd4aab9aa961725db7bb94119d21fac28a9d95aab9c2dbb714fbec354decded",
       "executable": false
     },
     "src/cabin/channel-agent/ui.ts": {
-      "sha256": "ea055f1b9d611347b19865ab578dae5b1030cc5595fcdda34c281096aa8d13c3",
+      "sha256": "761fe53febaca1fdbda28fb70f4c189072bcd70e0e1b151588e2986853080dcb",
       "executable": false
     },
     "src/cabin/channels.ts": {
@@ -2236,7 +2240,7 @@
       "executable": false
     },
     "src/cabin/direct/checkout.ts": {
-      "sha256": "031ed83f35b59c121a73b336d4d6f9fb1977a4c5fc8ae8f8b1d944f5edbf8a51",
+      "sha256": "ff5e1242400a099d4a3e02cc57028de76455ea46a1b12a7a6c2f8e10b176a4f9",
       "executable": false
     },
     "src/cabin/direct/collection-followup.ts": {
@@ -2280,7 +2284,7 @@
       "executable": false
     },
     "src/cabin/direct/http.ts": {
-      "sha256": "1cc1a011e6df2e11a9dd3004af2edc2c67371f7f795479723c1bc31b9a8faaec",
+      "sha256": "aff94322a9dc7c9f05f84679359cb3db11864ba958dc9a758541e408a7c746d5",
       "executable": false
     },
     "src/cabin/direct/manual-receipts.ts": {
@@ -2335,6 +2339,10 @@
       "sha256": "1469e068a9f73f1828ce08b2a974185a1a81909994c5172143d01f1b9698fa8e",
       "executable": false
     },
+    "src/cabin/direct/stop-sell.ts": {
+      "sha256": "f5c5d47f9e03322f7a20239638487a084f1249d49ae18d1fc80c94b61b71dbd2",
+      "executable": false
+    },
     "src/cabin/direct/store.ts": {
       "sha256": "aecea2a7846a235991c4d77db958430c5f918324488fd2842dfd2d79e256737a",
       "executable": false
@@ -2376,7 +2384,7 @@
       "executable": false
     },
     "src/cabin/domain.ts": {
-      "sha256": "4dd96e5ce54b041cd864ec59184bc114b5e3fd417cb5f226c5060ca368cb1486",
+      "sha256": "a0efa84b52ae33b369806a7ad37dd0c467f06ac7321da0345f69e6261184ca5c",
       "executable": false
     },
     "src/cabin/finance/allocation-calculation.ts": {
@@ -2604,7 +2612,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "337dedd7ebfc9dbbe89226e3f8eed8bde621a95941ea3d7455e5b50695677374",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -3392,7 +3400,7 @@
       "executable": false
     },
     "src/cabin/storage.ts": {
-      "sha256": "db459425d81da5216ac1f7e9a02a1184efc199a702d354f2948eda1e66f819d1",
+      "sha256": "ff5d8d592523284e45002a762cffbb534ebe860d3ab3beb1f5b7f0f07d92bf0d",
       "executable": false
     },
     "src/cabin/taxes/calculate.ts": {
@@ -3492,7 +3500,7 @@
       "executable": false
     },
     "src/cabin/ui/channels.ts": {
-      "sha256": "84951cc9e8dc6394e091da4538fd9df7151d5522101f7f5b96435f1b2e647c95",
+      "sha256": "a64c2bf7241754070bf9ab00a040fc5eba09600a6aedabe65f3683094edf4a3d",
       "executable": false
     },
     "src/cabin/ui/departures.ts": {
@@ -3644,7 +3652,7 @@
       "executable": false
     },
     "src/cabin/website/pages.ts": {
-      "sha256": "500b85129e5f53b08907472fb0ed4237bce29d53fd35361ba4700980c6a36d64",
+      "sha256": "00dca2098593750feb61ea15a61422b9efe5d6e19d7b52519ba6f841b8901ddb",
       "executable": false
     },
     "src/cabin/website/store.ts": {
@@ -5956,7 +5964,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "55e426157133c53c65a76a00ff414b129f8e5fde7106a23d4ba6016b97a29b00",
+      "sha256": "1d9ef4a8ce6dd9a5c7257565898b05b9cafcceaa2573e28571837a60a5f2dc30",
       "executable": false
     },
     "src/site/docs/build/manifest.ts": {
@@ -6220,7 +6228,7 @@
       "executable": false
     },
     "tests/channel-agent.test.mjs": {
-      "sha256": "d223e1e2a620c8fde2e711a70c16c88fe6d038ccfafa69e9fd78c7ab1fe07d9b",
+      "sha256": "4f90715a92400fa5520fd5f43c409ba5d0e46c39edfabe8a12e403529c0d6649",
       "executable": false
     },
     "tests/cleaner-mobile.test.mjs": {
@@ -6644,7 +6652,7 @@
       "executable": false
     },
     "tests/worker.ts": {
-      "sha256": "1bb01bbeaba9b7456004546f002e2a33db7f755367a4c1f04843ba975c06b64a",
+      "sha256": "4c7bbbe12a867d88db5615969d85190d3eb28c499da596e55295018e2cdf22b4",
       "executable": false
     },
     "tsconfig.json": {
@@ -6668,7 +6676,7 @@
       "executable": false
     },
     "wrangler.jsonc": {
-      "sha256": "ee510de7a70664ff965aef2684880041be6557224a483e39c5c25b0c22b02b7f",
+      "sha256": "11f00b3e113fc42bdd4ae3ed208d64fd445468ebd241159fbfa37866bf926710",
       "executable": false
     }
   }

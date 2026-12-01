@@ -13,6 +13,7 @@ import { identity } from './identity'
 import { cabinResponse } from './cabin/http'
 import { directDue } from './cabin/direct/payments'
 import { syncDue } from './cabin/channels'
+import { CLOSURE_CRON, sweepClosureExceptions } from './cabin/channel-agent/closures'
 import { settle } from './cabin/settle'
 import { emailHandler, pollChannels } from './cabin/inbox/inbound'
 import { seedDemo } from './demo'
@@ -56,7 +57,11 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
   // Cron polls every connected channel calendar whose interval is due (SYNC-009),
   // then sends turnover emails, pushes door codes the new stays made (OPS-001, OPS-005)
   // and sends the guest messages that have fallen due (MESSAGE-003).
-  async scheduled(_controller, env, execution) {
+  async scheduled(controller, env, execution) {
+    if (controller.cron === CLOSURE_CRON) {
+      execution.waitUntil(sweepClosureExceptions(env.DB))
+      return
+    }
     execution.waitUntil(Promise.all([syncDue(runtimeBindings(env)),directDue(runtimeBindings(env)),pollChannels(runtimeBindings(env)).catch(error => console.error('Cabin channel messages', error.message))]).then(async () => { await promotionDue(runtimeBindings(env)); await settle(runtimeBindings(env)) }))
   },
   // Cloudflare Email Routing delivers the inbox address here: guest email and replies (MESSAGE-001).

@@ -33,6 +33,7 @@ export function authority(a: Actor): Query {
  return query(sql, ...params)
 }
 export async function assertLive(db: D1Database, actor: Actor) { const a = authority(actor); need(await db.prepare(`SELECT 1 WHERE ${a.sql}`).bind(...a.params).first(), 'Access expired or revoked', 403) }
+export const RECORDS_CHANGED = 'Records or access changed. Reload and review before trying again.'
 export async function load(db: D1Database): Promise<Data> {
  const results = await db.batch<any>([
   db.prepare('SELECT version FROM cb_meta WHERE id=1'), db.prepare('SELECT id,version AS revision,name,owner_name AS ownerName,owner_email AS ownerEmail,commission_bps AS commissionBps FROM cb_properties ORDER BY name,id'),
@@ -64,7 +65,7 @@ export async function commit(c: Context, name: string, audit = true) {
  for(const message of c.data.messages)if(message.sentBy===c.actor.id&&!c.before.messages.some(m=>m.id===message.id&&m.revision===message.revision)){message.authority??=structuredClone(c.actor);message.authorityAction??=name}
  if(c.actor.role!=='system')for(const delivery of c.data.deliveries)if(!c.before.deliveries.some(d=>d.id===delivery.id)){delivery.authority=structuredClone(c.actor);delivery.authorityAction=name}
  try { await c.db.batch(transaction(c, name, audit).map(q => c.db.prepare(q.sql).bind(...q.params))) }
- catch (error) { if (/constraint|CHECK|UNIQUE/i.test(String(error))) fail('Records or access changed. Reload and review before trying again.',409); throw error }
+ catch (error) { if (/constraint|CHECK|UNIQUE/i.test(String(error))) fail(RECORDS_CHANGED,409); throw error }
 }
 /** Load, change and commit as one actor; the version guard refuses a concurrent commit with 409. */
 export async function mutate<T>(db: D1Database, actor: Actor, name: string, change: (c: Context) => T | Promise<T>, audit: (result: T) => boolean = () => true): Promise<T> {

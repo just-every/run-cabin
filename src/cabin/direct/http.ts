@@ -13,6 +13,7 @@ import type { Bindings } from '../../auth.server'
 import { need,sha } from '../model'
 import { load } from '../storage'
 import { homes,byToken } from './store'
+import { directPaused, directStopSells, DIRECT_PAUSED } from './stop-sell'
 import { quote } from './rules'
 import { offeredRate } from '../guests/offers'
 import { checkout,retryCheckout } from './checkout'
@@ -53,6 +54,7 @@ export async function bookingResponse(request:Request,env:Bindings):Promise<Resp
    const accepted=await acceptedQuote(env,staffPath[1]);if(accepted)return new Response(null,{status:303,headers:{location:accepted.bookingUrl,'cache-control':'no-store','referrer-policy':'no-referrer'}})
    const data=await load(env.DB),row=await quoteByToken(data,staffPath[1]),v=currentQuote(row)
    if(request.method==='POST'&&staffPath[2]){const result=await checkout(env,v.home.slug,{...input,staffQuoteToken:staffPath[1]});return json?Response.json(result):new Response(null,{status:303,headers:{location:result.url,'cache-control':'no-store','referrer-policy':'no-referrer'}})}
+   need(!await directPaused(env.DB,row.propertyId),DIRECT_PAUSED,409)
    need(request.method==='GET'&&!staffPath[2],'Not found',404);const {home}=await validateQuote({db:env.DB,data,now:new Date().toISOString()},row);let mode:'test'|'live'|null=null;try{mode=(await stripeCredentials(env)).mode}catch{}
    const response=await quotePage(home,data.properties.find(p=>p.id===home.propertyId)?.name??home.slug,v.price,mode,instant(`${v.price.start}T${homeSettings(data,home.propertyId).checkInTime}`,homeSettings(data,home.propertyId).timeZone)-48*3_600_000<=Date.now(),undefined,data.rentalTemplates.find(t=>t.propertyId===home.propertyId)?templateVersion(data.rentalTemplates.find(t=>t.propertyId===home.propertyId)!):undefined,frame(site,url),{token:staffPath[1],revision:row.revision,guestName:row.guestName,email:row.email,expiresAt:v.expiresAt,hold:v.hold});return response
   }
@@ -70,11 +72,14 @@ export async function bookingResponse(request:Request,env:Bindings):Promise<Resp
    need(request.method==='GET'&&!saved[2],'Not found',404);if(s.checkoutId&&s.phase!=='expired')try{s=await refresh(env,s.id,{id:'guest:'+s.id,role:'guest',isAgent:false,operatorVersion:0})}catch(error){return renderStay(await byToken(env.DB,await sha(saved[1])),guestText(error))}return renderStay(s)
   }
   const data=await load(env.DB),all=(await homes(env.DB)).filter(h=>h.enabled)
-  if(path==='/book'&&request.method==='GET')return directory(site,url,data,all)
+  if(path==='/book'&&request.method==='GET'){
+   const paused=new Set((await directStopSells(env.DB)).filter(row=>row.paused).map(row=>row.propertyId))
+   return directory(site,url,data,all,paused)
+  }
   const match=path.match(/^\/book\/([a-z0-9-]+)(?:\/(quote|checkout))?$/),home=all.find(h=>h.slug===match?.[1]);need(match&&home,'Booking page not found',404)
   const name=data.properties.find(p=>p.id===home.propertyId)?.name??home.slug,settings=homeSettings(data,home.propertyId)
-  if(request.method==='GET'&&!match[2]){const offer=await offeredRate(data,home,url.searchParams.get('offer'));return listingPage(site,url,data,home,offer?{token:url.searchParams.get('offer')!,name:offer.guestName}:undefined)}
-  if(request.method==='POST'&&match[2]==='quote'){const offer=await offeredRate(data,home,input.offerToken),price=quote(home,data.bookings,input,localDay(Date.now(),settings.timeZone),offer,data);need(!data.propertyProfiles.find(p=>p.propertyId===home.propertyId)||price.guests<=data.propertyProfiles.find(p=>p.propertyId===home.propertyId)!.occupancyLimit,'Guest count exceeds the property occupancy limit');price.managementVersion=managementFor(data,home.propertyId,price.start).id;await applyBookingCoupon(env.DB,data,home,price,input);let mode:'test'|'live'|null=null;try{mode=(await stripeCredentials(env)).mode}catch{}return json?Response.json({quote:price,homeRevision:home.revision}):quotePage(home,name,price,mode,instant(`${price.start}T${settings.checkInTime}`,settings.timeZone)-48*3_600_000<=Date.now(),offer?String(input.offerToken):undefined,data.rentalTemplates.find(t=>t.propertyId===home.propertyId)?templateVersion(data.rentalTemplates.find(t=>t.propertyId===home.propertyId)!):undefined,frame(site,url))}
+  if(request.method==='GET'&&!match[2]){const paused=await directPaused(env.DB,home.propertyId),offer=paused?undefined:await offeredRate(data,home,url.searchParams.get('offer'));return listingPage(site,url,data,home,paused,offer?{token:url.searchParams.get('offer')!,name:offer.guestName}:undefined)}
+  if(request.method==='POST'&&match[2]==='quote'){need(!await directPaused(env.DB,home.propertyId),DIRECT_PAUSED,409);const offer=await offeredRate(data,home,input.offerToken),price=quote(home,data.bookings,input,localDay(Date.now(),settings.timeZone),offer,data);need(!data.propertyProfiles.find(p=>p.propertyId===home.propertyId)||price.guests<=data.propertyProfiles.find(p=>p.propertyId===home.propertyId)!.occupancyLimit,'Guest count exceeds the property occupancy limit');price.managementVersion=managementFor(data,home.propertyId,price.start).id;await applyBookingCoupon(env.DB,data,home,price,input);let mode:'test'|'live'|null=null;try{mode=(await stripeCredentials(env)).mode}catch{}return json?Response.json({quote:price,homeRevision:home.revision}):quotePage(home,name,price,mode,instant(`${price.start}T${settings.checkInTime}`,settings.timeZone)-48*3_600_000<=Date.now(),offer?String(input.offerToken):undefined,data.rentalTemplates.find(t=>t.propertyId===home.propertyId)?templateVersion(data.rentalTemplates.find(t=>t.propertyId===home.propertyId)!):undefined,frame(site,url))}
   if(request.method==='POST'&&match[2]==='checkout'){const result=await checkout(env,home.slug,input);return json?Response.json(result):new Response(null,{status:303,headers:{location:result.url,'cache-control':'no-store','referrer-policy':'no-referrer'}})}
   need(false,'Not found',404)
  }catch(error){const stayToken=(error as any)?.stayToken as string|undefined
