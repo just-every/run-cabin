@@ -61,7 +61,7 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
     defineTool({
       name: 'cabin.quotes.prepare', title: 'Prepare a booking quote draft',
       description: 'Save an itemized USD quote in Reservations for staff review. Preparation sends no email and holds no nights.',
-      scope: 'drafts:write', readOnly: false,
+      scope: 'quotes:prepare', readOnly: false,
       inputSchema: object({ propertyId: string, start: date, end: date, guests: { type: 'integer', minimum: 1, maximum: 100 } }),
       outputSchema: object({
         id: string, revision: string, reviewPath: string, status: { type: 'string', enum: ['draft'] },

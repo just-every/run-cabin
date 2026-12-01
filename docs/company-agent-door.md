@@ -14,8 +14,9 @@ Missing and restricted records have the same response.
 The owner-sponsored coordinator prepares calendar, turnover, statement and booking quote drafts through the
 existing native command service. These drafts do not approve, publish, sign,
 send, pay or attest physical readiness. The native record and activity retain
-the agent's name and sponsor. Existing local bearer keys retain only draft
-scopes through this door; their original context endpoint remains available.
+the agent's name and sponsor. Existing local bearer keys retain `drafts:write`
+for calendar, turnover and statement preparation through this door. Their original context endpoint remains available.
+Booking quote preparation requires the Business `quotes:prepare` scope and an installation-owner sponsor.
 The quote tool returns an itemized USD price and a review path in Reservations.
 Staff issue the quote after reviewing the draft. Price or availability changes require a fresh review.
 

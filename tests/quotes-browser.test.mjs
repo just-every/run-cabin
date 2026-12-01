@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { quoteDay, quoteHarness, quoteHomeConfig } from './quotes-support.mjs'
 import { randomUUID } from 'node:crypto'
 import { docsHarness } from './agent-docs-support.mjs'
-import { autonomousPolicy } from '../src/modules/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy } from '../src/modules/agent-door/conformance/crypto.mjs'
 import { errorCode } from '../src/modules/agent-door/conformance/protocol.mjs'
 
 const launch = () => chromium.launch({headless:true,...(process.env.CABIN_CHROMIUM?{executablePath:process.env.CABIN_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CABIN_CHROMIUM?['--no-sandbox']:[])]})
@@ -52,6 +52,14 @@ test('BASE-AGENT-002: Reservations and MCP prepare the same quote and require fr
   const [native]=(await h.state()).quoteDrafts
 
   await c.adopt(autonomousPolicy())
+  const local=await h.cmd('agent.create',{label:'Synthetic existing draft key'})
+  const deniedLocal=await c.tool('cabin.quotes.prepare',{...input,idempotency_key:randomUUID()},{token:local.token})
+  assert.equal(deniedLocal.status,403)
+  assert.equal(errorCode(deniedLocal),'insufficient_scope')
+  const otherBusiness=await accessToken(c,{business:'synthetic-other-cabin'})
+  const deniedBusiness=await c.tool('cabin.quotes.prepare',{...input,idempotency_key:randomUUID()},{token:otherBusiness})
+  assert.equal(deniedBusiness.status,401)
+  assert.deepEqual((await h.state()).quoteDrafts,[native])
   const prepare=async()=>c.tool('cabin.quotes.prepare',{...input,idempotency_key:randomUUID()})
   const answer=await prepare()
   assert.equal(errorCode(answer),null,JSON.stringify(answer.body))
@@ -61,6 +69,7 @@ test('BASE-AGENT-002: Reservations and MCP prepare the same quote and require fr
   const resource=await c.mcp('resources/read',{uri:'cabin://quotes/'+agent.id})
   assert.equal(errorCode(resource),null,JSON.stringify(resource.body))
   assert.deepEqual(JSON.parse(resource.result.contents[0].text).price,native.price)
+  assert.equal((await c.mcp('resources/read',{uri:'cabin://quotes/'+agent.id},{token:otherBusiness})).status,401)
   assert.deepEqual((await h.state()).bookings,before.bookings)
   assert.deepEqual((await h.state()).messages,before.messages)
   assert.deepEqual((await h.state()).staffQuotes,before.staffQuotes)

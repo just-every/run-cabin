@@ -108,7 +108,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "37a5e5695135aa2bd28ffcbb490c9fcda25a2fa5570159bab84f7b90acf7df33",
+      "sha256": "38cdf4c7497927431e07366a75bf976ef9176ef2b7da12af503b86d25bee4303",
       "executable": false
     },
     "AGENTS.md": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "docs/company-agent-door.md": {
-      "sha256": "17c7ea0870d6b72fbeea1a6d7b53c438ec14fdf0397cce31e556ea085e371b86",
+      "sha256": "94fd0b61172409c1b15128838592476387980cfd173f8d0b7c03e4e45427851b",
       "executable": false
     },
     "docs/contract/AGENT-007-rubric.md": {
@@ -348,7 +348,7 @@
       "executable": false
     },
     "docs/reservation-quotes.md": {
-      "sha256": "96b65d12cbb72ae3597520d9a1db679af82cb8c44ee10379af2ef3f06a4547eb",
+      "sha256": "d1aa0114f0c2287eb7168b669aa58b38516bf64541d5a0510ccb7af803a01150",
       "executable": false
     },
     "docs/scheduled-collection.md": {
@@ -2016,7 +2016,7 @@
       "executable": false
     },
     "src/cabin/agent-door/tools.ts": {
-      "sha256": "479a6da2089371f8fd9381d754e03b111312a6394d49150ef926b16bcba27689",
+      "sha256": "9dfdfd99ca424b60606224e5255bc19e520293c9d6ed205114eadca386e86e6c",
       "executable": false
     },
     "src/cabin/agreements/access.ts": {
@@ -6540,7 +6540,7 @@
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
-      "sha256": "0b231c078764edd4e57ad84c307646f594c5b2a858d780e172cbabd3ab8e152d",
+      "sha256": "ceed12abb12437e0a3e2a9fa9b94d21548537382e2ebc140d17f527552129ea6",
       "executable": false
     },
     "tests/quotes-support.mjs": {

@@ -95,7 +95,7 @@
     },
     {
       "name": "cabin.quotes.prepare",
-      "scope": "drafts:write",
+      "scope": "quotes:prepare",
       "readOnly": false,
       "classes": [
         "standard"
