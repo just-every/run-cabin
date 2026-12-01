@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
+import { homeDay } from './home-calendar.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/.bin/rer')
 const command = async (cwd, args, expected = 0) => {
@@ -47,12 +48,19 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
-    const manager=await h.cmd('member.save',{name:'Archive Manager',email:'archive-manager@stay.example',pmsRole:'manager',propertyIds:[p.id],actions:['reservations:read'],active:true})
+    const manager=await h.cmd('member.save',{name:'Archive Manager',email:'archive-manager@stay.example',pmsRole:'manager',propertyIds:[p.id],actions:['reservations:read','reservation.create'],active:true})
     await h.cmd('member.invite',{id:manager.id});await h.signIn(manager.email)
     const apiKey=await h.cmd('reservationApi.issue',{memberId:manager.id,propertyId:p.id,label:'Archive credential excluded'})
     const apiHash=(await h.db.prepare('SELECT token_hash FROM cb_reservation_api_credentials').first()).token_hash
     const apiPath='/api/cabin/v1/properties/'+p.id+'/reservations',apiHeaders={authorization:'Bearer '+apiKey.token}
-    assert.equal((await h.send(apiPath,undefined,'',apiHeaders)).status,200)
+    const apiInput={sourceId:'ARCHIVE-API',guestName:'Archive API guest',guestEmail:'archive-api@stay.example',
+      guestPhone:'+12025550112',arrivalTime:'17:30',start:homeDay(200,'America/New_York'),end:homeDay(203,'America/New_York'),
+      policyName:'Recorded manual terms',rentCents:50000,feesCents:7500,taxCents:3000,retainedBps:2000,noShowBps:10000}
+    const idempotency={'idempotency-key':'archive-api-stay'}
+    const apiStay=await h.send(apiPath,apiInput,'',{...apiHeaders,...idempotency})
+    assert.equal(apiStay.status,201,apiStay.text)
+    const apiRecord=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(apiStay.value.id).first()).data)
+    proof.journals=(await h.db.prepare('SELECT data FROM cb_ledger_journals ORDER BY id').all()).results.map(row=>row.data)
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
@@ -61,7 +69,14 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.ok(!bytes.includes(apiKey.token)&&!bytes.includes(apiHash)&&!bytes.includes('Archive credential excluded'),'reservation credentials are excluded')
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200)
+    assert.deepEqual(JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(apiStay.value.id).first()).data),{...apiRecord,restorePaused:true})
+    assert.equal((await h.send(apiPath,undefined,'',apiHeaders)).status,401)
+    const restoredKey=await h.cmd('reservationApi.issue',{memberId:manager.id,propertyId:p.id,label:'Restored integration'},signed)
+    const replay=await h.send(apiPath,apiInput,'',{authorization:'Bearer '+restoredKey.token,...idempotency})
+    assert.equal(replay.status,200,replay.text)
+    assert.deepEqual(replay.value,apiStay.value)
+    await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)

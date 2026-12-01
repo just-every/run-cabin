@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:API-001:start -->
 API-001 · Documented API, webhooks and Zapier automation · partial.
 
-Evidence: `docs/reservation-api.md`; `src/cabin/http.ts`; `src/cabin/permissions/reservation-api.ts`; `src/cabin/reservations/commands.ts`; `tests/reservations.test.mjs` covers v1 manual direct reservations, concurrent retries, pagination, AUTH-002 property/action grants, revocation and offboarding; `tests/archive.test.mjs` covers credential exclusion from archives.
+Evidence: `docs/reservation-api.md`; `src/cabin/http.ts`; `src/cabin/permissions/reservation-api.ts`; `src/cabin/reservations/commands.ts`; `tests/reservations.test.mjs` covers v1 manual direct reservations, concurrent retries, pagination, cross-home isolation, AUTH-002 property/action grants, revocation and offboarding; `tests/archive.test.mjs` covers reservation and retry receipt restore with fresh credentials.
 
 Remaining: Other domain APIs, signed webhook delivery and replay, and live Zapier consumption remain open.
 <!-- contract-status:API-001:end -->

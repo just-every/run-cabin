@@ -22,7 +22,7 @@ Each reservation response contains `id`, `propertyId`, `start`, `end`, `status`,
 
 ## Create and retry a reservation
 
-Send an `application/json` body with `sourceId`, `guestName`, `start`, `end`, and `policyName`. Dates are local to the home in `YYYY-MM-DD` format. Checkout is exclusive and a stay can cover 1 to 365 nights. Use a unique direct reservation reference for `sourceId`.
+Send an `application/json` body with `sourceId`, `guestName`, `start`, `end`, and `policyName`. Dates are local to the home in `YYYY-MM-DD` format. Checkout is exclusive and a stay can cover 1 to 365 nights. Use a direct reservation reference that is unique within the home for `sourceId`.
 
 Optional string fields are `guestEmail`, `guestPhone`, `arrivalTime` (local `HH:MM`), and `freeUntil` (an ISO timestamp in UTC). Optional integer fields are `rentCents`, `feesCents`, and `taxCents` in USD cents, plus `retainedBps` and `noShowBps` in basis points from 0 to 10,000. Omitted numbers default to zero.
 
@@ -47,4 +47,6 @@ curl -fsS "$CABIN_ORIGIN/api/cabin/v1/properties/$CABIN_HOME_ID/reservations" \
 
 Choose one `Idempotency-Key` per intended reservation. It accepts 1 to 128 visible ASCII characters excluding commas. On timeout, resend the same body and key. A successful retry returns the same reservation ID with its current dates and status. The key is scoped to the member and home and continues to work after credential rotation for that same member. Reusing a key with a different body returns `409 Conflict`. Use the workspace for amendments and cancellations.
 
-Errors return a JSON object with an `error` message. Invalid inputs return `400`, missing or revoked credentials return `401`, and missing action grants return `403`. An ungranted home or a reservation outside the credential’s home returns `404`. Conflicting inventory and duplicate source references return `409`.
+Installation backups preserve reservations and their retry receipts. After restoring, issue a new credential for the same team member and home to retry an existing create.
+
+Errors return a JSON object with an `error` message. Invalid inputs return `400`, missing or revoked credentials return `401`, and missing action grants return `403`. An ungranted home or a reservation outside the credential’s home returns `404`. Unavailable nights and duplicate source references within the home return `409`.

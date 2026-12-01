@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "95df91807b640b922a28e0d1a2f8f754e8ec0755d08b6cdf265e0c13c77df47b",
+      "sha256": "ea927ea412f01dc064559c19112ada568102b65e87e86649dc3c4e14330146cc",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f62cce022dad1513e128031712b16385ca6ec925ffc3401878b4670288171d7f",
+      "sha256": "db480aa20ddafd39e837e8f911c000ac7b8486b96bff68259bbabee9777452b4",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "4b7a299997466081d03863dd8e962686f297adf20e4dd11cc03be55b26a1a4c2",
+      "sha256": "857bda036b10a24ac36d80cb02884f159d7c64bc766d6f9ed28226a4ee7ba4b7",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -344,7 +344,7 @@
       "executable": false
     },
     "docs/reservation-api.md": {
-      "sha256": "7e791defdc09e3f86e39dbc43cfa8c5885d4b3d53c42ae8096e1ecef169a82de",
+      "sha256": "92e3fd674eaec85105e694aa8984a5c6b7711048fa7952348f7c0e21289b3b8a",
       "executable": false
     },
     "docs/reservation-lifecycle.md": {
@@ -3364,7 +3364,7 @@
       "executable": false
     },
     "src/cabin/reservations/commands.ts": {
-      "sha256": "102181ce3b446b777b38a8c7e244566513434c8eb1a0adddd4d84d603c0ee86e",
+      "sha256": "b6feabbf675fc0bbef624d8aeaf3161ad8434c9072a90eadbe32cca2dc6ed641",
       "executable": false
     },
     "src/cabin/reservations/finance.ts": {
@@ -6200,7 +6200,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "5875e4de66ca2037a05a6ade2f9f8e516db38200b9713e6ec32194fa160d9e55",
+      "sha256": "4c955a572c59607a5e0ff89ca21dd2695e571839ac3cd9c023022abec1091f34",
       "executable": false
     },
     "tests/audit.test.mjs": {
@@ -6616,7 +6616,7 @@
       "executable": false
     },
     "tests/reservations.test.mjs": {
-      "sha256": "805f635053f0c834de46ac60a44d554b2fde780ebd44651009125400c63fee86",
+      "sha256": "af976fe1904d2502c53e815f8e4de3516adcd6adb6fb2b58931f04b28afc4d2c",
       "executable": false
     },
     "tests/runtime.mjs": {

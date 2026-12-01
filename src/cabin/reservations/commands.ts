@@ -59,7 +59,10 @@ function details(p:Record<string,unknown>){
  return {guestName:text(p.guestName,'guest name',120),guestEmail:email?emailOf(email)!:undefined,guestPhone:phone?phoneOf(phone)!:undefined,arrivalTime}
 }
 function dates(p:Record<string,unknown>){const start=day(p.start),end=day(p.end);need(start<end&&Date.parse(end)-Date.parse(start)<=365*86400000,'Choose 1 to 365 nights');return {start,end}}
-function availability(c:Context,b:Pick<Booking,'id'|'propertyId'|'start'|'end'>){const hit=held(c,b.propertyId).find(o=>o.id!==b.id&&overlaps(o,b));need(!hit,`Those nights overlap ${hit?describe(hit):''}`,409)}
+function availability(c:Context,b:Pick<Booking,'id'|'propertyId'|'start'|'end'>){
+ const hit=held(c,b.propertyId).find(o=>o.id!==b.id&&overlaps(o,b))
+ if(hit)need(false,c.actor.reservationApi?'Those nights are unavailable':`Those nights overlap ${describe(hit)}`,409)
+}
 function fence(c:Context,b:Booking){
  need(!b.guestErasedAt,'This guest identity was erased',409)
  need(!c.data.messages.some(m=>m.bookingId===b.id&&m.status==='sending')&&!c.data.scheduled.some(m=>m.bookingId===b.id&&m.status==='sending'),'A guest message is in flight. Wait for its result before changing this stay.',409)
@@ -71,7 +74,8 @@ export async function lifecycleCommand(c:Context,name:string,p:Record<string,unk
  if(name==='reservation.create'){
   const home=property(c,p.propertyId),method=String(p.method??'phone');need(['direct','phone','manual','channel'].includes(method),'Choose how this stay was booked')
   const ch=channel(p.channel??'direct'),sourceId=text(p.sourceId,'source reference',160)
-  need(!c.data.bookings.some(b=>b.lifecycle?.sourceId===sourceId&&b.channel===ch),'That source reference already exists. Open its reservation.',409)
+  const duplicate=c.data.bookings.some(b=>b.lifecycle?.sourceId===sourceId&&b.channel===ch&&(!c.actor.reservationApi||b.propertyId===home.id))
+  need(!duplicate,'That source reference already exists. Open its reservation.',409)
   const b:Booking={id:newId(),revision:newId(),uid:`manual-${newId()}`,propertyId:home.id,channel:ch,source:'request',status:'confirmed',cancelled:false,kind:'stay',approvedAt:c.now,summary:text(p.guestName,'guest name',120),...dates(p),...details(p),...(ch!=='direct'?{channelRef:sourceId}:{}),lifecycle:{method:method as 'phone',sourceId,policy:policy(p),price:price(p),history:[],events:[]}}
   availability(c,b);c.data.bookings.push(b);c.entityId=b.id;return b
  }
