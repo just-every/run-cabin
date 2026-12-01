@@ -2848,11 +2848,15 @@
       "executable": false
     },
     "src/cabin/movein/providers/index.ts": {
-      "sha256": "a6893f1031c041da1cea5f7d0f794dc0c4e34fc8081a54e8867b2ac13ae3bb28",
+      "sha256": "0e04dc4e9d80bdd95942093487ca1fcec215ece890b9e237d540dc3a14a7fe24",
+      "executable": false
+    },
+    "src/cabin/movein/providers/lodgify.ts": {
+      "sha256": "34ab6b0485c344f99750a9497a2d7c368b38b4b940810fbdd2aa8293780347fe",
       "executable": false
     },
     "src/cabin/movein/providers/native.ts": {
-      "sha256": "b41f64804a8feddd0d5a672399b0be82effcced77474a003f0d0d4fc993238f7",
+      "sha256": "e3fd4cb4ad7f6399fed0081da80c4ffe33f66f9d00e34127c6c48b0cd8dd8e08",
       "executable": false
     },
     "src/cabin/movein/providers/recorded-api.ts": {
@@ -2860,7 +2864,7 @@
       "executable": false
     },
     "src/cabin/movein/providers/types.ts": {
-      "sha256": "6a313ec523082e3c39ae818e39bada6e80eb76545517adafb23074432b7f40b6",
+      "sha256": "5f082bae173a55bb286a08bbd54dd4f70ca568580989946b799a26c9ef05000e",
       "executable": false
     },
     "src/cabin/movein/reconcile.ts": {
@@ -3532,7 +3536,7 @@
       "executable": false
     },
     "src/cabin/ui/movein.ts": {
-      "sha256": "f11673dd45ac9df5767fc51192195664c60a88116c63be9227c6245bc13c7b2a",
+      "sha256": "9038f1d54d8fd66c99e42134e1d264b1a1eec56d9b71e4bd88955e7770850636",
       "executable": false
     },
     "src/cabin/ui/ops.ts": {
@@ -6353,6 +6357,14 @@
     },
     "tests/fixtures/movein/hostaway/reservations.csv": {
       "sha256": "a68e2a7425ffa5e66b85c0432909ac75dcfab529c5bf56c6878d3691366bbbfd",
+      "executable": false
+    },
+    "tests/fixtures/movein/lodgify/cabin-cutover-lodgify.csv": {
+      "sha256": "2a2369af476a1a1a1e7172f48c66d222c7ff746ffa34c8368d255dc8e51f9604",
+      "executable": false
+    },
+    "tests/fixtures/movein/lodgify/HarborPine_BookingReport_20261017.csv": {
+      "sha256": "7719fa6c5ac8b443af429bc683b474979576e959b57c198ea25a63e6300195f1",
       "executable": false
     },
     "tests/fixtures/movein/ownerrez/cabin-cutover-ownerrez.csv": {

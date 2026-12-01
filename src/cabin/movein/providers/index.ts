@@ -5,7 +5,7 @@ import type { NativeHome, NativeStay, Normalized, Provider, Table, Upload } from
 export type { Location, Normalized, Provider, Refusal, SourceBalance, SourceGuest, SourceHome, SourceStay, Upload } from './types'
 
 export function normalizeProvider(provider: unknown, files: unknown, asOf: unknown): Normalized {
-  if (provider !== 'guesty' && provider !== 'hostaway' && provider !== 'ownerrez') throw new Error('Choose Guesty, Hostaway or OwnerRez')
+  if (provider !== 'guesty' && provider !== 'hostaway' && provider !== 'ownerrez' && provider !== 'lodgify') throw new Error('Choose Guesty, Hostaway, OwnerRez or Lodgify')
   if (typeof asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(asOf) || !date(asOf)) throw new Error('Cutover date must be a valid YYYY-MM-DD date')
   if (!Array.isArray(files) || !files.length || files.length > 20) throw new Error('Upload 1 to 20 CSV files')
   const uploads: Upload[] = files.map(file => {
@@ -42,6 +42,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     sourceHomes.set(home.id, home)
   }
   for (const stay of nativeStays) {
+    if (provider === 'lodgify' && stay.error) continue
     if (!stay.listingId) {
       const matches = named.get(stay.listingName) || []
       if (matches.length === 1) stay.listingId = matches[0]

@@ -1,7 +1,9 @@
 import { key, value } from './csv'
+import { lodgifyRows } from './lodgify'
 import type { NativeHome, NativeStay, Provider, Table } from './types'
 
 export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string } {
+  if (provider === 'lodgify') return lodgifyRows(table)
   const columns = new Set(table.columns.map(key))
   const has = (...names: string[]) => names.every(name => columns.has(key(name)))
   if (provider === 'guesty' && has('Listing ID') && !has('Confirmation code')) {
