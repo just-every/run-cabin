@@ -70,6 +70,12 @@ export async function populateArchive(h,p,cleaner) {
  const guideBytes='Original synthetic-cabin-1 guide\n',guide=await h.cmd('portal.guide.file.add',{propertyId:p.id,version:1,guideFile:{name:'synthetic-cabin-1.txt',mimeType:'text/plain',base64:Buffer.from(guideBytes).toString('base64')}})
  const portal=(await h.accessState()).guestPortalLinks.find(l=>l.bookingId===booking.bookingId),guestCookie=await h.verifyGuest(portal.token)
  const pending=await h.send('/stay/'+portal.token+'/send-code',{},guestCookie);assert.equal(pending.status,200)
+ const departureDay=day(-2),departed=await h.cmd('reservation.request',{propertyId:p.id,channel:'vrbo',guestName:'Taylor Park',guestEmail:'taylor-guest@stay.example',start:day(-4),end:departureDay})
+ const departureState=await h.accessState(),departureLink=departureState.guestPortalLinks.find(l=>l.bookingId===departed.bookingId)
+ const departureCookie=await h.verifyGuest(departureLink.token),departure=departureState.bookings.find(b=>b.id===departed.bookingId)
+ assert.equal((await h.send('/stay/'+departureLink.token+'/checkout',{revision:departure.revision},departureCookie)).status,303)
+ const guestCheckout=(await h.state()).bookings.find(b=>b.id===departure.id).guestCheckout
+ assert.ok(Number.isFinite(Date.parse(guestCheckout.at)))
  const authSecrets=[...(await h.db.prepare('SELECT token_hash FROM cb_guest_sessions').all()).results.map(r=>r.token_hash),...(await h.db.prepare('SELECT code_hash,browser_hash FROM cb_guest_challenges').all()).results.flatMap(r=>[r.code_hash,r.browser_hash])]
  const financialCase=await populateExceptionArchive(h,p)
  const qbo=await populateQboArchive(h)
@@ -80,7 +86,7 @@ export async function populateArchive(h,p,cleaner) {
  const journals=(await h.db.prepare('SELECT data FROM cb_ledger_journals ORDER BY id').all()).results.map(r=>r.data)
  const signed=(await h.db.prepare('SELECT data FROM cb_direct_stays').first()).data
  const channelAgent=await populateChannelArchive(h,p)
- return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent}
+ return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},departure:{id:departure.id,day:departureDay,guestCheckout},privateLinks:[...codes,portal.token,departureLink.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent}
 }
 export async function checkRestored(h,owner,proof) {
  await checkExceptionArchive(h,owner,proof.financialCase)
@@ -92,6 +98,14 @@ export async function checkRestored(h,owner,proof) {
  const guideFile=await h.db.prepare('SELECT hex(bytes) AS bytes,sha256 FROM cb_guest_guide_files WHERE id=?').bind(proof.portal.file.id).first();assert.equal(Buffer.from(guideFile.bytes,'hex').toString(),proof.portal.guideBytes);assert.equal(guideFile.sha256,proof.portal.file.sha256)
  const collection=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(proof.collectionId).first()).data);assert.equal(collection.restored,true);assert.equal(collection.status,'paused');assert.equal(collection.customerId,undefined);assert.equal(collection.paymentMethod,undefined);assert.equal(collection.setup,undefined)
  let s=await h.accessState(owner)
+ assert.deepEqual(s.bookings.find(b=>b.id===proof.departure.id).guestCheckout,proof.departure.guestCheckout)
+ const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
+ assert.equal(setup.status,303)
+ assert.equal(setup.headers.get('location'),'/app')
+ const board=await h.send('/app/readiness?from='+proof.departure.day,undefined,owner)
+ assert.equal(board.status,200)
+ assert.ok(board.text.includes(`<time datetime="${proof.departure.guestCheckout.at}">`))
+ assert.match(board.text,/<dt>Source<\/dt><dd>Guest portal<\/dd>/)
  assert.ok(s.codes.every(c=>!c.lock.job),'Restored access cannot retain a live provider claim or its PIN and request identity')
  const imported=await h.db.prepare('SELECT plan,fingerprint FROM cb_provider_moveins WHERE id=?').bind(proof.importedId).first();assert.equal(JSON.parse(imported.plan).homes[0].links.length,0);await h.cmd('import.provider.apply',{id:proof.importedId,fingerprint:imported.fingerprint},owner,409)
  assert.equal(s.restore.reviewed,0)
