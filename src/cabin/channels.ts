@@ -1,7 +1,7 @@
 import { sharingAllowed, restorationPaused } from './connections/guard'
 import type { Bindings } from '../auth.server'
-import { type Actor, type Connection, need, fail, text, newId, manager, property, exact } from './model'
-import { load, mutate, SYSTEM } from './storage'
+import { type Actor, type CalendarSyncAttempt, type Connection, need, fail, text, newId, manager, property, exact } from './model'
+import { assertLive, load, mutate, SYSTEM } from './storage'
 import { parseCalendar } from './calendar-file'
 import { applyChanges, channelBookings, reconcile } from './calendars'
 import { channel, channelName } from './inventory'
@@ -9,7 +9,7 @@ import { channel, channelName } from './inventory'
 // each home polls its Airbnb, Vrbo and Booking.com export links on a schedule,
 // applies stays and blocks, and keeps its last good nights when a fetch fails.
 export const MANAGED_LINE = 'Live calendar links are not available yet on RER Managed hosting: it cannot reach Airbnb, Vrbo or Booking.com until RER adds a provider relay. They work on a self-hosted install; meanwhile paste a calendar file below.'
-const FETCH_MS = 20_000, MAX_BYTES = 1_000_000, PER_RUN = 25
+const FETCH_MS = 20_000, MAX_BYTES = 1_000_000, PER_RUN = 25, HISTORY_LIMIT = 10
 
 /** RER Managed relays mail through RER and sets an installation beside a remote management origin; it has no route out to providers yet. */
 export function managedInstall(env: Bindings) {
@@ -25,32 +25,67 @@ export function feedUrl(value: unknown) {
  return url.toString()
 }
 const later = (at: string, minutes: number) => new Date(Date.parse(at) + minutes * 60_000).toISOString()
-async function fetchFeed(url: string): Promise<string> {
+function retryAfter(value: string | null) {
+ if (!value) return null
+ const now = Date.now()
+ const at = /^\d+$/.test(value) ? now + Number(value) * 1000 : Date.parse(value)
+ // Keep timestamps comparable to the other UTC ISO timestamps used by Cron.
+ return at >= now && at <= Date.parse('9999-12-31T23:59:59.999Z') ? new Date(at).toISOString() : null
+}
+export function rateLimitRetryAt(row: Connection) {
+ const last = row.syncHistory?.[0]
+ return row.status === 'stale' && last?.outcome === 'rate_limited' ? last.retryAt : null
+}
+type FeedRead = { body: string } | { retryAt: string | null }
+async function fetchFeed(url: string): Promise<FeedRead> {
  let response: Response
  try { response = await fetch(url, { headers: { accept: 'text/calendar, text/plain;q=0.8', 'user-agent': 'Cabin calendar sync' }, redirect: 'manual', signal: AbortSignal.timeout(FETCH_MS) }) }
  catch (error) { return fail((error as Error)?.name === 'TimeoutError' ? `The channel did not answer within ${FETCH_MS / 1000} seconds` : 'Could not reach the channel. Check the link, then sync again.', 502) }
+ if (response.status === 429) return { retryAt: retryAfter(response.headers.get('retry-after')) }
  need(response.ok, `The channel answered ${response.status}${response.status === 404 || response.status === 403 ? ': copy a fresh link from the channel' : ''}`, 502)
  need(Number(response.headers.get('content-length') ?? 0) <= MAX_BYTES, 'The calendar is larger than 1 MB', 502)
  const reader = response.body?.getReader(), chunks: Uint8Array[] = []; let size = 0
  if (reader) for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > MAX_BYTES) { await reader.cancel(); fail('The calendar is larger than 1 MB', 502) } chunks.push(value) }
  const bytes = new Uint8Array(size); let at = 0; for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length }
- return new TextDecoder().decode(bytes)
+ return { body: new TextDecoder().decode(bytes) }
 }
 /** Fetch first, then apply in one guarded commit. A failed fetch or parse marks the link stale and keeps every night it last held. */
 export async function syncConnection(env: Bindings, actor: Actor, id: string) {
  const found = (await load(env.DB)).connections.find(r => r.id === id); need(found, 'Calendar link not found', 404)
- let body: string | null = null, error: string | null = null
- try { need(!found.restorePaused, 'Reconnect this restored calendar with a fresh link.', 409); await sharingAllowed(env.DB, 'calendars','calendar:read',found.propertyId); body = await fetchFeed(found.url) } catch (e) { error = (e as Error).message }
+ const now = new Date().toISOString(), retryAt = rateLimitRetryAt(found)
+ if ((actor.role === 'system' && found.nextPollAt > now) || (retryAt && retryAt > now)) {
+  await assertLive(env.DB, actor)
+  return { connection: found, changes: 0, statusChanged: false, deferred: true }
+ }
+ let feed: FeedRead | undefined, error: string | null = null
+ try { need(!found.restorePaused, 'Reconnect this restored calendar with a fresh link.', 409); await sharingAllowed(env.DB, 'calendars','calendar:read',found.propertyId); feed = await fetchFeed(found.url) } catch (e) { error = (e as Error).message }
+ const throttled = feed && 'retryAt' in feed ? feed : null
+ if (throttled) error = 'The channel rate limited this sync (HTTP 429)'
  return mutate(env.DB, actor, 'channel.sync', async c => {
   const row = c.data.connections.find(r => r.id === id); need(row, 'Calendar link not found', 404); property(c, row.propertyId)
   need(row.revision === found.revision, 'Calendar link changed while syncing. Sync the current link again.', 409)
-  const before = row.status; Object.assign(row, { revision: newId(), lastAttemptAt: c.now, nextPollAt: later(c.now, row.intervalMinutes) })
+  const before = row.status, recovering = before === 'stale' || (row.exception && !row.exception.resolvedAt)
+  Object.assign(row, { revision: newId(), lastAttemptAt: c.now, nextPollAt: throttled?.retryAt ?? later(c.now, row.intervalMinutes) })
   let changes = 0
-  if (body !== null) {
+  if (feed && 'body' in feed) {
    const old = channelBookings(c, row.propertyId, row.channel, row.channel === 'ical' ? row.id : undefined)
-   try { const parsed = parseCalendar(body, old, { bytes: MAX_BYTES, events: 2000 }), events = row.channel === 'ical' ? parsed.map(e => ({ ...e, kind: 'block' as const, guestName: undefined, summary: row.name || 'External calendar block' })) : parsed, found = reconcile(old, events); applyChanges(c, row.propertyId, row.channel, found, row.channel === 'ical' ? row.id : undefined); changes = found.length; Object.assign(row, { status: 'ok', error: null, lastSuccessAt: c.now, events: events.filter(e => !e.cancelled).length }); if (changes) row.lastChangeAt = c.now; if (row.exception && !row.exception.resolvedAt) row.exception.resolvedAt = c.now }
+   let parsed: ReturnType<typeof parseCalendar> | undefined
+   try { parsed = parseCalendar(feed.body, old, { bytes: MAX_BYTES, events: 2000 }) }
    catch (e) { error = `The channel sent a calendar Cabin cannot read: ${(e as Error).message}` }
+   if (parsed) {
+    const events = row.channel === 'ical' ? parsed.map(e => ({ ...e, kind: 'block' as const, guestName: undefined, summary: row.name || 'External calendar block' })) : parsed
+    const updates = reconcile(old, events)
+    applyChanges(c, row.propertyId, row.channel, updates, row.channel === 'ical' ? row.id : undefined)
+    changes = updates.length
+    Object.assign(row, { status: 'ok', error: null, lastSuccessAt: c.now, events: events.filter(e => !e.cancelled).length })
+    if (changes) row.lastChangeAt = c.now
+    if (row.exception && !row.exception.resolvedAt) row.exception.resolvedAt = c.now
+   }
   }
+  const attempt: CalendarSyncAttempt = error
+   ? { at: c.now, outcome: throttled ? 'rate_limited' : 'failed', error, retryAt: row.nextPollAt }
+   : { at: c.now, outcome: recovering ? 'recovered' : 'synced', changes }
+  row.syncHistory = [attempt, ...(row.syncHistory ?? [])].slice(0, HISTORY_LIMIT)
   if (error) {
    Object.assign(row, { status: 'stale', error })
    if (!row.exception || row.exception.resolvedAt) row.exception = { id: newId(), assignedTo: row.createdBy, assignedName: row.createdBy, openedAt: c.now, resolvedAt: null }
@@ -77,7 +112,8 @@ export async function channelCommand(env: Bindings, actor: Actor, name: string, 
    need(Number.isInteger(interval) && interval >= 15 && interval <= 60, 'Sync every 15 to 60 minutes')
    const id = name === 'channel.update' ? text(p.id, 'calendar link ID') : ch === 'ical' ? newId() : `${prop.id}:${ch}`, old = c.data.connections.find(r => r.id === id)
    if (name === 'channel.update') { need(old && old.propertyId === prop.id && old.channel === ch, 'Calendar link not found', 404); exact(old, p.revision) }
-   const row: Connection = { id, revision: newId(), propertyId: prop.id, channel: ch, url: feedUrl(p.url), intervalMinutes: interval, status: 'pending', error: null, lastAttemptAt: null, lastSuccessAt: old?.lastSuccessAt ?? null, lastChangeAt: old?.lastChangeAt ?? null, nextPollAt: c.now, events: old?.events ?? 0, createdBy: old?.createdBy || actor.id, ...(ch === 'ical' ? { name: text(p.name, 'calendar name', 100) } : {}), ...(old?.exception ? { exception: old.exception } : {}) }
+   const url = feedUrl(p.url), retryAt = old && old.url === url ? rateLimitRetryAt(old) : null
+   const row: Connection = { id, revision: newId(), propertyId: prop.id, channel: ch, url, intervalMinutes: interval, status: retryAt ? 'stale' : 'pending', error: retryAt ? old!.error : null, lastAttemptAt: old?.lastAttemptAt ?? null, lastSuccessAt: old?.lastSuccessAt ?? null, lastChangeAt: old?.lastChangeAt ?? null, nextPollAt: retryAt ?? c.now, events: old?.events ?? 0, createdBy: old?.createdBy || actor.id, ...(ch === 'ical' ? { name: text(p.name, 'calendar name', 100) } : {}), ...(old?.exception ? { exception: old.exception } : {}), ...(old?.syncHistory ? { syncHistory: old.syncHistory } : {}) }
    if (old) Object.assign(old, row); else c.data.connections.push(row)
    c.entityId = id; return row
   })

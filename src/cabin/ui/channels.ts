@@ -5,11 +5,12 @@ import { chip, atHome } from './ops'
 import { channelName, span } from '../inventory'
 import { stayLabel } from './calendar-grid'
 import { EXPORT_SLUGS, exportPath } from '../ical-export'
-import { MANAGED_LINE } from '../channels'
+import { MANAGED_LINE, rateLimitRetryAt } from '../channels'
+import type { Connection } from '../model'
 // Per home: the channel links Cabin polls (in) and Cabin's own links to paste
 // into each channel (out), with last-synced time, next poll and any error.
 const OTAS = ['airbnb', 'vrbo', 'booking.com'] as const
-export const when = (iso?: string | null, timeZone = 'America/New_York') => iso ? `<time datetime="${h(iso)}">${h(new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' }))}</time>` : 'never'
+export const when = (iso?: string | null, timeZone = 'America/New_York', second?: '2-digit') => iso ? `<time datetime="${h(iso)}">${h(new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second, timeZone, timeZoneName: 'short' }))}</time>` : 'never'
 const STATUS: Record<string, string> = { ok: 'Synced', pending: 'Waiting for first sync', stale: 'Sync failing' }
 // Each channel's own calendar-sync steps, for finding its export link and pasting Cabin's.
 const SYNC_HELP: Record<string, string> = {
@@ -24,12 +25,24 @@ function inbound(s: any, p: any, ch: string) {
   if (!row) return s.managed ? `<p class="muted">${h(channelName(ch))}: not connected.</p>` : form('channel.connect', 'channels', hidden('propertyId', p.id) + hidden('channel', ch) + `<label>${h(channelName(ch))} calendar link<input name="url" type="url" inputmode="url" placeholder="https://…ics" required></label><p class="muted">Copy the export (iCal) link from ${h(channelName(ch))}’s calendar sync settings${SYNC_HELP[ch] ? ` (<a href="${SYNC_HELP[ch]}" target="_blank" rel="noreferrer">${h(channelName(ch))}’s steps</a>)` : ''}.</p><label>Sync every<select name="intervalMinutes"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>`, `Connect ${channelName(ch)}`, 'class="connect"')
   return connectionCard(s, row, zone)
 }
-function connectionCard(s: any, row: any, zone: string) {
+function syncHistory(row: Connection, zone: string) {
+  const entries = row.syncHistory?.map(attempt => {
+    const at = when(attempt.at, zone, '2-digit')
+    if ('changes' in attempt) {
+      return `<li>${at} · ${attempt.outcome === 'recovered' ? 'Recovery confirmed' : 'Synced'} · ${attempt.changes} change${attempt.changes === 1 ? '' : 's'}</li>`
+    }
+    return `<li>${at} · ${h(attempt.error)} · retry scheduled for ${when(attempt.retryAt, zone, '2-digit')}</li>`
+  })
+  return `<details><summary>Recent sync attempts</summary>${entries?.length ? `<ol>${entries.join('')}</ol>` : '<p class="muted">No recent attempts recorded.</p>'}</details>`
+}
+function connectionCard(s: any, row: Connection, zone: string) {
   const host = (() => { try { return new URL(row.url).host } catch { return 'link' } })()
-  return `<div class="link-row${row.status === 'stale' ? ' failing' : ''}"><div class="record-title"><h4>${h((row.name || channelName(row.channel)))} <span class="muted">· ${h(host)}</span></h4>${badge(STATUS[row.status] ?? row.status)}</div>
-<p class="muted">Last synced ${when(row.lastSuccessAt, zone)} · last change ${when(row.lastChangeAt, zone)} · next ${when(row.nextPollAt, zone)} · every ${row.intervalMinutes} min · ${row.events} event${row.events === 1 ? '' : 's'}</p>
-${row.exception ? `<p${!row.exception.resolvedAt ? ' role="alert"' : ''}>${row.exception.resolvedAt ? 'Resolved' : 'Open sync exception'} · assigned to <strong>${h(row.exception.assignedName)}</strong> · opened ${when(row.exception.openedAt, zone)}${row.exception.resolvedAt ? ` · recovered ${when(row.exception.resolvedAt, zone)}` : ''}</p>${row.exception.resolvedAt ? '' : form('channel.assign', 'channels', hidden('id', row.id) + select('assignedTo', 'Responsible manager', [[row.exception.assignedTo, row.exception.assignedName], ...s.members.filter((m: any) => m.active && m.role === 'manager' && m.id !== row.exception.assignedTo).map((m: any) => [m.id, m.name])]), 'Assign exception')}` : ''}
+  const retryAt = rateLimitRetryAt(row), exception = row.exception
+  return `<div class="link-row${row.status === 'stale' ? ' failing' : ''}"><div class="record-title"><h4>${h((row.name || channelName(row.channel)))} <span class="muted">· ${h(host)}</span></h4>${badge(retryAt ? 'Rate limited' : STATUS[row.status] ?? row.status)}</div>
+<p class="muted">Last synced ${when(row.lastSuccessAt, zone)} · last change ${when(row.lastChangeAt, zone)} · ${row.status === 'stale' ? 'next retry' : 'next poll'} ${when(row.nextPollAt, zone, retryAt ? '2-digit' : undefined)} · every ${row.intervalMinutes} min · ${row.events} event${row.events === 1 ? '' : 's'}</p>
+${exception ? `<p${!exception.resolvedAt ? ' role="alert"' : ''}>${exception.resolvedAt ? 'Resolved' : 'Open sync exception'} · assigned to <strong>${h(exception.assignedName)}</strong> · opened ${when(exception.openedAt, zone)}${exception.resolvedAt ? ` · recovered ${when(exception.resolvedAt, zone)}` : ''}</p>${exception.resolvedAt ? '' : form('channel.assign', 'channels', hidden('id', row.id) + select('assignedTo', 'Responsible manager', [[exception.assignedTo, exception.assignedName], ...s.members.filter((m: any) => m.active && m.role === 'manager' && m.id !== exception.assignedTo).map((m: any) => [m.id, m.name])]), 'Assign exception')}` : ''}
 ${row.error ? `<p class="link-error" role="alert"><strong>Last attempt ${when(row.lastAttemptAt, zone)} failed.</strong> ${h(String(row.error).replace(/([^.!?])$/, '$1.'))} Cabin keeps the nights it last read until a good sync.</p>` : ''}
+${syncHistory(row, zone)}
 ${row.channel === 'ical' && !s.managed ? `<details><summary>Edit calendar link</summary>${form('channel.update', 'channels', hidden('id', row.id) + hidden('revision', row.revision) + hidden('propertyId', row.propertyId) + hidden('channel', 'ical') + `<label>Calendar name<input name="name" value="${h(row.name)}" required maxlength="100"></label><label>External iCal URL<input name="url" type="url" value="${h(row.url)}" required></label><label>Sync interval (minutes)<input name="intervalMinutes" type="number" min="15" max="60" value="${row.intervalMinutes}" required></label>`, 'Save calendar link')}</details>` : ''}
 ${s.managed ? '' : `<div class="actions">${form('channel.sync', 'channels', hidden('id', row.id), 'Sync now')}${form('channel.disconnect', 'channels', hidden('id', row.id), 'Disconnect', 'class="danger"')}</div>`}</div>`
 }

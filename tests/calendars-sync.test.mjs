@@ -53,3 +53,87 @@ test('SYNC-009: independent external calendars retain blocks through failure, as
   assert.equal((await h.send(path,undefined,'')).status,404)
  } finally {await h.close()}
 })
+
+test('SYNC-007: a rate-limited calendar keeps its holds across restart and applies the recovered feed once', async () => {
+ const start = '2026-10-28T12:00:00.000Z', limitedAt = '2026-10-28T12:15:00.000Z', retryAt = '2026-10-28T12:45:05.000Z'
+ const stayDay = offset => homeDay(offset, 'America/New_York', Date.parse(start))
+ let body = feed(stayDay(10), stayDay(13)), limited = false, requests = 0
+ const h = await harness({ now: start, outbound: () => {
+  requests++
+  return limited ? new Response('Rate limited', { status: 429, headers: { 'Retry-After': '1805' } }) : new Response(body)
+ } })
+ const tick = async () => (await h.mf.getWorker()).scheduled({ cron: '*/5 * * * *' })
+ try {
+  const home = await h.cmd('property.save', { name: 'Lake Loft', ownerName: 'Karen Ortiz', ownerEmail: 'karen@stay.example', commissionBps: 2000 })
+  const input = { propertyId: home.id, channel: 'ical', name: 'Partner calendar', url: 'https://calendar.stay.example/home.ics' }
+  const { connection: { id } } = await h.cmd('channel.connect', input)
+  const hold = (await h.accessState()).bookings.find(b => b.connectionId === id)
+  assert.equal(hold.status, 'confirmed')
+  assert.equal(requests, 1)
+
+  limited = true
+  await h.restart({ now: limitedAt })
+  await tick()
+  let state = await h.accessState(), connection = state.connections.find(row => row.id === id)
+  assert.equal(requests, 2)
+  assert.equal(connection.lastSuccessAt, start)
+  assert.equal(connection.nextPollAt, retryAt)
+  assert.equal(connection.exception.resolvedAt, null)
+  assert.deepEqual(connection.syncHistory.map(a => a.outcome), ['rate_limited', 'synced'])
+  assert.equal(connection.syncHistory[0].retryAt, retryAt)
+
+  limited = false
+  body = feed(stayDay(14), stayDay(16))
+  await h.restart({ now: '2026-10-28T12:45:04.000Z' })
+  await tick()
+  const manual = await h.cmd('channel.sync', { id })
+  assert.equal(manual.deferred, true)
+  const saved = await h.cmd('channel.update', { ...input, id, revision: manual.connection.revision, intervalMinutes: 30 })
+  assert.equal(saved.deferred, true)
+  state = await h.accessState()
+  assert.equal(requests, 2)
+  assert.deepEqual(state.bookings.filter(b => b.connectionId === id), [hold])
+  assert.deepEqual(state.connections.find(row => row.id === id).syncHistory, connection.syncHistory)
+  let page = await h.send('/app/channels', undefined, h.owner)
+  assert.equal(page.status, 200)
+  assert.match(page.text, /Recent sync attempts/)
+  assert.match(page.text, /rate limited this sync \(HTTP 429\)/)
+  assert.match(page.text, new RegExp(`next retry <time datetime="${retryAt}"`))
+  assert.doesNotMatch(page.text, /Recovery confirmed/)
+
+  await h.restart({ now: retryAt })
+  await tick()
+  await tick()
+  state = await h.accessState()
+  connection = state.connections.find(row => row.id === id)
+  assert.equal(requests, 3)
+  assert.equal(connection.status, 'ok')
+  assert.equal(connection.exception.resolvedAt, retryAt)
+  assert.equal(connection.nextPollAt, '2026-10-28T13:15:05.000Z')
+  assert.deepEqual(connection.syncHistory.map(a => a.outcome), ['recovered', 'rate_limited', 'synced'])
+  assert.deepEqual(connection.syncHistory[0], { at: retryAt, outcome: 'recovered', changes: 1 })
+  const recovered = state.bookings.filter(b => b.connectionId === id)
+  assert.deepEqual(recovered.map(b => [b.id, b.start, b.end, b.status]), [[hold.id, stayDay(14), stayDay(16), 'confirmed']])
+  page = await h.send('/app/channels', undefined, h.owner)
+  assert.equal(page.status, 200)
+  assert.match(page.text, /Recovery confirmed · 1 change/)
+  assert.match(page.text, /rate limited this sync \(HTTP 429\)/)
+ } finally { await h.close() }
+})
+
+test('SYNC-007: calendar rate limits accept HTTP dates and fall back to the feed interval', async () => {
+ const start = '2026-10-28T12:00:00.000Z', retryAt = '2026-10-28T12:03:00.000Z'
+ let header = new Date(retryAt).toUTCString()
+ const h = await harness({ now: start, outbound: () => new Response(null, { status: 429, headers: { 'Retry-After': header } }) })
+ try {
+  const home = await h.cmd('property.save', { name: 'Lake Loft', ownerName: 'Karen Ortiz', ownerEmail: 'karen@stay.example', commissionBps: 2000 })
+  const { connection } = await h.cmd('channel.connect', { propertyId: home.id, channel: 'booking.com', url: 'https://calendar.stay.example/bookings.ics' })
+  assert.equal(connection.nextPollAt, retryAt)
+  header = 'invalid'
+  await h.restart({ now: retryAt })
+  const retried = await h.cmd('channel.sync', { id: connection.id })
+  assert.equal(retried.connection.nextPollAt, '2026-10-28T12:18:00.000Z')
+  assert.equal(retried.connection.exception.id, connection.exception.id)
+  assert.deepEqual(retried.connection.syncHistory.map(a => a.outcome), ['rate_limited', 'rate_limited'])
+ } finally { await h.close() }
+})

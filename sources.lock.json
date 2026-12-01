@@ -2160,7 +2160,7 @@
       "executable": false
     },
     "src/cabin/channels.ts": {
-      "sha256": "1cd0829f2269c64a65f7b9602a0d685c0f4b22db00292ab8c868a46fa43c2d24",
+      "sha256": "dfdcb7d5e4df7a6bf13356dc46cc5b69adcaaaca32f4be3d42445f63890ea578",
       "executable": false
     },
     "src/cabin/clock.ts": {
@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "b3ce7e1ea63ed5584355dbba447d79e6ea726c2fecebecf8aff415312eff0e7f",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/cabin/model.ts": {
-      "sha256": "b830c674003d1d2501bcf2bf32ecb5fb2f314fc84659819b72c3a2b9f9671894",
+      "sha256": "48ccbfcfe1ded8eb97b141682ee1fcd0baeecb12d41863b4254f242c63947d97",
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
@@ -3492,7 +3492,7 @@
       "executable": false
     },
     "src/cabin/ui/channels.ts": {
-      "sha256": "84951cc9e8dc6394e091da4538fd9df7151d5522101f7f5b96435f1b2e647c95",
+      "sha256": "24f735cf44df69b026b883c36ecee0bcb20da1995ae8d7d1219536a2d3a435f9",
       "executable": false
     },
     "src/cabin/ui/departures.ts": {
@@ -6208,7 +6208,7 @@
       "executable": false
     },
     "tests/calendars-sync.test.mjs": {
-      "sha256": "0babedfaefad0702908c4c48c5f4ab9184315c9d18cf1b40445e9599f2bff2ff",
+      "sha256": "af127c5aee22a0b20387bb23b31edfbf8bd5cb23d39e74791cc77c5bfffbdb2e",
       "executable": false
     },
     "tests/capacity-support.mjs": {
