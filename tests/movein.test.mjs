@@ -200,5 +200,14 @@ test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile
   assert.equal(afterReplay.guests.length, 3)
   assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM cb_movein_guests').first()).n, 3)
   assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM cb_opening_balances').first()).n, 2)
+
+  const reassigned = { ...input, files: files.map(file => ({ ...file, text: file.text.replaceAll(',009,', ',011,').replace(/^009,/m, '011,') })) }
+  const repeatedSourceIds = await h.cmd('import.provider.preview', reassigned)
+  assert.deepEqual(repeatedSourceIds.plan.homes.map(home => home.externalId), ['011'])
+  assert.deepEqual(repeatedSourceIds.plan.stays, [])
+  assert.deepEqual(repeatedSourceIds.plan.guests, [])
+  assert.deepEqual(repeatedSourceIds.plan.balances, [])
+  assert.ok(repeatedSourceIds.plan.refusals.some(row => row.externalId === '00041' && /already exists/.test(row.reason)))
+  assert.ok(repeatedSourceIds.plan.refusals.some(row => row.externalId === 'owner-009-20261017' && /already exists/.test(row.reason)))
  } finally { await h.close() }
 })

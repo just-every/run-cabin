@@ -892,8 +892,8 @@ Every capability claim and demo action on the homepage maps to the clauses that 
 | 41 | "Returning guest 10%" / "Welcome back, Megan" | GUEST-001, WEB-005 | implemented (private returning-stay rate; GUEST-001 done, broader WEB-005 partial) |
 | 42 | "Jul 10–14 · closed on Airbnb, Vrbo, Booking.com" | SYNC-006, SYNC-002, SYNC-003, SYNC-004, SYNC-011 | partial |
 | 43 | "No channel fee" | WEB-001, PAY-001 | implemented (direct-booking scope; see clause Status) |
-| 44 | "Move from an existing reservation system" | MIGRATE-002, MIGRATE-003, MIGRATE-004 | implemented (CSV move-in scope; see clause Status) |
-| 45 | "with listings, reservations, guests and owner balances" | MIGRATE-001, MIGRATE-002, MIGRATE-003, MIGRATE-004, MIGRATE-007 | implemented (CSV move-in scope; see clause Status) |
+| 44 | "Move from an existing reservation system" | MIGRATE-002, MIGRATE-003, MIGRATE-004, MIGRATE-005 | implemented (CSV move-in scope; see clause Status) |
+| 45 | "with listings, reservations, guests and owner balances" | MIGRATE-001, MIGRATE-002, MIGRATE-003, MIGRATE-004, MIGRATE-005, MIGRATE-007 | implemented (CSV move-in scope; see clause Status) |
 | 46 | "Your channel listings and reviews stay where they are" / listings reconnected | MIGRATE-007, SYNC-002, SYNC-003, SYNC-004, SYNC-011 | partial |
 | 47 | `rer install` / `rer setup` | RUNTIME-001, HTTP-001 | partial |
 | 48 | "Not yet: Expedia, hotel room types and built-in dynamic pricing." | BOUNDARY-001 | not a claim |
@@ -917,10 +917,10 @@ Judged from the code and tests at commit `e75ff32ce3ee7057c560b4838771d56e7c8705
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 13 | 0 | 0 | 13 |
-| Target and push further | 48 | 39 | 18 | 105 |
-| All | 61 | 39 | 18 | 118 |
+| Target and push further | 48 | 40 | 17 | 105 |
+| All | 61 | 40 | 17 | 118 |
 
-**118 clauses: 61 done, 39 partial, 18 missing.**
+**118 clauses: 61 done, 40 partial, 17 missing.**
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1006,7 +1006,7 @@ Judged from the code and tests at commit `e75ff32ce3ee7057c560b4838771d56e7c8705
 | `MIGRATE-002` | Migration from reservation source A | target | partial | `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs` | Documented CSV reports plus explicit supplementary owner terms, USD opening balances and iCal links; immutable preview, row refusals, guarded apply and undo and totals sign-off. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open. |
 | `MIGRATE-003` | Migration from reservation source B | target | partial | `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs` | Documented CSV reports plus explicit supplementary owner terms, USD opening balances and iCal links; immutable preview, row refusals, guarded apply and undo and totals sign-off. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open. |
 | `MIGRATE-004` | Migration from reservation source C | target | partial | `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs` | Documented CSV reports plus explicit supplementary owner terms, USD opening balances and iCal links; immutable preview, row refusals, guarded apply and undo and totals sign-off. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open. |
-| `MIGRATE-005` | Migration from reservation source D | target | missing |  | No implementing flow in the audited tree. |
+| `MIGRATE-005` | Migration from reservation source D | target | partial | `src/cabin/movein/providers/lodgify.ts` and `src/cabin/ui/movein.ts` map Lodgify CSV columns, preview listing identities, stays, guest contacts and reconciled USD opening balances, and apply the owner-approved fingerprint. `tests/movein.test.mjs` proves calendar blocking, balance reconciliation and duplicate-free replay with synthetic files. See `docs/move-in-formats.md`. | Permissioned Lodgify source data, property content and media, rates, guest messages, agreements, payment and refund history, tasks, website redirects and continuity of guest booking links remain open. |
 | `MIGRATE-006` | Switching from automation and field-operations sources | target | missing |  | No implementing flow in the audited tree. |
 | `MIGRATE-007` | CSV history, cutover rehearsal and accountable go-live | target | partial | `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`; `src/cabin/ui/movein.ts`; `tests/movein.test.mjs` | Source versus saved reservation counts, future nights and opening owner balances; owner sign-off requires every difference and refused row accounted for. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Full vendor history, live API parallel-run cutover and channel partner account reconnection remain open. |
 | `MOBILE-001` | Native manager and field-team apps | target | missing |  | No implementing flow in the audited tree. |

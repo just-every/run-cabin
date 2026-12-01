@@ -21,7 +21,8 @@
 .cabin [data-lodgify-reports] legend{overflow-wrap:anywhere}
 .cabin [data-lodgify-reports] fieldset>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:12px;margin-top:12px}
 .cabin [data-lodgify-reports] select{min-width:0;width:100%}
-.cabin [data-lodgify-status]:empty,.cabin [data-lodgify-reports]:empty{display:none}
+.cabin [data-lodgify-status]{margin:0}
+.cabin [data-lodgify-reports]:empty{display:none}
 .rer-themed .cabin .movein-job .check input{width:20px;height:20px;flex:0 0 20px;min-height:20px}
 @media(max-width:700px){.cabin .movein-metrics{grid-template-columns:1fr;gap:10px}.cabin .movein-metric{padding:14px}.cabin .movein-metric dl{margin-bottom:6px}.cabin .movein-metric dd{font-size:20px}}
 

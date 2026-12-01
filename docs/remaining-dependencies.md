@@ -53,7 +53,7 @@ These are all remaining target/push-further clauses: **27 partial and 25 missing
 | MIGRATE-002 | partial | Permissioned Guesty API/export corpus with full history and live channel/account reconnection. |
 | MIGRATE-003 | partial | Permissioned Hostaway API/export corpus with threads, operations, settlements and live reconnection. |
 | MIGRATE-004 | partial | Permissioned OwnerRez history/agreements/payment corpus and reauthorized collection/channel accounts. |
-| MIGRATE-005 | missing | Permissioned Lodgify corpus, adapter, retained documents/media and website/domain cutover. |
+| MIGRATE-005 | partial | Permissioned Lodgify corpus, property content and media, rates, messages, agreements, payment and refund history, tasks, website and domain cutover, and guest booking-link continuity. |
 | MIGRATE-006 | missing | Permissioned Hospitable/Breezeway corpora/accounts and migration/reconnection adapters. |
 | MIGRATE-007 | partial | Full source history and live parallel cutover/rollback using approved existing OTA listing accounts. |
 | MOBILE-001 | missing | Native iOS/Android clients, device/offline/push implementation and distribution authority. |

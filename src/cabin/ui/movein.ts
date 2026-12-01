@@ -93,7 +93,7 @@ function lodgifyUpload() {
   return form('import.provider.preview', 'import', hidden('provider', 'lodgify') + hidden('mappings', '') +
     field('asOf', 'Lodgify cutover date', 'date', new Date().toISOString().slice(0, 10)) +
     '<label>Lodgify CSV files<input type="file" name="sourceFiles" accept=".csv,.tsv" multiple required aria-describedby="lodgify-files"></label>' +
-    '<p class="muted" id="lodgify-files">Choose your booking export and any listing or reconciled balance CSVs. Add a <code>cabin-cutover-lodgify.csv</code> file for missing ownership terms, balances or existing iCal links.</p>' +
+    '<p class="muted" id="lodgify-files">Choose your booking export and any listing or reconciled balance CSVs. Add a <code>cabin-cutover-lodgify.csv</code> file for missing ownership terms, balances or existing iCal links. <a href="/docs/move-in-formats#lodgify">Lodgify file and column guide</a></p>' +
     '<button type="button" data-lodgify-map>Map CSV columns</button><p role="status" data-lodgify-status></p><div data-lodgify-reports></div>' +
     '<noscript><p>Enable JavaScript to map your Lodgify columns.</p></noscript>',
     'Preview Lodgify import', 'enctype="multipart/form-data" data-lodgify-upload') + '<script src="/movein-lodgify.js" type="module"></script>'

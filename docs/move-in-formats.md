@@ -1,6 +1,6 @@
-Verified against public provider documentation on 17 October 2026. These are specific report profiles, not a promise that every report from a provider has the same columns. The importer accepts UTF-8 CSV, semicolon CSV, and TSV, preserves IDs as strings, and reports physical source line numbers. XLSX/PDF must first be exported or saved as CSV. No spreadsheet formulas are evaluated.
+The fixed-report profiles were checked against public provider documentation on 17 October 2026. The Lodgify profile uses the column headings you select. The importer accepts UTF-8 CSV, semicolon CSV and TSV, preserves IDs as strings, and reports physical source line numbers. Export or save XLSX/PDF reports as CSV first. Spreadsheet formulas are treated as text.
 
-Upload the native report files together with a separate `cabin-cutover-PROVIDER.csv`. The latter is **Cabin's operator-supplied cutover inventory**, not a provider export. Owners, management agreements, financial balances and retained channel feeds must be checked against the source account before supplying it. Missing business terms have no defaults.
+Upload the reports together. Add a `cabin-cutover-PROVIDER.csv` if the reports lack required information. This is **Cabin's operator-supplied cutover inventory**. Check owners, management agreements, financial balances and retained channel feeds against the source account before supplying them.
 
 ## Native report profiles
 
@@ -28,9 +28,21 @@ The importer reads `Booking #`, `Property`, `Arrival`, `Departure`, `Guest`, `Ph
 
 The OwnerRez fixture's canceled booking represents a report snapshot followed by a cancellation verified in the cutover inventory; cancellation is explicitly supplemental, not a fabricated native report column. For a current-only report, canceled reservations absent from the source report cannot be recovered by this import.
 
+### Lodgify
+
+In Lodgify, open **Reservations** and use the download icon to export upcoming and historical bookings. In Cabin's **Move in** page, choose **Import Lodgify CSVs** and select the files together. Choose **Map CSV columns** and check the report type, original column headings and date order before preview. ISO `YYYY-MM-DD` works for each file. For slash dates, select day-first or month-first to match your export. [Lodgify booking export instructions](https://help.lodgify.com/hc/en-us/articles/360002880733-Download-an-Excel-file-of-your-bookings).
+
+| Report type | What to map |
+| --- | --- |
+| Reservations and guest contacts | Map the reservation ID, arrival, departure, guest name and either listing ID or an exact, unique listing name. Common headings include `Id`, `DateArrival`, `DateDeparture`, `Name`, `House_Id` and `HouseName`. Map guest email, phone and channel reference when available. Map `Status` and `Source` or supply verified status and channel in cutover reservation rows. The example export carries manually recorded channels in `SourceText`, which can be mapped as Channel detail. Map `Type` as Reservation type when present to exclude rows other than bookings. |
+| Listings | Map listing ID and name. Use an inventory CSV to include rentals without bookings. Map owner name, owner email and commission percent together when verified in that file, or supply the terms as cutover home rows. |
+| Reconciled opening owner balances | Prepare a CSV from reviewed owner statements and payments. Map a unique balance ID, listing ID, owner email, signed amount in decimal USD, currency and cutover date. Include explicit zero balances. You can also use cutover balance rows. |
+
+Lodgify `Booked` stays block Cabin's calendar. Cancellations import as history. Tentative stays and unsupported booking types appear as refusals. Confirm each supplied channel and use the same stable listing IDs in every file. Guest contacts are stored with their reservation. Reconcile statement periods, payments and any already paid amounts before preparing an opening balance file. [Lodgify owner statement instructions](https://help.lodgify.com/hc/en-us/articles/360013613860-Create-and-manage-owner-statements).
+
 ## Cabin supplemental cutover CSV
 
-The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, or `ownerrez`) and `Record type`. Header order is arbitrary; unused columns may be blank.
+The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez` or `lodgify`) and `Record type`. Header order is arbitrary. Unused columns may be blank.
 
 | Record type | Required columns | Meaning |
 | --- | --- | --- |
@@ -71,7 +83,9 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 
 ## Synthetic bundles and reproducing evidence
 
-[Each native CSV bundle](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) contains a native `reservations.csv` and an explicitly named Cabin cutover CSV; Guesty also includes `properties.csv`. At cutover `2026-10-17`, each bundle has 2 homes, 3 reservations (2 confirmed and 1 canceled), 7 future nights, 2 opening balance lines totaling USD 1750.42, 6 retained feeds, and zero parser refusals. `calendar.example.com` links are reserved-domain examples, not working provider connections.
+[The synthetic Guesty, Hostaway and OwnerRez CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) each contain a `reservations.csv` and a named Cabin cutover CSV. Guesty also includes `properties.csv`. At cutover `2026-10-17`, each bundle has 2 homes, 3 reservations, 7 future nights, 2 opening balance lines totaling USD 1750.42, 6 example iCal links and zero refusals.
+
+The synthetic Lodgify bundle includes a booking report, a rental inventory, a reconciled balance CSV and supplemental owner terms for one rental. At the same cutover it has 2 homes, 3 reservations, 3 future nights and 2 opening balance lines totaling USD 1275.49.
 
 [API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain one response bundle per provider. The public move-in flow test includes recorded-response adapter assertions. From the application root, run:
 

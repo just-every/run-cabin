@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "99c851109d59b9d05a88e8dc3932598a64b345afc0f4479eb8c20a16f67e64d9",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "819aae8ad0c2a57107e9a5d8b93e587b6f91ab23805f4b68dbcf98ecf0b0ac44",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "f99cf9c03d28d57d5975be991b38c7a59a6ccbbefdc65e8a66aa34624d80d847",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -280,11 +280,11 @@
       "executable": false
     },
     "docs/move-in-formats.md": {
-      "sha256": "b2ec3630f2a25ddaaf4b5395d8f8f72f529926868bd1e35b099a3a75c840e761",
+      "sha256": "1475c550650334bede52f67ab9d57a857b1dad33a1a37092c50c3a83f8fd32c7",
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "eea66935310ac6550bdd91fe0831a823f6f321885ac282f809e7d4a4fb89044c",
+      "sha256": "3b0a7f6e4371ea8917728fef87b84c79161297a7a29644baca289c91a199c3c8",
       "executable": false
     },
     "docs/native-pricing.md": {
@@ -328,7 +328,7 @@
       "executable": false
     },
     "docs/remaining-dependencies.md": {
-      "sha256": "db55e1e44f3227c6b28de140b6a972a453816d8d24a24c6e5397a09116021259",
+      "sha256": "c156d08829f375e0ab2b7dfba9b5b11572dc323b04a312842a5c0a12bff7c717",
       "executable": false
     },
     "docs/rental-agreements.md": {
@@ -360,7 +360,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "28528b2e29a58b9393b25aa7efa6503a7be4aa602c40898f98ec91aea763d0c0",
+      "sha256": "4710729c851a831f69f3a9490aab40c757b81434e66060cc8578e0ec8f2b7bd3",
       "executable": false
     },
     "docs/source-notes.md": {
@@ -792,7 +792,7 @@
       "executable": false
     },
     "public/movein.css": {
-      "sha256": "948201ebe1a765c8bc46af2c50578bbbb882569bd020f32ef0a9d77f69525982",
+      "sha256": "935c7a390e940cbc38caa158999a6232645fd121df4e82eee558a99451a67a40",
       "executable": false
     },
     "public/ops.css": {
@@ -3540,7 +3540,7 @@
       "executable": false
     },
     "src/cabin/ui/movein.ts": {
-      "sha256": "088f9bea2596c0ff2d90f8a4170a97adf699cf86a37bff1425bf2c7f5475f5db",
+      "sha256": "274d2ce2a116224b3811ef69b4920147cc56229f2cbd20e3c5a162b8c2da771c",
       "executable": false
     },
     "src/cabin/ui/ops.ts": {
@@ -6032,7 +6032,7 @@
       "executable": false
     },
     "src/site/landing/MovingIn.tsx": {
-      "sha256": "0f818edb78e61a65bfb9530f16f21de4ad89a31a2c630cd30d44f5d15e91f5e8",
+      "sha256": "3da60dfc6fd094439cf7fad421daee52631517a35188df8fec05178dd690d30d",
       "executable": false
     },
     "src/site/landing/parts.tsx": {
@@ -6500,7 +6500,7 @@
       "executable": false
     },
     "tests/movein.test.mjs": {
-      "sha256": "2f00883041cf5b884000a508d49fdbe229c224ce1822590b5f8890a8e832105c",
+      "sha256": "62a4c64d6ad1022a64d8b44007e1693a8230057dcd8067b7ff0caee11034e823",
       "executable": false
     },
     "tests/owners.test.mjs": {
