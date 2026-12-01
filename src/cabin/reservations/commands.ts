@@ -1,5 +1,6 @@
 import { revoke } from '../codes'
-import { type Booking,type Context,need,text,newId,manager,property,exact,sha } from '../model'
+import { type Actor,type Booking,type Context,need,text,newId,manager,property,exact,sha,query } from '../model'
+import { assertLive, mutate } from '../storage'
 import { channel,held,overlaps,describe } from '../inventory'
 import { day } from '../direct/rules'
 import { emailOf,phoneOf } from '../inbox/threads'
@@ -11,6 +12,45 @@ import { unsettled } from '../direct/refund-calculation'
 import { price,policy } from './finance'
 import { lifecycle } from './history'
 const commands=new Set(['reservation.create','reservation.amend','reservation.end','reservation.reconcile'])
+const apiCreate='reservation.create'
+
+export function manualReservation(booking:Booking) {
+ return booking.kind==='stay' && booking.channel==='direct' && booking.lifecycle?.method==='manual'
+}
+
+export async function createApiReservation(db:D1Database,actor:Actor,propertyId:string,key:string,input:Record<string,unknown>) {
+ const receiptId='reservation-api:'+await sha(JSON.stringify([actor.memberId,propertyId,key]))
+ const fingerprint=await sha(JSON.stringify(Object.entries(input).sort(([a],[b])=>a.localeCompare(b))))
+ const replay=async()=>{
+  const row=await db.prepare(`SELECT json_extract(r.data,'$.fingerprint') AS fingerprint, b.data AS booking
+   FROM cb_records r LEFT JOIN cb_records b ON b.kind='bookings' AND b.id=json_extract(r.data,'$.bookingId')
+   WHERE r.kind='reservationApiReceipts' AND r.id=?`).bind(receiptId).first<{fingerprint:string;booking:string|null}>()
+  await assertLive(db,actor)
+  if(!row)return null
+  const booking=row.booking?JSON.parse(row.booking) as Booking:null
+  need(booking?.propertyId===propertyId&&manualReservation(booking),'Reservation not found',404)
+  need(row.fingerprint===fingerprint,'This Idempotency-Key was used with a different request',409)
+  return {booking,created:false}
+ }
+ const previous=await replay()
+ if(previous)return previous
+ try{
+  const booking=await mutate(db,actor,apiCreate,async c=>{
+   const b=await lifecycleCommand(c,apiCreate,{...input,propertyId,method:'manual',channel:'direct'}) as Booking
+   // Keep the receipt with the reservation transaction so either both writes commit or neither does.
+   c.queries.push(query("INSERT INTO cb_records(kind,id,revision,data) VALUES('reservationApiReceipts',?,?,?)",
+    receiptId,receiptId,JSON.stringify({bookingId:b.id,fingerprint})))
+   return b
+  })
+  await assertLive(db,actor)
+  return {booking,created:true}
+ }catch(error){
+  if((error as {status?:number})?.status!==409)throw error
+  const saved=await replay()
+  if(saved)return saved
+  throw error
+ }
+}
 const optional=(v:unknown,max:number)=>v===undefined||v===null||v===''?undefined:text(v,'reservation detail',max)
 function details(p:Record<string,unknown>){
  const email=optional(p.guestEmail,254),phone=optional(p.guestPhone,40),arrivalTime=optional(p.arrivalTime,5)

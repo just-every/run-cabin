@@ -4,6 +4,106 @@ import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
 const day=n=>homeDay(n, 'America/New_York')
 
+test('API-001: a home credential creates a manual stay once and reads only that home',async()=>{
+ const h=await harness()
+ try{
+  const property=(name)=>h.cmd('property.save',{name,ownerName:'Rental owner',ownerEmail:'rental@stay.example',commissionBps:1500})
+  const home=await property('API Lake House'),other=await property('API Forest House')
+  const manager=await h.cmd('member.save',{name:'API Manager',email:'api-manager@stay.example',pmsRole:'manager',propertyIds:[home.id],actions:['reservations:read','reservation.create'],active:true})
+  await h.cmd('member.invite',{id:manager.id})
+  const cookie=await h.signIn(manager.email)
+  const app='/app/people',command='/api/cabin/command'
+  const credential={memberId:manager.id,propertyId:home.id,label:'Booking desk'}
+  const issue=(input=credential,session=h.owner)=>h.send(command,{name:'reservationApi.issue',input},session)
+  const page=await h.send(app,undefined,h.owner)
+  assert.match(page.text,/Reservation API credentials/)
+  assert.match(page.text,/Issue credential for API Manager/)
+  assert.equal((await issue(credential,cookie)).status,403)
+  assert.equal((await issue({...credential,propertyId:other.id})).status,403)
+  const form=await h.mf.dispatchFetch(h.origin+'/app/action?name=reservationApi.issue&returnTo=%2Fapp%2Fpeople',{
+   method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams(credential).toString(),
+  })
+  assert.equal(form.status,200)
+  assert.equal(form.headers.get('cache-control'),'no-store')
+  const shown=await form.text(),token=shown.match(/class="token">(cabin_reservation_[a-f0-9]{64})<\/code>/)?.[1]
+  assert.ok(token,'the native form displays the new credential once')
+  const active=await h.send(app,undefined,h.owner)
+  assert.equal(active.text.includes(token),false)
+  assert.match(active.text,/Booking desk/)
+  const issued=await issue({...credential,label:'Replacement desk'})
+  assert.equal(issued.status,200)
+  const replacement=issued.value.result
+  const base=(p)=>'/api/cabin/v1/properties/'+p.id+'/reservations'
+  const auth=(bearer=token)=>({authorization:'Bearer '+bearer})
+  const write=(ref,offset=0)=>({sourceId:ref,guestName:'Manual guest',guestEmail:'manual@stay.example',start:day(3+offset),end:day(6+offset),rentCents:54000,feesCents:8000,taxCents:2000,policyName:'Free cancellation',retainedBps:0,noShowBps:10000})
+  const post=(key,input=write('MANUAL-001'),path=base(home),bearer=token)=>h.send(path,input,'',{...auth(bearer),'idempotency-key':key})
+  const read=(path=base(home),bearer=token)=>h.send(path,undefined,'',auth(bearer))
+  assert.equal((await h.send(base(home),undefined,h.owner)).status,401,'the versioned door requires a bearer even for the owner')
+  assert.equal((await h.send('/api/cabin/state',undefined,'',auth())).status,401,'the bearer is confined to v1')
+  assert.equal((await h.send(base(home),write('MISSING-KEY'),'',auth())).status,400)
+  assert.equal((await post('foreign',write('FOREIGN'),base(other))).status,404)
+  assert.equal((await post('override', {...write('OVERRIDE'),propertyId:other.id})).status,400)
+
+  const simultaneous=await Promise.all([post('desk-1'),post('desk-1')])
+  assert.deepEqual(simultaneous.map(response=>response.status).sort(),[200,201])
+  const created=simultaneous.find(response=>response.status===201)
+  const location=created.headers.get('location')
+  assert.equal(location,base(home)+'/'+created.value.id)
+  assert.deepEqual(simultaneous[0].value,simultaneous[1].value)
+  assert.deepEqual(created.value,{id:created.value.id,propertyId:home.id,start:day(3),end:day(6),status:'confirmed',sourceId:'MANUAL-001'})
+  assert.equal((await post('desk-1',write('CHANGED'))).status,409)
+  assert.equal((await post('overlap',write('OVERLAP'))).status,409,'the native inventory guard applies')
+  await h.restart()
+  const retry=await post('desk-1',Object.fromEntries(Object.entries(write('MANUAL-001')).reverse()),base(home),replacement.token)
+  assert.equal(retry.status,200)
+  assert.deepEqual(retry.value,created.value)
+  assert.deepEqual((await read(location)).value,created.value)
+  const foreign=await h.cmd('reservation.create',{...write('NATIVE-FOREIGN'),propertyId:other.id,method:'manual'})
+  const phone=await h.cmd('reservation.create',{...write('NATIVE-PHONE',4),propertyId:home.id,method:'phone'})
+  const manual=await h.cmd('reservation.create',{...write('NATIVE-MANUAL',8),propertyId:home.id,method:'manual'})
+  assert.equal((await read(base(other))).status,404)
+  assert.equal((await read(base(other)+'/'+foreign.id)).status,404)
+  assert.equal((await read(base(home)+'/'+foreign.id)).status,404)
+  assert.equal((await read(base(home)+'/'+phone.id)).status,404)
+  assert.equal((await read('/api/cabin/v1/ledger')).status,404)
+  const first=await read(base(home)+'?limit=1')
+  const next=await read(base(home)+'?limit=1&after='+first.value.next)
+  assert.equal(first.status,200)
+  assert.equal(next.status,200)
+  assert.equal(next.value.next,null)
+  assert.deepEqual([...first.value.reservations,...next.value.reservations].map(row=>row.id).sort(),[created.value.id,manual.id].sort())
+  const state=await h.state(),booking=state.bookings.filter(row=>row.lifecycle?.sourceId==='MANUAL-001')
+  assert.equal(booking.length,1)
+  assert.equal(state.turnovers.filter(turnover=>turnover.bookingId===booking[0].id).length,1)
+  assert.equal(state.bookings.some(row=>row.lifecycle?.sourceId==='FOREIGN'),false)
+  assert.equal(JSON.stringify(state).includes(token),false)
+
+  const revoked=await h.mf.dispatchFetch(h.origin+'/app/action?name=reservationApi.revoke&returnTo=%2Fapp%2Fpeople',{
+   method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({id:replacement.id}).toString(),
+  })
+  assert.equal(revoked.status,200)
+  assert.match(await revoked.text(),/Reservation API credential revoked/)
+  assert.equal((await read(location,replacement.token)).status,401)
+  assert.equal((await post('desk-1',write('MANUAL-001'),base(home),replacement.token)).status,401)
+  assert.equal((await read(location)).status,200,'revoking one credential leaves the other intact')
+
+  const grant={id:manager.id,name:manager.name,email:manager.email,pmsRole:'manager',propertyIds:[home.id]}
+  const narrowed=await h.cmd('member.save',{...grant,revision:manager.revision,actions:['reservations:read'],active:true})
+  assert.equal((await read(location)).status,401,'editing the team grant invalidates existing credentials')
+  const readOnly=await issue()
+  assert.equal(readOnly.status,200)
+  const reader=readOnly.value.result.token
+  assert.equal((await read(location,reader)).status,200)
+  assert.equal((await post('read-only',write('READ-ONLY',12),base(home),reader)).status,403)
+  const offboarded=await h.cmd('member.save',{...grant,revision:narrowed.revision,actions:['reservations:read'],active:false})
+  assert.equal((await read(location,reader)).status,401,'offboarding is effective on the next request')
+  await h.cmd('member.save',{...grant,revision:offboarded.revision,actions:['reservations:read'],active:true})
+  assert.equal((await read(location,reader)).status,401,'reactivation does not revive an old credential')
+ }finally{await h.close()}
+})
+
 test('RES-002: priced phone stay extends, moves units, reconciles receipts and cancels under frozen policy',async()=>{
  const h=await harness()
  try{
