@@ -20,6 +20,7 @@ know about future erasure.
 | --- | --- |
 | Homes, staff and effective management terms | `cb_properties`, `cb_members`, property/profile and management records in `cb_records` |
 | Reservations, calendar history and inventory | Booking, request, feed, block and review records in `cb_records`; direct homes/stays in `cb_direct_homes`, `cb_direct_stays` |
+| Airbnb host reviews | Approved templates, preparation settings, review drafts, pause and recorded-review history in `cb_records` (`hostReviewPolicies`, `hostReviews`) |
 | Guest profiles, consent and conversations | Guest, merge, offer, message and schedule records in `cb_records` |
 | Signed agreements and identity decisions | Versioned agreement documents in `cb_records`; minimal verification records in `cb_verifications` |
 | Cleaning, maintenance and readiness | Turnover, task, work expense and readiness records in `cb_records`; original image bytes and digests in `cb_photos` |
@@ -46,7 +47,8 @@ links used by calendars, exports, guests and agreements are removed. Saved
 card and customer credentials and checkout links become inert references.
 Retained provider move-in previews also lose calendar credentials; their
 original approval fingerprints remain historical and those previews must be
-recreated before further application or reversal. Historical message bodies lose access codes and private stay links;
+recreated before further application or reversal. Historical message bodies, host
+review templates and drafts lose access codes and private stay links;
 signed contractual text is preserved and checked against its original digest.
 Installation environment secrets are never part of the archive.
 
@@ -74,6 +76,11 @@ reservation stays paused until the owner reviews its current revision and
 restarts service. Cabin then creates fresh access/service from current facts;
 retired queued effects stay retired. Historical records remain readable
 throughout, and the review and restart are attributable in Activity.
+
+Restored Airbnb reviews appear as read-only history while their reservations
+are paused. Automatic draft preparation starts disabled. A manager can approve
+and enable a template again, and only reservations with service restarted can
+receive new drafts.
 
 `tests/archive.test.mjs` exercises the public commands with a populated source,
 compares signed documents, original photos and frozen financial evidence,

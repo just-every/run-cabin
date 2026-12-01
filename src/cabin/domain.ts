@@ -1,3 +1,4 @@
+import { hostReviewCommand, hostReviewQueue } from './reservations/host-reviews'
 import { inquiryCommand } from './reservations/inquiries'
 import { financialCaseCommand } from './finance/exceptions/commands'
 import { caseState } from './finance/exceptions/store'
@@ -67,7 +68,7 @@ if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
   await assertLive(db,actor)
   return result
  }
- for(const handler of [inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
+ for(const handler of [hostReviewCommand,inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
  need(false,'Unknown command',404)
 }
 export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]},includeGapRecommendations=false){
@@ -113,7 +114,8 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
   })) : []
  data.rateObservations=[]
  const gaps=includeGapRecommendations&&'promotions' in full&&full.promotions?await gapRecommendations(env.DB,actor,data,full.direct.homes,full.direct.stays,full.promotions.policies):undefined
- const state={...data,...full,gapRecommendations:gaps,lockRepairAssignees,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),...(env.RER_DEMO==='1'&&{demo:true})}
+ const reviewAccess = !actor.isAgent && ['owner', 'manager'].includes(actor.role)
+ const state={...data,...full,hostReviewPolicies:reviewAccess?data.hostReviewPolicies:[],hostReviews:reviewAccess?hostReviewQueue(data,Date.now()):[],gapRecommendations:gaps,lockRepairAssignees,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),...(env.RER_DEMO==='1'&&{demo:true})}
  await assertLive(env.DB,actor);return projectState(state,actor)
 }
 /** A completed turnover's cover photo, or any photo by id: owners and managers, the turnover's cleaner once it is done, a task's assignee or reporter. */

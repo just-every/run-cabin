@@ -13,6 +13,26 @@ document.querySelector('[data-signout]')?.addEventListener('click', async () => 
   if (response.ok) location.assign('/signin')
 })
 
+for (const button of document.querySelectorAll('[data-copy-review]')) {
+  button.addEventListener('click', async () => {
+    const field = button.form.elements.namedItem(button.dataset.copyReview)
+    const status = button.form.querySelector('[data-review-copy-status]')
+    if (!field.value.trim()) {
+      status.textContent = 'Enter text to copy.'
+      field.focus()
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(field.value)
+      status.textContent = 'Copied.'
+    } catch {
+      field.focus()
+      field.select()
+      status.textContent = 'Text selected. Use your device’s copy command.'
+    }
+  })
+}
+
 // Add real statement lines; the server converts decimal USD exactly to cents.
 document.querySelector('[data-add-line]')?.addEventListener('click', () => {
   const list = document.querySelector('[data-statement-lines]')

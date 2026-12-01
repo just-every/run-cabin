@@ -6,7 +6,7 @@
       "hosted": false,
       "commands": [
         "node src/base/contract-docs.mjs check --clauses FIN-008,FIN-009,SYNC-005,SYNC-010,API-001",
-        "node src/base/contract-docs.mjs check --clauses PRICE-002,PRICE-003",
+        "node src/base/contract-docs.mjs check --clauses PRICE-002,PRICE-003,SITE-002,GUEST-004",
         "node scripts/cabin-domain-tests.mjs operations",
         "pnpm run check --profile first-party",
         "pnpm run test:site"

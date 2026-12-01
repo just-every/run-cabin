@@ -35,11 +35,14 @@ export function scrubOperational(c:Context,s:ErasureScope,operatorId?:string){
   // Signed bytes remain exact legal evidence. Scoped guest copies have already
   // moved into isolated holds; property copies are deleted in the same batch.
   if(kind==='rentalAgreements')continue
+  if(kind==='hostReviews'&&row.draft&&inScope(s,row)){delete row.draft;row.revision=newId()}
   if(kind==='collectionPlans'&&inScope(s,row)){delete row.paymentMethod;delete row.setup;delete row.consent;if(s.entity!=='member'){delete row.customerId;row.status='cancelled';row.basis.email='';row.history=[];row.policy='Erased reservation policy';for(const job of row.jobs){delete job.detail;if(['scheduled','failed'].includes(job.status))job.status='suppressed'}}}
   if(kind==='staffQuotes'&&(inScope(s,row)||s.values.some(v=>v.toLowerCase()===row.email?.toLowerCase()))){row.status='expired';row.tokenHash='';row.tokenSealed='';row.revision=newId();const hold=c.data.bookings.find(b=>b.id===row.holdBookingId);if(hold){hold.status='cancelled';hold.cancelled=true;hold.revision=newId()}}
   // Contact values can occur in cross-home snapshots or free text too. Retained
   // originals are isolated in the hold store before this anonymization.
- const clean=scrub(row,s.values);Object.assign(row,clean)
+  const clean=scrub(row,s.values)
+  if((kind==='hostReviews'||kind==='hostReviewPolicies')&&JSON.stringify(row)!==JSON.stringify(clean))clean.revision=newId()
+  Object.assign(row,clean)
   if(kind==='notices'&&(inScope(s,row)||s.values.some(v=>v.toLowerCase()===(c.before.notices.find(n=>n.id===row.id)?.email??'').toLowerCase()))){Object.assign(row,{email:'',subject:'Erased notice',text:'',detail:null,status:'suppressed',revision:newId()})}
   if(kind==='tasks'&&(inScope(s,row)||s.entity==='guest'&&row.turnoverId&&c.data.turnovers.some(t=>t.id===row.turnoverId&&s.bookings.has(t.bookingId)))){const task=row as import('../model').Task;if(task.work){if(task.work.quote)task.work.quote.photos=[];if(task.work.invoice)task.work.invoice.photos=[];if(task.work.completed)task.work.completed.photos=[]}}
  }

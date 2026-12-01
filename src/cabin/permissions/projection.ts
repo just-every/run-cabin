@@ -10,6 +10,7 @@ const categories: Record<string, string[]> = {
   properties: ['calendar', 'reservations', 'operations', 'finance', 'inbox', 'identity', 'access', 'reports', 'owners'],
   propertyProfiles: ['calendar', 'reservations', 'operations', 'access'],
   bookings: ['calendar', 'reservations', 'operations', 'inbox', 'finance', 'reports'],
+  hostReviewPolicies: ['reservations'], hostReviews: ['reservations'],
   inquiries: ['reservations', 'inbox'], feeds: ['calendar'], calendarDrafts: ['calendar'], requests: ['reservations'], staffQuotes: ['reservations'],
   homeSettings: ['operations', 'access'], turnovers: ['operations'], tasks: ['operations'],
   readinessPlans: ['operations'], readinessRecords: ['operations'], lockFailures: ['operations'], lockRepairAssignees: ['operations'], recoveries: ['operations'],

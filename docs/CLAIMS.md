@@ -435,3 +435,11 @@ Evidence: `src/demo.ts`; `src/cabin/demo/`; `src/modules/demo/`; `deploy-demo.js
 
 Remaining: Fictional rental data, demo effect suppression, a hosted-demo workflow and a direct homepage demo URL exist. In the local demo Worker, desktop and phone visitors can open Laurel Ridge Cabin from Calendar, sign its rental agreement and simulate payment. The booked nights close in that sandbox alone, with zero Stripe requests from the browser or Worker. Repeating confirmation retains one booking and receipt. Simulated receipts are ineligible for processor journals, provider refunds and tax filing evidence. Public host availability, scheduled sandbox expiry with storage/log/backup erasure and the full hosted visitor journey remain unverified.
 <!-- contract-status:SITE-002:end -->
+
+<!-- contract-status:GUEST-004:start -->
+GUEST-004 · Automated host reviews of Airbnb guests · partial.
+
+Evidence: `src/cabin/reservations/host-reviews.ts`; `src/cabin/reservations/host-reviews-ui.ts`; `tests/reservations.test.mjs` (frozen-clock Cron, Reservations forms, scoped home transfer and erasure); `tests/archive.test.mjs` (read-only restored history).
+
+Remaining: Staff see Airbnb review deadlines and can pause preparation, edit and copy a draft, or record a review they submitted on Airbnb. Cabin prepares one draft per eligible reservation using its home's approved template, configured delay, star ratings and optional private note. A home transfer retires the previous home's draft. Remaining work includes a template pool, detecting reviews directly from Airbnb, authorized posting and acknowledgment, and assigning refused posts before the deadline.
+<!-- contract-status:GUEST-004:end -->

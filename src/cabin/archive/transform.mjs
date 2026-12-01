@@ -71,7 +71,7 @@ export function exportRow(table, row) {
  }
  if (table !== 'cb_records') return row
  const kind = row.kind, stripped = scrub(JSON.parse(row.data))
- const data = ['messages','notices','scheduled','threadCases'].includes(kind) || kind === 'recoveries' && stripped.issue?.source === 'feedback' ? redact(stripped) : stripped
+ const data = ['messages','notices','scheduled','threadCases','hostReviews','hostReviewPolicies'].includes(kind) || kind === 'recoveries' && stripped.issue?.source === 'feedback' ? redact(stripped) : stripped
  if (['messages','notices'].includes(kind) && typeof data.text === 'string') data.text = text(data.text)
  if (kind === 'messages') delete data.feedbackLinkIssued
  if(kind==='messages'&&data.control)delete data.control.baseline
@@ -101,7 +101,7 @@ export function exportRow(table, row) {
  }
  if (kind === 'inbox') data.ai = null
  if (kind === 'promotionOffers') { data.restorePaused=true; data.tokenHash=null; delete data.tokenSealed; delete data.checkoutUrl }
- if (kind === 'promotionPolicies') data.enabled=false
+ if (kind === 'promotionPolicies' || kind === 'hostReviewPolicies') data.enabled=false
  if (kind === 'staffQuotes') { if(data.status==='issued')data.status='expired'; data.tokenHash=null; delete data.tokenSealed }
  if (kind === 'rateObservations') data.sourceUrl = publicPriceSource(data.sourceUrl)
  if (kind === 'guestOffers') { data.status = 'revoked'; data.tokenHash = 'restored:'+data.id }

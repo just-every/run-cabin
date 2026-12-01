@@ -24,7 +24,12 @@ export async function eraseMember(c:Context,s:ErasureScope,p:Record<string,unkno
   const clean=scrub(home,s.values);if(policy?.reviewerId===s.id){clean.verificationPolicy.reviewerId=c.actor.id;clean.verificationPolicy.reviewerEmail=c.actor.email}
   c.queries.push(query('UPDATE cb_direct_homes SET data=? WHERE property_id=?',JSON.stringify(clean),row.property_id))
  }
- for(const subject of [s.id,...(operator?[operator.id]:[])])c.queries.push(query('INSERT OR IGNORE INTO cb_audit_redactions(subject_id,anonymous_id,at,actor_id) VALUES(?,?,?,?)',subject,'erased:'+newId(),c.now,c.actor.id))
+ for(const subject of [s.id,...(operator?[operator.id]:[])]){
+  const anonymous='erased:'+newId()
+  c.queries.push(query('INSERT OR IGNORE INTO cb_audit_redactions(subject_id,anonymous_id,at,actor_id) VALUES(?,?,?,?)',subject,anonymous,c.now,c.actor.id))
+  for(const policy of c.data.hostReviewPolicies)if(policy.approvedBy===subject){policy.approvedBy=anonymous;policy.revision=newId()}
+  for(const review of c.data.hostReviews)if(review.reviewedBy===subject){review.reviewedBy=anonymous;review.revision=newId()}
+ }
  if(operator){
   const id=operator.id
   c.queries.push(query("UPDATE oa_operators SET status='inactive',email=?,display_name='Erased operator',version=version+1 WHERE id=?",'erased-'+newId()+'@invalid.example',id),query('UPDATE oa_sessions SET revoked_at=? WHERE operator_id=?',Date.parse(c.now),id),query('UPDATE oa_tokens SET revoked_at=?,return_to=\'/\' WHERE operator_id=? OR issuer_id=?',Date.parse(c.now),id,id),query('UPDATE oa_credentials SET revoked_at=? WHERE operator_id=?',Date.parse(c.now),id),query('DELETE FROM oa_external_identities WHERE operator_id=?',id),query('DELETE FROM oa_step_up_challenges WHERE operator_id=?',id),query('DELETE FROM oa_owner_signins WHERE operator_id=?',id),query('DELETE FROM oa_provider_sessions WHERE session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',id),query('DELETE FROM oa_provider_session_pins WHERE session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',id),query("UPDATE oa_auth_audit SET value='' WHERE actor_id=? OR instr(value,?)>0",id,id))
