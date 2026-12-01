@@ -1,7 +1,7 @@
 import { grantFields,grantEditor } from '../permissions/ui'
 import { propertyEditor } from '../properties/ui'
 import { managementEditor } from '../properties/terms-ui'
-import { canReadPropertyRegister, filterProperties } from '../properties/register'
+import { canExportPropertyRegister, filterProperties } from '../properties/register'
 import { h, heading, panel, form, field, hidden, empty, badge, owner } from './shared'
 import { capacityForm } from '../dispatch/ui'
 import { erasureEditor, privacyPanel } from './privacy'
@@ -20,14 +20,15 @@ function propertyFields(p?: Property) {
 function propertyCard(s: any, p: Property) {
   const label = cabinProfile.propertyReferenceLabel
   const reference = label && p.registerReference ? `<p>${h(label)}: ${h(p.registerReference)}</p>` : ''
+  const commission = p.commissionBps === undefined ? '' : `<p>Management commission: ${(p.commissionBps / 100).toFixed(2)}%</p>`
   const edit = owner(s) ? `<details><summary>Edit property</summary>${form('property.save', 'people', hidden('id', p.id) + hidden('revision', p.revision) + propertyFields(p), 'Save property changes')}</details>` : ''
-  return `<article class="record"><h3>${h(p.name)}</h3><p>${h(p.ownerName)} · ${h(p.ownerEmail)}</p><p>Management commission: ${(p.commissionBps / 100).toFixed(2)}%</p>${reference}${edit}${propertyEditor(s,p)}${owner(s)?managementEditor(s,p):''}${erasureEditor(s,'property',p)}</article>`
+  return `<article class="record"><h3>${h(p.name)}</h3><p>${h(p.ownerName)} · ${h(p.ownerEmail)}</p>${commission}${reference}${edit}${propertyEditor(s,p)}${owner(s)?managementEditor(s,p):''}${erasureEditor(s,'property',p)}</article>`
 }
 
 export function people(s: any, query = '') {
   const properties = filterProperties(s.properties, query).map(p => propertyCard(s, p)).join('')
   const csv = '/api/cabin/properties.csv' + (query ? '?' + new URLSearchParams({ q: query }) : '')
-  const download = canReadPropertyRegister(s.actor) ? `<a href="${h(csv)}">Download property CSV</a>` : ''
+  const download = canExportPropertyRegister(s.actor) ? `<a href="${h(csv)}">Download property CSV</a>` : ''
   const search = `<form method="get" action="/app/people" role="search"><label>Search properties<input type="search" name="q" maxlength="160" value="${h(query)}"></label><div class="actions"><button type="submit">Search</button>${query ? '<a href="/app/people">Clear search</a>' : ''}${download}</div></form>`
   const register = search + (properties || empty(query ? 'No properties match this search.' : 'No properties yet. Add your first home or open Move in.'))
   const members = s.members.map((m: any) => `<article class="record"><div class="record-title"><h3>${h(m.name)}</h3>${badge(m.active ? m.role : 'Inactive')}</div><p>${h(m.email)}</p>${owner(s)?grantEditor(s,m):''}${capacityForm(s, m)}${owner(s) && !m.active ? form('member.save','people',hidden('id',m.id)+hidden('revision',m.revision)+hidden('name',m.name)+hidden('email',m.email)+hidden('role',m.role)+hidden('active','true'),'Reactivate access','class="quiet"') : ''}${owner(s) && m.active ? form('member.invite','people',hidden('id',m.id),'Send sign-in invitation','class="quiet"') + form('member.save','people',hidden('id',m.id) + hidden('revision',m.revision) + hidden('name',m.name) + hidden('email',m.email) + hidden('role',m.role) + hidden('active','false'),'Deactivate access','class="danger"') : ''}${erasureEditor(s,'member',m)}</article>`).join('')

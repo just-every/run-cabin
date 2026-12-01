@@ -13,6 +13,10 @@ export function canReadPropertyRegister(actor: Actor) {
     && hasAction(actor, 'owners:read')
 }
 
+export function canExportPropertyRegister(actor: Actor) {
+  return canReadPropertyRegister(actor) && hasAction(actor, 'finance:read')
+}
+
 export const propertyQuery = (params: URLSearchParams) => (params.get('q') ?? '').trim().slice(0, 160)
 
 export function filterProperties(properties: Property[], query: string) {

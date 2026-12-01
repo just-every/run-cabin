@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/adapting.md": {
-      "sha256": "059ac9cc5c3102017dcfdab7e8d6afe5c7b87e589856d321e63f362a9faed0a7",
+      "sha256": "498c7e27d33abb0e81cd84fa4c014355ae87d4351d66edd23dadd5afe9b1ff33",
       "executable": false
     },
     "docs/agent-access.md": {
@@ -3016,7 +3016,7 @@
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
-      "sha256": "0ed99b2a8fc267dc4f935740850cd8f12e22ff7d9c5d039ffd941e69ed35b9a7",
+      "sha256": "05b4f258fdcae89be720a0a4d17bd4f6a55af0fbfb6d2a67936056efd7d4004b",
       "executable": false
     },
     "src/cabin/permissions/rental-owner.ts": {
@@ -3200,7 +3200,7 @@
       "executable": false
     },
     "src/cabin/properties/register.ts": {
-      "sha256": "24cbc949dd0d1f50ce70e8207a7cba0770ed61553d2aa7200ac1b3467bca7895",
+      "sha256": "442821ada74f9c1ce12b93348f30df0cb3c17b5796424222792617414e22fe2c",
       "executable": false
     },
     "src/cabin/properties/terms-ui.ts": {
@@ -3580,7 +3580,7 @@
       "executable": false
     },
     "src/cabin/ui/people.ts": {
-      "sha256": "ca8f173e2532b292bf2a0b078a8821e41aea023139ec435935bcff4f3f2bc210",
+      "sha256": "82a79e6d79297a21fc3adee8d5dda04459db320766c35caaabc43e01f25e4f9b",
       "executable": false
     },
     "src/cabin/ui/privacy.ts": {
@@ -6544,7 +6544,7 @@
       "executable": false
     },
     "tests/property-register.test.mjs": {
-      "sha256": "7ca9891f1bf476f9f06b71034b7f7907f547d5225e46f0e39bdf96b6c948e754",
+      "sha256": "5ae38f20c39a223243d958b7530db2f1e64b60cedef2107b3adfe5b88223d8bf",
       "executable": false
     },
     "tests/qbo-archive.mjs": {

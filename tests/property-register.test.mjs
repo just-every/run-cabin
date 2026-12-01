@@ -90,14 +90,24 @@ test('Atlas config applies branding, the property reference and the handover pho
   assert.equal((await h.send('/api/cabin/properties.csv')).status, 401)
 
   const manager = await h.person('Mira', 'manager')
-  await h.cmd('member.save', {
-   ...manager, pmsRole: 'manager', propertyIds: [other.id], actions: ['owners:read'],
+  const grant = await h.cmd('member.save', {
+   ...manager, pmsRole: 'manager', propertyIds: [other.id], actions: ['owners:read', 'finance:read'],
   })
   const scoped = await h.signIn(manager.email)
   const scopedCsv = await h.send('/api/cabin/properties.csv', undefined, scoped)
   assert.equal(scopedCsv.status, 200)
-  assert.match(scopedCsv.text, /North Side Flat/)
+  assert.match(scopedCsv.text, /North Side Flat.*"0","'=1\+2"/)
   assert.doesNotMatch(scopedCsv.text, /West Loop Deployment Flat|US-MW-042/)
+  await h.cmd('member.save', {
+   ...grant, pmsRole: 'manager', propertyIds: [other.id], actions: ['owners:read'],
+  })
+  assert.equal((await h.send('/api/cabin/properties.csv', undefined, scoped)).status, 403)
+  const registerOnly = await h.signIn(manager.email)
+  assert.equal((await h.send('/api/cabin/properties.csv', undefined, registerOnly)).status, 403)
+  const scopedPage = await h.send('/app/people', undefined, registerOnly)
+  assert.equal(scopedPage.status, 200)
+  assert.match(scopedPage.text, /Cost center: =1\+2/)
+  assert.doesNotMatch(scopedPage.text, /Download property CSV|Management commission:|US-MW-042/)
 
   const cleaner = await h.person('Robyn')
   assert.equal((await h.send('/api/cabin/properties.csv', undefined, cleaner.cookie)).status, 403)

@@ -30,8 +30,8 @@ start with an empty reference. Hiding the field retains its stored values.
 Search in **Properties & people** by property name, property owner name or
 email, or the configured reference. The case-insensitive search filters both
 the list and its CSV download at `/api/cabin/properties.csv?q=...`. Installation
-owners and portfolio managers with `owners:read` can download their allowed
-properties. The export uses a fixed **Register reference** column when the
+owners and portfolio managers with `owners:read` and `finance:read` can download
+their allowed properties, including commissions. The export uses a fixed **Register reference** column when the
 field is enabled, so copies work across installations with different labels.
 Paste the original download into **Move in → Property-register CSV** to
 preview and import its properties. Use `rer export` for a complete
