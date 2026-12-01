@@ -34,7 +34,7 @@ test('DATA-001: archived review rows from before private feedback still validate
   }) }
   assert.deepEqual(exportRow('cb_records', legacy), legacy)
 })
-test('DATA-001: public CLI archive round trip refuses damaged or populated stores and respects erasure', { timeout: 240_000 }, async () => {
+test('DATA-001: public CLI archive round trip refuses damaged or populated stores and respects erasure', { timeout: 420_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'cabin-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased')
   let h
   try {
@@ -67,7 +67,8 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.ok(digest, 'completed workpaper is ready to freeze')
     await h.cmd('tax.workpaper.freeze',{year:'2025',digest,confirm:'yes'})
     const reviewAddress = 'review-guest@stay.example', day = n => homeDay(n, 'America/New_York')
-    const feedbackStay = await h.cmd('reservation.request', { propertyId: p.id, channel: 'direct', guestName: 'Review Guest', guestEmail: reviewAddress, start: day(-3), end: day(-2) })
+    const feedbackStay = await h.cmd('reservation.request', { propertyId: p.id, channel: 'direct', guestName: 'Review Guest', guestEmail: reviewAddress, start: day(-6), end: day(-5) })
+    assert.equal(feedbackStay.status,'accepted')
     const mails = (await h.db.prepare('SELECT message FROM rer_mail_development_outbox').all()).results.map(row => JSON.parse(row.message))
     const mailed = mails.find(message => message.to.includes(reviewAddress) && message.subject.startsWith('Thank you for staying'))
     assert.ok(mailed)
@@ -122,19 +123,23 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     for(const table of ['cb_1099_payments','cb_1099_reviews','cb_1099_exports'])assert.ok(manifest.excludedTables.includes(table),table)
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}})
-    const signed=await h.signIn(h.auth.OWNER_EMAIL)
-    const firstRun=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
-    assert.equal(firstRun.status,303)
-    assert.equal(firstRun.headers.get('location'),'/app')
-    const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200);
+    let outbound=0
+    h=await harness({root:restored,...identity,outbound:request=>{outbound++;return new URL(request.url).pathname==='/fresh.ics'?archiveEdge(request):new Response('Refused',{status:599})}})
+    const signed=await h.signIn(h.auth.OWNER_EMAIL), saved=await h.state(signed)
+    const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
+    assert.equal(setup.status,303)
+    assert.equal(setup.headers.get('location'),'/app')
+    assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed')
+    assert.ok(saved.importJobs.some(j=>j.status==='completed'))
+    assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200)
+    const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data)
+    assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
     assert.deepEqual(JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(apiStay.value.id).first()).data),{...apiRecord,restorePaused:true})
     assert.equal((await h.send(apiPath,undefined,'',apiHeaders)).status,401)
     const restoredKey=await h.cmd('reservationApi.issue',{memberId:manager.id,propertyId:p.id,label:'Restored integration'},signed)
     const replay=await h.send(apiPath,apiInput,'',{authorization:'Bearer '+restoredKey.token,...idempotency})
     assert.equal(replay.status,200,replay.text)
     assert.deepEqual(replay.value,apiStay.value)
-    await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');
     assert.equal(saved.bookings.find(row=>row.id===booking.id).restorePaused,true)
     const restoredPayments=await h.send('/app/direct?reservation='+booking.id,undefined,signed)
     assert.equal(restoredPayments.status,200)
@@ -150,7 +155,17 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(restoredMessage.status, 'sent')
     assert.equal(restoredMessage.feedbackLinkIssued, undefined)
     assert.equal((await h.send(feedbackUrl.pathname)).status, 404)
-    assert.equal(outbound,0);await h.close();h=null
+    const calendar=await checkRestored(h,signed,proof)
+    assert.equal(outbound,0)
+    const sharing=(await h.accessState(signed)).sharing.find(p=>p.id==='calendars')
+    await h.cmd('provider.sharing',{id:sharing.id,revision:sharing.revision,enabled:true,confirm:'yes'},signed)
+    const reconnected=await h.cmd('channel.update',calendar,signed)
+    assert.equal(outbound,1)
+    assert.equal(reconnected.connection.id,proof.calendar.id)
+    assert.equal(reconnected.connection.restorePaused,undefined)
+    assert.equal(reconnected.connection.syncHistory[0].outcome,'recovered')
+    assert.deepEqual(reconnected.connection.syncHistory.slice(1),proof.calendar.syncHistory)
+    await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)
