@@ -9,6 +9,7 @@ import { pageBase, records } from '../pages/core'
 import { hasAction, requireAction, requireProperty } from '../permissions/policy'
 import { assertLive } from '../storage'
 import { expectedRate, pricingChannel, unchangedAdjustment } from './calculate'
+import { publicPriceSource } from './source'
 import { pricingChannels, type PricingChannel } from './types'
 
 const windowNights = 60
@@ -23,13 +24,14 @@ export interface RateObservation {
   channel: PricingChannel
   observed: RateAmounts
   expected: RateAmounts
-  sourceUrl: string
+  sourceUrl: string | null
   recordedAt: string
   status: 'open' | 'closed'
   assigneeId: string | null
 }
 
 export const sameRate = (a: RateAmounts, b: RateAmounts) => amountKeys.every(key => a[key] === b[key])
+export const rateSlot = (date: string, channel: PricingChannel) => date + '/' + channel
 
 function requirePricingAccess(actor: Actor) {
   manager(actor)
@@ -62,12 +64,12 @@ export async function readRateComparison(db: D1Database, actor: Actor, params: U
   const start = day(params.get('from') ?? localDay(Date.now(), homeSettings(data, home.propertyId).timeZone))
   const last = day(addDays(start, windowNights - 1))
   const observations = data.rateObservations
-  const indexed = new Map(observations.map(o => [o.date + '/' + o.channel, o]))
+  const indexed = new Map(observations.map(o => [rateSlot(o.date, o.channel), o]))
   const channels = pricingChannels.map(channel => ({channel, adjustment: home.pricing?.channels[channel] ?? unchangedAdjustment()}))
   const nights = Array.from({length: windowNights}, (_, offset) => {
     const date = addDays(start, offset)
     return {date, rates: pricingChannels.map(channel => ({
-      channel, expected: expectedRate(home, date, channel), observation: indexed.get(date + '/' + channel),
+      channel, expected: expectedRate(home, date, channel), observation: indexed.get(rateSlot(date, channel)),
     }))}
   })
   const open = observations.filter(o => o.status === 'open')
@@ -92,21 +94,20 @@ export async function observeRate(c: Context, input: Record<string, unknown>) {
   exact(home, input.homeRevision)
 
   const date = day(input.date), channel = pricingChannel(input.channel)
-  const rawSource = text(input.sourceUrl, 'public price URL', 2000)
-  need(URL.canParse(rawSource), 'Enter a public HTTP or HTTPS price URL')
-  const source = new URL(rawSource)
-  need((source.protocol === 'https:' || source.protocol === 'http:') && !source.username && !source.password,
-    'Enter a public HTTP or HTTPS price URL without credentials')
+  const sourceUrl = publicPriceSource(text(input.sourceUrl, 'public price URL', 2000))
+  need(sourceUrl, 'Enter a public listing URL without credentials or a private Cabin link')
   const observed = Object.fromEntries(amountKeys.map(key => {
     const dollars = key.replace(/Cents$/, 'Dollars')
     return [key, integer(dollars in input ? decimalUnits(input[dollars], dollars) : input[key], key, 0, 1_100_000_000)]
   })) as RateAmounts
   const expected = expectedRate(home, date, channel)
   const prior = c.data.rateObservations.find(o => o.propertyId === propertyId && o.date === date && o.channel === channel)
+  const observationRevision = input.observationRevision ?? input['observationRevision:' + rateSlot(date, channel)] ?? ''
+  need(observationRevision === (prior?.revision ?? ''), 'The observation changed. Review the latest price and enter a fresh observation.', 409)
   const status = sameRate(expected, observed) ? 'closed' : 'open'
   const observation: RateObservation = {
     id: prior?.id ?? newId(), revision: newId(), propertyId, date, channel, observed, expected,
-    sourceUrl: source.origin + source.pathname, recordedAt: c.now, status,
+    sourceUrl, recordedAt: c.now, status,
     assigneeId: status === 'open' && prior?.status === 'open' ? prior.assigneeId : null,
   }
   if (prior) Object.assign(prior, observation)

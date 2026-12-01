@@ -53,8 +53,13 @@ uses the native rate schedule, channel adjustments and saved nightly floor
 before stay discounts, taxes and platform service fees.
 
 Record the nightly rate and fee amounts from a public listing, along with its
-URL. Cabin compares all three amounts with the expected amounts when you save.
+URL. Cabin keeps the page address without query parameters or fragments and
+refuses private Cabin links. Cabin compares all three amounts with the
+expected amounts when you save.
 An installation owner or a manager with access to the home can assign an open
 discrepancy for follow-up. It stays open after a reload or a pricing settings
-change. Saving a matching observation clears it. Cabin retains the latest
-observation for each home, date and channel.
+change. Saving a fresh matching observation clears it. If another staff member
+updates the same observation first, Cabin asks you to review the latest price
+before entering a new one. Cabin retains the latest observation for each home,
+date and channel. Archives preserve that observation and its assignment. A
+private or invalid source from older data is omitted on export.

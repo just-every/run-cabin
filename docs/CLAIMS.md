@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:PRICE-003:start -->
 PRICE-003 · One rate sent to every channel · partial.
 
-Evidence: `tests/direct.test.mjs` — “PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation” (native schedule parity, dated rates and floors, deliberate markup and fees, scoped entry, durable assignment and matched clearance); `tests/quotes-browser.test.mjs` — “the rate comparison fits desktop and phone and accepts a public price through the staff form”; `docs/native-pricing.md`.
+Evidence: `tests/direct.test.mjs` — “PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation” (native schedule parity, dated rates and floors, deliberate markup and fees, scoped entry, durable assignment and fresh matching clearance); `tests/quotes-browser.test.mjs` — “the rate comparison fits desktop and phone and accepts a public price through the staff form” (including stale form refusal); `tests/archive.test.mjs` (observation and assignment round trip); `docs/native-pricing.md`..
 
 Remaining: Live publication of rates, fees and restrictions to authorized channel listings, accepted price readback, automatic drift detection and one-step republish remain open.
 <!-- contract-status:PRICE-003:end -->

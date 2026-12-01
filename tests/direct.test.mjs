@@ -417,13 +417,14 @@ test('native saved channel pricing, direct length discounts and nightly floors p
 
 test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation',async()=>{
  const {pricingHome}=await import('./pricing-support.mjs')
- const h=await harness({now:'2030-01-01T17:00:00Z',outbound:()=>assert.fail('Recording public prices must not contact a provider')})
+ const h=await harness({now:'2030-01-01T07:00:00Z',outbound:()=>assert.fail('Recording public prices must not contact a provider')})
  try{
   const route='/app/direct/rates'
   assert.equal((await h.send(route)).status,303)
   assert.match((await h.send(route,undefined,h.owner)).text,/Save a home’s booking settings/)
   assert.match((await h.send('/app/direct',undefined,h.owner)).text,/href="\/app\/direct\/rates">Compare rates across channels/)
   const p=await pricingHome(h),{id:propertyId}=p.property
+  await h.cmd('home.settings',{propertyId,address:'14 Lake View Drive',timeZone:'Pacific/Honolulu',checklist:['Linen changed']})
   const date='2030-02-01',last='2030-04-01'
   const compare=(id=propertyId,from=date)=>route+'?'+new URLSearchParams({propertyId:id,from})
   const read=async (cookie=h.owner,path=compare())=>{
@@ -432,6 +433,7 @@ test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and cle
    return response.text
   }
   const row=(html,day)=>html.match(new RegExp(`<tr><th scope="row"><time datetime="${day}">[^\n]+?</tr>`))?.[0]??''
+  assert.ok(row(await read(h.owner,route),'2029-12-31'))
   let html=await read()
   assert.equal((html.match(/<th scope="row">/g)??[]).length,60)
   assert.equal((row(html,date).match(/\$180\.01/g)??[]).length,4)
@@ -464,6 +466,7 @@ test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and cle
   await h.cmd('direct.pricing.observe',{...observation,propertyId:other.id,homeRevision:otherHome.revision},manager,404)
   await h.cmd('direct.pricing.observe',{...observation,cleaningCents:null},manager,400)
   await h.cmd('direct.pricing.observe',{...observation,homeRevision:'stale'},manager,409)
+  await h.cmd('direct.pricing.observe',{...observation,sourceUrl:h.origin+'/book/quote/'+'a'.repeat(72)},manager,400)
   const expected=await h.cmd('direct.pricing.observe',observation,manager)
   assert.equal(expected.status,'closed')
   html=await read(manager)
@@ -471,9 +474,14 @@ test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and cle
   assert.match(html,/No open discrepancies for this home/)
   assert.doesNotMatch(html,/currency=USD/)
 
-  const drift=await h.cmd('direct.pricing.observe',{...observation,cleaningCents:9200},manager)
+  const drift=await h.cmd('direct.pricing.observe',{...observation,observationRevision:expected.revision,cleaningCents:9200},manager)
   assert.equal(drift.status,'open')
   assert.equal(drift.id,expected.id)
+  await h.cmd('direct.pricing.observe',{...observation,observationRevision:expected.revision},manager,409)
+  const otherDrift=await h.cmd('direct.pricing.observe',{...observation,propertyId:other.id,homeRevision:otherHome.revision})
+  assert.equal(otherDrift.status,'open')
+  await h.cmd('direct.pricing.assign',{id:otherDrift.id,revision:otherDrift.revision,assigneeId:scoped.id},manager,404)
+  assert.deepEqual((await h.state(manager)).rateObservations,[])
   const assign={id:drift.id,revision:drift.revision,assigneeId:scoped.id}
   await h.cmd('direct.pricing.assign',{...assign,assigneeId:cleaner.id},manager,400)
   const submit=async (name,input)=>{
@@ -499,9 +507,13 @@ test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and cle
   await p.channel('booking-com','percent','15.00')
   await h.cmd('direct.configure',{...p.input,revision:p.home.revision,cleaningCents:9200})
   await p.refresh()
+  html=await read(manager)
+  assert.match(html,/Assigned to Rate Manager/)
+  const revisionField='observationRevision:'+date+'/'+observation.channel
+  const observationRevision=html.match(/name="observationRevision:2030-02-01\/booking-com" value="([^"]+)"/)?.[1]
+  assert.ok(observationRevision)
   const matching={propertyId,homeRevision:p.home.revision,date,channel:'booking-com',sourceUrl:observation.sourceUrl,
-   nightlyDollars:'207.01',cleaningDollars:'92.00',extraGuestDollars:'20.01'}
-  assert.match(await read(manager),/Assigned to Rate Manager/)
+   nightlyDollars:'207.01',cleaningDollars:'92.00',extraGuestDollars:'20.01',[revisionField]:observationRevision}
   html=await submit('direct.pricing.observe',matching)
   assert.match(html,/Public price observation saved/)
   assert.match(row(html,date),/\$207\.01<br><small>Matches expected/)
