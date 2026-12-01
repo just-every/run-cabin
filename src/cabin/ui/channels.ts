@@ -6,6 +6,7 @@ import { channelName, span } from '../inventory'
 import { stayLabel } from './calendar-grid'
 import { EXPORT_SLUGS, exportPath } from '../ical-export'
 import { MANAGED_LINE } from '../channels'
+import type { State } from '../model'
 // Per home: the channel links Cabin polls (in) and Cabin's own links to paste
 // into each channel (out), with last-synced time, next poll and any error.
 const OTAS = ['airbnb', 'vrbo', 'booking.com'] as const
@@ -56,8 +57,28 @@ function reviews(s: any) {
   const upload = form('calendar.prepare','channels',select('propertyId','Home',s.properties.map((p: any) => [p.id,p.name])) + select('channel','Channel',[['airbnb','Airbnb'],['vrbo','Vrbo'],['booking.com','Booking.com']]) + area('calendar','Calendar file (.ics) contents','','placeholder="BEGIN:VCALENDAR…"') + '<p class="muted">For moving in or checking a feed by hand: paste a channel’s .ics file, review the changes, then approve.</p>','Prepare calendar review')
   return (drafts ? panel('Calendar reviews',drafts) : '') + `<div class="columns">${panel('Review a calendar file',upload)}${panel('Approved calendar files',feeds || empty('No calendar files approved yet.'))}</div>`
 }
+function closureControls(s: State) {
+ if (s.actor.role !== 'owner' || s.actor.isAgent) return ''
+ const exceptions = s.channelAgent.actions.filter(a=>a.closureException&&!a.closureException.resolvedAt)
+ const reasons = {
+  overdue:'Closure confirmation missing after two minutes',
+  unconfirmed:'Channel action ended without closure confirmation',
+  disconnected:'Channel disconnected before confirming closure',
+ }
+ const controls = s.properties.map(p=>{
+  const pause = s.channelAgent.stopSells.find(row=>row.propertyId===p.id)
+  const alerts = exceptions.filter(a=>a.propertyId===p.id).map(a=>{
+   const exception=a.closureException!
+   return `<p class="notice error" role="alert"><strong>${h(channelName(a.channel))} · ${reasons[exception.reason]}</strong><br>${h(a.start)} to ${h(a.end)} · assigned to <strong>${h(exception.assignedName)}</strong> · opened ${when(exception.openedAt)}</p>`
+  }).join('')
+  const control = form('channelAgent.stopSell','channels',hidden('propertyId',p.id)+hidden('revision',pause?.revision??'initial')+
+   hidden('paused',pause?.paused?'no':'yes'),pause?.paused?'Resume new direct bookings':'Pause new direct bookings')
+  return `<article class="record"><div class="record-title"><h3>${h(p.name)}</h3>${badge(pause?.paused?'Direct bookings paused':'Stop-sell off')}</div>${alerts}${control}</article>`
+ }).join('')
+ return panel('Closure alerts and direct bookings',controls)
+}
 export function channelPage(s: any,result?:any) {
   const lead = heading('Vacation rental operations', 'Channel calendars', s.managed ? MANAGED_LINE : 'Cabin reads each channel’s calendar link on a schedule and publishes its own link for each channel, so availability flows both ways. The channel agent can also use your own isolated host profiles.') + connections(s)
   if (!s.properties.length) return lead + panel('Homes', empty('Add a home in Properties & people, or use Move in, to begin.'))
-  return lead + channelAgentPanel(s,result) + '<p class="notice">iCal is polled every 15 to 60 minutes and cannot guarantee against double bookings. Cabin keeps existing blocks when a feed fails; browser closures appear separately in the action log and require channel confirmation.</p>' + `<section class="panel" id="channels"><h2>Homes</h2>${homes(s)}</section>` + reviews(s)
+  return lead + closureControls(s) + channelAgentPanel(s,result) + '<p class="notice">iCal is polled every 15 to 60 minutes and cannot guarantee against double bookings. Cabin keeps existing blocks when a feed fails; browser closures appear separately in the action log and require channel confirmation.</p>' + `<section class="panel" id="channels"><h2>Homes</h2>${homes(s)}</section>` + reviews(s)
 }

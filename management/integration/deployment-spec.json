@@ -313,7 +313,8 @@
     "BOOKING_MESSAGING_PASSWORD"
   ],
   "schedules": [
-    "*/5 * * * *"
+    "*/5 * * * *",
+    "* * * * *"
   ],
   "queueConsumers": [],
   "healthPath": "/health",

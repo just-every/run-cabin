@@ -355,3 +355,11 @@ Evidence: `docs/reservation-api.md`; `src/cabin/http.ts`; `src/cabin/permissions
 
 Remaining: Other domain APIs, signed webhook delivery and replay, and live Zapier consumption remain open.
 <!-- contract-status:API-001:end -->
+
+<!-- contract-status:SYNC-006:start -->
+SYNC-006 · Inventory holds, measured closure latency and double-booking prevention · partial.
+
+Evidence: `src/cabin/inventory.ts`; `src/cabin/storage.ts`; `src/cabin/ical-export.ts`; `src/cabin/channel-agent/`; `src/cabin/ui/channels.ts`; `src/cabin/direct/stop-sell.ts`; `tests/cabin.test.mjs`; `tests/channel-agent.test.mjs` (SYNC-006 fake-clock browser receipts and direct checkout)..
+
+Remaining: Version-guarded unit/night allocation, iCal exports and browser closure jobs are implemented. Channels measures inventory commit to browser confirmation for each tracked closure, assigns missing receipts after two minutes to the installation owner, and offers a durable per-home pause for new direct checkout. The synthetic browser test covers all three channels, a delayed confirmation across restart and a saved stay during stop-sell. Remaining: live API submission and confirmation timing, live channel evidence, public-door direct/OTA allocation race and assigned late-collision recovery.
+<!-- contract-status:SYNC-006:end -->

@@ -10,6 +10,7 @@ import { fail,need,text,newId,sha,query } from '../model'
 import { mutate } from '../storage'
 import { managedInstall } from '../channels'
 import { homes,stay,saveStay,DIRECT_SYSTEM } from './store'
+import { directPaused, DIRECT_PAUSED } from './stop-sell'
 import { assertStayWeekdays,day,quote } from './rules'
 import { offeredRate,redeemOffer } from '../guests/offers'
 import { createCheckout,stripeCredentials,MANAGED_STRIPE_LINE } from './stripe'
@@ -27,6 +28,7 @@ export async function checkout(env:Bindings,slug:string,input:Record<string,unkn
  const token=newId()+newId(),tokenHash=await sha(token),id=newId(),bookingId=newId()
  const row=await mutate(env.DB,DIRECT_SYSTEM,'direct.checkout',async c=>{
   const home=(await homes(env.DB)).find(h=>h.enabled&&h.slug===slug);need(home,'Booking page not found',404)
+  need(!await directPaused(c.db,home.propertyId),DIRECT_PAUSED,409)
   const staff=input.staffQuoteToken?await quoteByToken(c.data,input.staffQuoteToken):undefined
   if(staff){need(staff.propertyId===home.propertyId,'Quote home changed',409);await validateQuote(c,staff,input.staffQuoteRevision);need(String(input.guestName).trim()===staff.guestName&&String(input.email).trim().toLowerCase()===staff.email,'Use the quote recipient name and email',409);need(input.start===currentStaff(staff).start&&input.end===currentStaff(staff).end&&Number(input.guests)===currentStaff(staff).guests&&!input.offerToken&&!input.couponCode,'Review the quoted dates, guests and price',409)}
   if(input.homeRevision!==home.revision){
