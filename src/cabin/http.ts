@@ -175,9 +175,17 @@ async function inputBody(request:Request):Promise<Record<string,unknown>>{
  if(type.includes('application/json')){let value:unknown;try{value=JSON.parse(new TextDecoder().decode(bytes))}catch{fail('Invalid JSON')};need(value&&typeof value==='object'&&!Array.isArray(value),'Expected a JSON object');return value as Record<string,unknown>}
  if(type.includes('multipart/form-data')){
   const form=await new Response(bytes,{headers:{'content-type':type}}).formData();input={}
+  if(form.has('rateFile')){
+   const file=form.get('rateFile')
+   need(file instanceof File&&file.size>0&&file.size<=rateFileLimit&&form.getAll('rateFile').length===1,'Choose one rate CSV up to 64 KB')
+   need(!['csv','fileName','payoutFile'].some(key=>form.has(key)),'Submit the rate CSV in the rate file field only')
+   input.fileName=file.name
+   const data=await file.arrayBuffer()
+   try{input.csv=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data)}catch{fail('Save the rate file as a UTF-8 CSV')}
+  }
   for(const key of new Set(form.keys())){const value=form.get(key)
+   if(key==='rateFile')continue
    if(key==='sourceFiles'){const files=[];for(const file of form.getAll(key)){if(file===''||(file instanceof File&&!file.name&&!file.size))continue;need(file instanceof File&&file.size>0&&file.size<=2_000_000,'Choose export files up to 2 MB');files.push({name:file.name,text:await file.text()})}input.files=files}
-   else if(key==='rateFile'){need(value instanceof File&&value.size>0&&value.size<=rateFileLimit,'Choose a rate CSV up to 64 KB');input.fileName=value.name;input.csv=await value.text()}
    else if(key==='payoutFile'){need(value instanceof File&&value.size>0&&value.size<=2_000_000,'Choose a payout CSV up to 2 MB');input.csv=await value.text()}
    else if(key==='guideFile'){need(value instanceof File&&value.size>0&&value.size<=1_000_000,'Choose a guide file up to 1 MB');const bytes=new Uint8Array(await value.arrayBuffer());let binary='';for(const b of bytes)binary+=String.fromCharCode(b);input.guideFile={name:value.name,mimeType:value.type,base64:btoa(binary)}}
    else if(key==='photoFiles'){const photos=[];for(const file of form.getAll(key)){if(!(file instanceof File)||!file.size)continue;need(file.size<=256_000,'Use photos up to 256 KB each');const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(const b of bytes)binary+=String.fromCharCode(b);photos.push({photo:btoa(binary),mimeType:file.type})}input.photos=photos}

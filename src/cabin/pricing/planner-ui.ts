@@ -1,4 +1,6 @@
 import type { DirectHome } from '../direct/types'
+import type { Actor } from '../model'
+import { hasAction } from '../permissions/policy'
 import { field, form, h, hidden, money } from '../ui/shared'
 import { plannedAmount, rateIssue, savedNightlyRate, type RatePlan } from './planner'
 
@@ -38,33 +40,37 @@ function sourceDetails(plan: RatePlan) {
   return `<p><strong>Source</strong> ${h(source.label)} · ${h(source.fileName)} · uploaded <time datetime="${h(source.importedAt)}">${h(source.importedAt.slice(0, 10))} UTC</time></p>`
 }
 
-export function nightlyRatePlanner(home: DirectHome, justSaved: boolean) {
+export function nightlyRatePlanner(home: DirectHome, actor: Actor, justSaved: boolean) {
   const { draft, published } = home.ratePlanner ?? {}
+  const may = (action: string) => hasAction(actor, 'direct.planner.' + action)
+  if (!hasAction(actor, 'finance:read') || !hasAction(actor, 'reservations:read')) return ''
+  if (!draft && !published && !may('upload')) return ''
   const ref = hidden('propertyId', home.propertyId) + hidden('revision', home.revision) + hidden('draftRevision', draft?.revision ?? '')
-  const upload = form('direct.planner.upload', 'direct', ref
+  const upload = may('upload') ? form('direct.planner.upload', 'direct', ref
     + field('sourceLabel', 'Rate source (such as a provider export or your forecast)', 'text', '', 'maxlength="120"')
     + '<label>Dated USD rate CSV<input type="file" name="rateFile" accept=".csv,text/csv" required></label>'
     + '<p>Use <code>date,rate_usd</code> as the header, with one night per row. Example: <code>2030-06-15,185.50</code>. Upload up to 730 nights and 64 KB.</p>',
-  draft ? 'Replace draft with CSV' : 'Upload rate draft', 'enctype="multipart/form-data"')
+  draft ? 'Replace draft with CSV' : 'Upload rate draft', 'enctype="multipart/form-data"') : ''
 
   let review = ''
   if (draft) {
     const issues = Object.values(draft.nights).filter(night => rateIssue(draft, night)).length
-    const limits = form('direct.planner.limits', 'direct', ref + '<div class="pair">'
+    const limits = may('limits') ? form('direct.planner.limits', 'direct', ref + '<div class="pair">'
       + field('floorDollars', 'Plan floor (USD)', 'number', dollars(draft.floorCents), 'min="0" step="0.01"')
       + field('ceilingDollars', 'Plan ceiling (USD)', 'number', dollars(draft.ceilingCents), 'min="0.01" step="0.01"')
-      + '</div>', 'Save plan limits')
-    const override = form('direct.planner.override', 'direct', ref + '<div class="pair">'
+      + '</div>', 'Save plan limits') : `<p>${money(draft.floorCents)} floor · ${money(draft.ceilingCents)} ceiling</p>`
+    const override = may('override') ? form('direct.planner.override', 'direct', ref + '<div class="pair">'
       + field('date', 'Night to override', 'date')
       + '<label>Override rate (USD)<input name="overrideDollars" type="number" min="0.01" step="0.01"></label>'
-      + '</div><p>Choose a date in the draft. Leave the rate blank to restore the CSV rate.</p>', 'Save nightly override')
+      + '</div><p>Choose a date in the draft. Leave the rate blank to restore the CSV rate.</p>', 'Save nightly override') : ''
     const publish = issues
       ? `<p class="notice error" role="status">${issues} ${issues === 1 ? 'night is' : 'nights are'} outside the plan limits. Resolve them before publishing.</p>`
-      : form('direct.planner.publish', 'direct', ref
+      : may('publish') ? form('direct.planner.publish', 'direct', ref
         + '<label class="check"><input type="checkbox" name="confirm" value="yes" required>I approve these nightly rates for new direct quotes.</label>',
-      'Approve and publish rates')
+      'Approve and publish rates') : ''
     review = `<h4>Review draft rates</h4>${sourceDetails(draft)}${limits}${rateCalendar(draft, home)}${override}${publish}`
   }
-  const live = published ? `<details${justSaved && !draft ? ' open' : ''}><summary>Published direct rates</summary>${sourceDetails(published)}<p>Published <time datetime="${h(published.publishedAt)}">${h(published.publishedAt.slice(0, 10))} UTC</time> · ${money(published.floorCents)} floor · ${money(published.ceilingCents)} ceiling</p>${rateCalendar(published)}${draft ? '' : form('direct.planner.revise', 'direct', ref, 'Revise published rates')}</details>` : ''
-  return `<details${draft || justSaved ? ' open' : ''}><summary>Nightly rate planner</summary><p>Publishing replaces the current plan for new direct quotes. Other dates use the home’s seasonal or regular rates. Existing signed stays keep their agreed prices.</p>${review}${live}<details${draft ? '' : ' open'}><summary>Upload a rate CSV</summary>${upload}</details></details>`
+  const revise = published && !draft && may('revise') ? form('direct.planner.revise', 'direct', ref, 'Revise published rates') : ''
+  const live = published ? `<details${justSaved && !draft ? ' open' : ''}><summary>Published direct rates</summary>${sourceDetails(published)}<p>Published <time datetime="${h(published.publishedAt)}">${h(published.publishedAt.slice(0, 10))} UTC</time> · ${money(published.floorCents)} floor · ${money(published.ceilingCents)} ceiling</p>${rateCalendar(published)}${revise}</details>` : ''
+  return `<details${draft || justSaved ? ' open' : ''}><summary>Nightly rate planner</summary><p>Publishing replaces the current plan for new direct quotes. Other dates use the home’s seasonal or regular rates. Existing signed stays keep their agreed prices.</p>${review}${live}${upload ? `<details${draft ? '' : ' open'}><summary>Upload a rate CSV</summary>${upload}</details>` : ''}</details>`
 }

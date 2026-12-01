@@ -20,6 +20,16 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};delete env.RER_LOCAL_OPERATION;delete env.RER_LOCAL_STATE_PATH
   await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env,maxBuffer:2e6})
   h=await quoteHarness({root:source});const {a,b}=await rooms(h,h.p);const quote=await h.cmd('quote.issue',h.input),path=await h.link(quote),identity={auth:h.auth,owner:h.owner}
+  const home = (await h.state()).direct.homes.find(row => row.propertyId === h.p.id)
+  const reference = { propertyId: home.propertyId, revision: home.revision, draftRevision: '' }
+  const uploaded = await h.cmd('direct.planner.upload', {
+   ...reference, sourceLabel: 'Synthetic archive forecast', fileName: 'rates.csv', csv: 'rate_usd,date\n225.50,2030-05-01',
+  })
+  const approved = await h.cmd('direct.planner.publish', { ...reference, draftRevision: uploaded.ratePlanner.draft.revision, confirm: 'yes' })
+  const revised = await h.cmd('direct.planner.revise', { ...reference, revision: approved.revision })
+  const overridden = await h.cmd('direct.planner.override', {
+   ...reference, revision: approved.revision, draftRevision: revised.ratePlanner.draft.revision, date: '2030-05-01', overrideDollars: '250.25',
+  })
   const {inquirySource,sourceInquiry}=await import('./inquiries-support.mjs'),inquiryDoor=await inquirySource(h,{cleaner:false,name:'ZZ synthetic lakeside cabin'})
   await inquiryDoor.settings();await inquiryDoor.read([sourceInquiry],'succeeded',null);await inquiryDoor.review((await h.state()).inquiries[0])
   const inquiryProof=(await h.state()).inquiries[0]
@@ -30,6 +40,9 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   await exec(cli,['import','--input',archive,'--yes'],{cwd:restored,env,maxBuffer:2e6})
   let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;assert.fail('Restored quotes must cause no external action')}})
   const cookie=await h.signIn(h.auth.OWNER_EMAIL),saved=await h.state(cookie)
+  const restoredHome = saved.direct.homes.find(row => row.propertyId === home.propertyId)
+  assert.equal(restoredHome.enabled, false, 'restoring preserves the existing direct-site pause')
+  assert.deepEqual(restoredHome.ratePlanner, overridden.ratePlanner, 'restore preserves the source, dates, USD values, revisions and overrides')
   assert.deepEqual(saved.propertyProfiles.find(p=>p.propertyId===saved.staffQuotes[0].propertyId).inventoryUnits,[a.id,b.id].sort());assert.equal(saved.staffQuotes.length,1);assert.equal(saved.staffQuotes[0].versions[0].price.totalCents,58300);assert.equal(saved.staffQuotes[0].versions[0].price.cancellationPolicy.retainedBps,5000)
   assert.equal((await h.send(path)).status,404,'old quote link cannot be accepted after restore');assert.equal(saved.bookings.filter(b=>b.status==='confirmed').length,0,'restored quote holds cannot block new inventory')
   const restoredInquiry=saved.inquiries.find(q=>q.id===inquiryProof.id)

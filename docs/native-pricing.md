@@ -11,15 +11,20 @@ current home revision and an active human manager or owner.
 
 In Direct bookings, open a home's **Nightly rate planner** and enter a source
 label. Upload a CSV with the header `date,rate_usd` and one row per night, such
-as `2030-06-15,185.50`. The review calendar shows the file name, upload date and
-planned and current base amounts. Set the USD floor and ceiling and enter individual overrides
-to resolve any flagged nights. Blank overrides restore the original CSV amount.
+as `2030-06-15,185.50`. Save it as UTF-8. Cabin refuses additional columns and
+names them in the error. The review calendar shows the file name, upload date,
+and planned and current base amounts. Set the USD floor and ceiling and enter
+individual overrides to resolve any flagged nights. Blank overrides restore the
+original CSV amount.
 
 When every amount is within the limits, approve and publish the draft. Direct
 quotes use the approved amounts for the listed nights and the home's seasonal
 or regular rates for other dates. A new publication replaces that home's
 previous plan. You can revise the published rates as a fresh draft. The current
-plan stays in effect while you review it.
+plan stays in effect while you review it. Activity records who published the
+exact draft revision and when. Scoped managers need the property's Finance and
+Reservations read grants to review the planner, and the grant for each action
+they perform.
 
 ### Price calculation
 

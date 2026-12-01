@@ -1,7 +1,8 @@
 import { decimalUnits } from '../direct/presentation'
 import { homes, saveHome } from '../direct/store'
 import { integer, need, newId, sha, text, type Actor } from '../model'
-import { date, parseCsv } from '../movein/providers/csv'
+import { date, key, parseCsv } from '../movein/providers/csv'
+import { requireAction, requireProperty } from '../permissions/policy'
 import { mutate } from '../storage'
 import { maxRateCents, rateFileLimit, rateIssue, type RatePlan } from './planner'
 
@@ -19,8 +20,10 @@ function importNights(file: { name: string; text: string }): RatePlan['nights'] 
   } catch (error) {
     need(false, error instanceof Error ? error.message : 'Could not read rate CSV')
   }
-  need(table.columns.length === 2 && table.columns.map(c => c.toLowerCase()).join(',') === 'date,rate_usd',
-    'Use the CSV header date,rate_usd')
+  const columns = table.columns.map(key)
+  const unsupported = table.columns.filter((_, i) => !['date', 'rate_usd'].includes(columns[i]))
+  need(!unsupported.length, 'Unsupported CSV columns: ' + unsupported.join(', ') + '. Use date and rate_usd only.')
+  need(columns.length === 2, 'Include both CSV columns: date and rate_usd')
   need(table.rows.length > 0 && table.rows.length <= maxNights, `Upload between 1 and ${maxNights} dated nightly rates`)
   const nights: RatePlan['nights'] = {}
   for (const row of table.rows) {
@@ -36,8 +39,11 @@ function importNights(file: { name: string; text: string }): RatePlan['nights'] 
 
 export function plannerCommand(db: D1Database, actor: Actor, name: string, input: Record<string, unknown>) {
   need((actor.role === 'owner' || actor.role === 'manager') && !actor.isAgent, 'Human manager access required', 403)
+  requireAction(actor, 'finance:read')
+  requireAction(actor, 'reservations:read')
   return mutate(db, actor, name, async c => {
     const propertyId = text(input.propertyId, 'property ID')
+    requireProperty(actor, propertyId)
     const home = (await homes(db)).find(h => h.propertyId === propertyId)
     need(home, 'Save this home’s booking settings first', 404)
     need(home.revision === input.revision, 'This home changed. Reload and review its rates.', 409)
@@ -99,7 +105,10 @@ export function plannerCommand(db: D1Database, actor: Actor, name: string, input
       }
     }
 
-    saveHome(c, home)
+    saveHome(c, home, {
+      revision: planner.draft?.revision ?? planner.published!.revision,
+      result: planner.draft ? 'draft' : 'approved',
+    })
     return { propertyId, revision: home.revision, ratePlanner: planner }
   })
 }

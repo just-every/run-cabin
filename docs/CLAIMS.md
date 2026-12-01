@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:PRICE-001:start -->
 PRICE-001 · Revenue planner and dynamic pricing connections · partial.
 
-Evidence: `src/cabin/pricing/`; `tests/direct.test.mjs` — “nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes” through `tests/rate-planner.mjs` (property calendar, source review, floor and ceiling conflicts, approved overrides and unchanged signed prices); `tests/quotes-browser.test.mjs` (file upload, phone and desktop calendar layout, and publication); `docs/native-pricing.md`.
+Evidence: `src/cabin/pricing/`; `tests/direct.test.mjs` — “nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes” through `tests/rate-planner.mjs` (property-scoped access, CSV source and field validation, floor and ceiling conflicts, exact audited approval, and unchanged signed prices); `tests/quotes-browser.test.mjs` (file upload, phone and desktop calendar layout, and publication); `tests/quotes-archive.test.mjs` (draft and published plan survive restore); `docs/native-pricing.md`.
 
 Remaining: Live PriceLabs, Wheelhouse and Beyond adapters, stay restriction imports, stale feed alerts and acknowledged OTA publication remain open.
 <!-- contract-status:PRICE-001:end -->

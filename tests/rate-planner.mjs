@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { harness } from './harness.mjs'
 import { pricingHome } from './pricing-support.mjs'
 
@@ -48,6 +49,20 @@ export async function ratePlannerJourney() {
     })
     await h.cmd('member.invite', { id: manager.id })
     const managerCookie = await h.signIn(manager.email)
+    const reviewer = await h.cmd('member.save', {
+      name: 'Rate Planner Reviewer', email: 'rate-planner-reviewer@stay.example',
+      pmsRole: 'manager', propertyIds: [p.property.id], active: true,
+      actions: ['finance:read', 'reservations:read'],
+    })
+    await h.cmd('member.invite', { id: reviewer.id })
+    const reviewerCookie = await h.signIn(reviewer.email)
+    const unscopedPricing = await h.cmd('member.save', {
+      name: 'Reservation Reader', email: 'planner-reservation-reader@stay.example',
+      pmsRole: 'manager', propertyIds: [p.property.id], active: true,
+      actions: ['reservations:read', 'direct.planner.upload'],
+    })
+    await h.cmd('member.invite', { id: unscopedPricing.id })
+    const reservationCookie = await h.signIn(unscopedPricing.email)
     const cleaner = await h.person('RatePlannerCleaner')
     const ref = () => ({
       propertyId: p.property.id, revision: p.home.revision, draftRevision: p.home.ratePlanner?.draft?.revision ?? '',
@@ -57,7 +72,7 @@ export async function ratePlannerJourney() {
       await p.refresh()
       return result
     }
-    const post = async (action, fields, upload) => {
+    const post = async (action, fields, upload, expectedError) => {
       const body = upload ? new FormData() : new URLSearchParams()
       for (const [key, value] of Object.entries({ ...ref(), ...fields })) body.set(key, value)
       if (upload) body.set('rateFile', new File([upload], 'forecast.csv', { type: 'text/csv' }))
@@ -69,7 +84,9 @@ export async function ratePlannerJourney() {
       })
       const page = await response.text()
       assert.equal(response.status, 200, page)
-      assert.equal(page.match(/role="alert">([^<]+)/)?.[1], undefined, 'planner form showed an error')
+      const error = page.match(/role="alert">([^<]+)/)?.[1]
+      if (expectedError) assert.match(error ?? '', expectedError)
+      else assert.equal(error, undefined, 'planner form showed an error')
       await p.refresh()
       return page
     }
@@ -97,6 +114,8 @@ export async function ratePlannerJourney() {
     const csv = '\uFEFFdate,rate_usd\r\n"2030-02-01","99.50"\r\n2030-02-02,310\r\n2030-02-03,220.25\r\n2030-02-10,240\r\n'
     const source = { sourceLabel: 'Synthetic <market> forecast', fileName: 'forecast.csv', csv }
     await command('upload', source, 403, cleaner.cookie)
+    await command('upload', source, 403, reviewerCookie)
+    await command('upload', source, 403, reservationCookie)
     await command('upload', { ...source, propertyId: other.id, revision: otherHome.revision }, 404)
     assert.deepEqual((await h.state(managerCookie)).direct.homes.map(home => home.propertyId), [p.property.id])
     await command('upload', source, 401, '')
@@ -104,13 +123,24 @@ export async function ratePlannerJourney() {
       ['date,rate_usd\n2030-02-29,120', /valid date/],
       ['date,rate_usd\n2030-02-01,120\n2030-02-01,120', /duplicate date/],
       ['date,rate_usd\n2030-02-01,120.999', /two decimal places/],
+      ['date,rate_usd,min_stay,currency\n2030-02-01,120,3,USD', /Unsupported CSV columns: min_stay, currency/],
+      ['date,rate_usd\n2030-02-01,120,GBP', /Expected 2 CSV fields; found 3/],
     ]) assert.match((await command('upload', { ...source, csv }, 400)).error, error)
+    await post('upload', { sourceLabel: source.sourceLabel, csv }, csv, /rate file field only/)
+    await post('upload', { sourceLabel: source.sourceLabel }, new Uint8Array([0xff]), /UTF-8 CSV/)
+    assert.equal(p.home.ratePlanner, undefined)
 
     let page = await post('upload', { sourceLabel: source.sourceLabel }, csv)
+    assert.equal(p.home.ratePlanner.draft.source.sha256, createHash('sha256').update(csv).digest('hex'))
     assert.match(page, /Nightly rate planner/)
     assert.match(page, /Synthetic &lt;market&gt; forecast · forecast\.csv/)
     assert.match(page, /aria-label="February 2030 rates"/)
     assert.match(page, /datetime="2030-02-01">1<\/time><strong>\$99\.50/)
+    const reviewPage = await h.send('/app/direct', undefined, reviewerCookie)
+    assert.equal(reviewPage.status, 200)
+    assert.match(reviewPage.text, /Review draft rates/)
+    assert.doesNotMatch(reviewPage.text, /(?:Approve and publish|Save plan limits|Save nightly override|Replace draft with CSV)/)
+    assert.equal((await h.state(reservationCookie)).direct.homes[0].ratePlanner, undefined)
     assert.deepEqual(await quote(), baseline)
 
     const uploadRevision = p.home.ratePlanner.draft.revision
@@ -130,8 +160,11 @@ export async function ratePlannerJourney() {
     assert.match(page, /Approve and publish rates/)
     assert.deepEqual(await quote(), baseline)
     await command('publish', {}, 400)
+    await command('publish', { confirm: 'yes' }, 403, reviewerCookie)
 
+    const approvedRef = ref()
     page = await post('publish', { confirm: 'yes' })
+    await command('publish', { ...approvedRef, confirm: 'yes' }, 409)
     assert.match(page, /Published direct rates/)
     assert.equal(p.home.ratePlanner.draft, undefined)
     const published = await quote()
@@ -144,6 +177,14 @@ export async function ratePlannerJourney() {
     assert.ok(published.quote.pricing.nights[3].rateId, 'dates outside the plan retain their native dated rate')
     assert.equal((await quote(otherHome.slug)).quote.rentCents, 4 * 18001)
     assert.doesNotMatch(JSON.stringify(published), /forecast/)
+    const activity = await h.send('/api/cabin/activity?action=direct.planner.publish&property=' + p.property.id, undefined, h.owner)
+    assert.equal(activity.status, 200)
+    const managerActor = (await h.state(managerCookie)).actor
+    assert.deepEqual(activity.value.events.map(({ sourceRevision, result, actorId, propertyId, at }) =>
+      ({ sourceRevision, result, actorId, propertyId, at })), [{
+      sourceRevision: approvedRef.draftRevision, result: 'approved', actorId: managerActor.id,
+      propertyId: p.property.id, at: p.home.ratePlanner.published.publishedAt,
+    }])
 
     const stale = await h.send('/book/synthetic-cabin/checkout', { ...dates, homeRevision: baseline.homeRevision })
     assert.equal(stale.status, 409, stale.text)
