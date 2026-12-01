@@ -6184,11 +6184,11 @@
       "executable": false
     },
     "tests/agent-prompts.test.mjs": {
-      "sha256": "63f15b1b5fb69cd44b281a659db37e0e4419b13e2899ddc1dd0bb494734296da",
+      "sha256": "9b9252a8d1d77a82d83bab8aa972fed5248402e99db858c0924bb7fc50b2d12b",
       "executable": false
     },
     "tests/agent-resources.test.mjs": {
-      "sha256": "febdb76aa043e6f015d4ae9b79b8bd30587c4b3ff9eebbd857bac04744f140f5",
+      "sha256": "73b425846662196711ecc0ca59bfe90b9f5524ee5c2e42ae3ec611df7eb13be9",
       "executable": false
     },
     "tests/agent-sponsor-admission.test.mjs": {
