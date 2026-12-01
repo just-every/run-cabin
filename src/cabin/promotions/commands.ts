@@ -1,21 +1,19 @@
 import { promotionInput } from './input'
 import type { Bindings } from '../../auth.server'
-import { type Actor,type Context,manager,owner,need,text,integer,newId,sha,exact } from '../model'
+import { type Actor,type Context,manager,owner,need,text,integer,newId,exact } from '../model'
 import { mutate,assertLive } from '../storage'
-import { seal,unseal } from '../seal'
+import { unseal } from '../seal'
 import { day } from '../direct/rules'
-import { homeSettings } from '../homes'
-import { instant } from '../clock'
-import { allocationTerms } from '../properties/terms'
-import { offers,offer,policy,promotionRows,savePromotion,publicOffer } from './store'
-import { guestEligibility,couponPrice,allocation,eligible } from './eligibility'
+import { offer,policy,promotionRows,savePromotion,publicOffer } from './store'
+import { eligible } from './eligibility'
+import { prepareDraft,saveDraft } from './draft'
+import { approveGapRecommendation } from './recommendations'
 import { holdNights,releaseHold,refundDue } from './inventory'
 import { reconcilePromotion,refundPromotion } from './payments'
 import { restoreOriginal,contractRefundBridge } from './settlement'
-import type { PromotionPolicy,PromotionOffer,PromotionBooking } from './types'
+import { approveGapAction,type PromotionPolicy } from './types'
 
 const money=(v:unknown,label:string)=>integer(Number(v??0),label,0,100_000_000)
-const time=(v:unknown)=>{const t=text(v,'access time',5);need(/^([01]\d|2[0-3]):[0-5]\d$/.test(t),'Use an HH:MM access time');return t}
 async function configure(c:Context,p:Record<string,unknown>){
  owner(c.actor);const propertyId=text(p.propertyId,'home');need(c.data.properties.some(home=>home.id===propertyId),'Home not found',404)
  const old=(await promotionRows<PromotionPolicy>(c.db,'promotionPolicies')).find(p=>p.propertyId===propertyId);if(old)exact(old,p.revision)
@@ -28,23 +26,11 @@ async function configure(c:Context,p:Record<string,unknown>){
  savePromotion(c,'promotionPolicies',row);return row
 }
 async function create(c:Context,p:Record<string,unknown>,env:Bindings){
- const b=c.data.bookings.find(b=>b.id===p.bookingId) as PromotionBooking|undefined;need(b,'Original stay not found',404);exact(b,p.bookingRevision)
+ const b=c.data.bookings.find(b=>b.id===p.bookingId);need(b,'Original stay not found',404);exact(b,p.bookingRevision)
  need(b.lifecycle?.price,'Review and price the original reservation before issuing a supplement',409)
- const policyRow=await policy(c,b.propertyId),guest=guestEligibility(c,b),kind=text(p.kind,'offer type') as PromotionOffer['kind'];need(['gap','early','late','extra'].includes(kind),'Choose gap, early, late or extra')
- const s=homeSettings(c,b.propertyId),original={start:b.start,end:b.end,arrivalTime:b.arrivalTime,departureTime:b.departureTime},target={...original}
- if(kind==='gap'){target.end=day(p.end);need(target.end>b.end&&(Date.parse(target.end)-Date.parse(b.end))/86400000<=14,'Extend the existing checkout by 1 to 14 nights')}
- if(kind==='early'){target.arrivalTime=time(p.time);need(target.arrivalTime<(b.arrivalTime??s.checkInTime),'Early arrival must precede the current arrival')}
- if(kind==='late'){target.departureTime=time(p.time);need(target.departureTime>(b.departureTime??s.checkOutTime),'Late checkout must follow the current checkout')}
- const serviceAt=instant(`${kind==='early'?b.start:b.end}T${kind==='early'?target.arrivalTime:b.departureTime??s.checkOutTime}`,s.timeZone)
- need(serviceAt>Date.parse(c.now),'The offered service must be in the future',409)
- const expiresAt=new Date(String(p.expiresAt)).toISOString();need(Date.parse(expiresAt)>Date.parse(c.now)+31*60000&&Date.parse(expiresAt)<=Math.min(serviceAt,Date.parse(c.now)+14*86400000),'Expire the offer before service starts, within 14 days and at least 31 minutes from now')
- const baseCents=money(p.baseCents,'supplement price'),costCents=money(p.costCents,'incremental service cost'),coupon=p.coupon?text(p.coupon,'coupon',40).toUpperCase():undefined,discountCents=couponPrice(c,policyRow,b,coupon,baseCents),taxCents=Math.round((baseCents-discountCents)*policyRow.taxBps/10000),amountCents=baseCents-discountCents+taxCents
- need(amountCents>=50,'The paid supplement must total at least USD 0.50')
- const split=allocation(c,b,baseCents-discountCents,taxCents,costCents,policyRow),token=newId()+newId(),title=text(p.title,'offer title',160)
- const quantity=integer(Number(p.quantity??1),'extra quantity',1,1000)
- const terms=`${title}. ${kind==='gap'?`Stay extended to ${target.end}`:kind==='early'?`Check in ${target.start} at ${target.arrivalTime}`:kind==='late'?`Check out ${target.end} at ${target.departureTime}`:`Extra for your existing stay; quantity ${quantity}`}. USD ${(amountCents/100).toFixed(2)} including USD ${(taxCents/100).toFixed(2)} tax${discountCents?` and USD ${(discountCents/100).toFixed(2)} coupon discount`:''}. Cancel before ${new Date(serviceAt-policyRow.refundDeadlineHours*3600000).toISOString()} for a full refund; after that ${policyRow.refundRetainedBps/100}% is retained. ${text(p.description,'service terms',2000)}`
- const o:PromotionOffer={id:newId(),revision:newId(),propertyId:b.propertyId,bookingId:b.id,bookingRevision:b.revision,policyRevision:policyRow.revision,kind,title,status:'draft',createdAt:c.now,createdBy:c.actor.id,expiresAt,tokenHash:await sha(token),tokenSealed:await seal(env.SESSION_SECRET,'promotion-offer',token),...guest,managementRevision:JSON.stringify(allocationTerms(c.data,b)),original,target,baseCents,discountCents,taxCents,amountCents,costCents,parts:split.parts,netCents:split.netCents,terms,coupon,quantity,refundRetainedBps:policyRow.refundRetainedBps,refundDeadlineAt:new Date(serviceAt-policyRow.refundDeadlineHours*3600000).toISOString()}
- await eligible(c,o);(await offers(c)).push(o);savePromotion(c,'promotionOffers',o);return {...publicOffer(o),url:env.AUTH_ORIGIN+'/offers/'+token}
+ const policyRow=await policy(c,b.propertyId),draft=prepareDraft(c,b,policyRow,p)
+ await eligible(c,draft,policyRow)
+ return saveDraft(c,draft,env)
 }
 export async function promotionCommand(env:Bindings,actor:Actor,name:string,p:Record<string,unknown>){
  if(!name.startsWith('promotion.'))return undefined
@@ -56,6 +42,7 @@ export async function promotionCommand(env:Bindings,actor:Actor,name:string,p:Re
  return mutate(env.DB,actor,name,async c=>{
   if(name==='promotion.configure')return configure(c,p)
   if(name==='promotion.create')return create(c,p,env)
+  if(name===approveGapAction)return approveGapRecommendation(c,p,env)
   const o=await offer(c,p.id);exact(o,p.revision)
   if(name==='promotion.send'){
    need(o.status==='draft'&&p.confirm==='yes','Review and approve this exact offer before sending',409);await eligible(c,o);holdNights(c,o)
