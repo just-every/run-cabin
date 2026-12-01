@@ -6356,7 +6356,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "ce5d1ebcb16516f4d94c839a052721917569c08416d3ff3dfd0bad26ceb3b93d",
+      "sha256": "bba74993a2b6148e7e93f7525c8a1e5bf0036d5b79a6695e0ad0d94387676049",
       "executable": false
     },
     "tests/ach-probe.mjs": {
