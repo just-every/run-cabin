@@ -18,7 +18,7 @@ test('MESSAGE-001: reservation email attachments download once with exact bytes 
   const h = await harness({ now: '2026-10-24T16:00:00Z' })
   try {
     const photo = await readFile('tests/fixtures/checklist.png')
-    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\r\n%'), Buffer.from([0x80, 0xff, 0x00]), Buffer.from('\r\n%%EOF\r\n')])
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\r\n%'), Buffer.alloc(1_100_000, 0xa5), Buffer.from([0x80, 0xff, 0x00]), Buffer.from('\r\n%%EOF\r\n')])
     const saveHome = name => h.cmd('property.save', { name, ownerName: 'Morgan', ownerEmail: 'morgan@stay.example', commissionBps: 1500 })
     const home = await saveHome('Fernwood Cabin'), other = await saveHome('Spruce Cabin')
     const reserve = (start, end) => h.cmd('reservation.request', { propertyId: home.id, channel: 'direct', guestName: 'Ana Ruiz', guestEmail: 'ana@guest.example', start, end })
@@ -49,8 +49,7 @@ test('MESSAGE-001: reservation email attachments download once with exact bytes 
       const r = await h.mf.dispatchFetch(`${h.origin}/cdn-cgi/local/email?from=ana%40guest.example&to=${encodeURIComponent(INBOX)}`, { method: 'POST', body })
       assert.equal(r.status, 200, await r.text())
     }
-    await receive(raw)
-    await receive(raw)
+    await Promise.all([receive(raw), receive(raw)])
     await h.restart()
     const messages = (await h.state()).messages.filter(m => m.direction === 'in' && m.subject === 'Cottage directions')
     assert.deepEqual(messages.map(m => m.bookingId), [stay.bookingId])
@@ -92,6 +91,8 @@ test('MESSAGE-001: reservation email attachments download once with exact bytes 
     assert.doesNotMatch(erasedPage.text, /porch\.png|map\.pdf/)
     await reserve('2026-11-18', '2026-11-20')
     await receive(raw)
+    assert.ok(!(await h.state()).messages.some(m => m.subject === 'Cottage directions'))
+    await receive(raw.replace('attachments@guest.example', 'new-attachments@guest.example'))
     assert.equal((await h.db.prepare('SELECT count(*) AS count FROM cb_message_attachments').first()).count, 0)
   } finally { await h.close() }
 })

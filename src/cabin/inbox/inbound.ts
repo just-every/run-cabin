@@ -49,9 +49,13 @@ export async function receiveGuestInContext(c:Context,env:Bindings,m:Incoming,{a
 }
 export async function receiveGuest(env: Bindings, m: Incoming) {
  const ai = !!(await aiKey(env, inboxSettings(await load(env.DB))))
- const row = await mutate(env.DB, INBOX_SYSTEM, 'message.received', async c => {
-  return receiveGuestInContext(c,env,m,{ai})
- })
+ const save = () => mutate(env.DB, INBOX_SYSTEM, 'message.received', c => receiveGuestInContext(c,env,m,{ai}))
+ let row: GuestMessage
+ try { row = await save() } catch (error) {
+  // If another delivery committed first, re-read the replay identity before writing.
+  if (!m.attachments?.length || (error as {status?: number}).status !== 409) throw error
+  row = await save()
+ }
  // Urgent named-host notices must leave before any unrelated AI draft can block.
  await deliverNotices(env)
  await finishDrafts(env)
@@ -75,7 +79,8 @@ export async function receiveEmail(env: Bindings, recipients: string[], raw: Uin
  const email = replyAddress(raw, parsed.from)
  if (!email) return { refused: 'No sender address' }
  const body = parsed.text?.trim() || (parsed.html ? stripHtml(parsed.html) : '')
- const providerId = !parsed.messageId && parsed.attachments.length ? 'email:' + await sha(raw) : null
+ // Erasure clears the original Message-ID. Keep a digest so its replay stays a replay.
+ const providerId = parsed.attachments.length ? 'email:' + await sha(parsed.messageId ?? raw) : null
  return { message: await receiveGuest(env, { channel: 'email', email, subject: parsed.subject ?? '', text: freshText(body || '(no text)'), headerId: parsed.messageId, providerId, attachments: parsed.attachments }) }
 }
 /** Cloudflare Email Routing delivers the inbox address here. */

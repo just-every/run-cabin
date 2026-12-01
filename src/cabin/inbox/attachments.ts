@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer'
 import { manager, need, newId, query, sha, type Actor, type Context, type GuestMessage } from '../model'
 import { permitsProperty } from '../permissions/policy'
 import { authority } from '../storage'
@@ -37,7 +36,7 @@ export async function downloadMessageAttachment(db: D1Database, actor: Actor, id
  const a = authority(actor)
  const file = await db.prepare(`
   SELECT json_extract(part.value,'$.name') AS name, json_extract(part.value,'$.mimeType') AS mimeType,
-   hex(f.bytes) AS hexBytes
+   f.bytes
   FROM cb_message_attachments f
   JOIN cb_records m ON m.id=f.message_id AND m.kind='messages'
   JOIN cb_records b ON b.id=json_extract(m.data,'$.bookingId') AND b.kind='bookings'
@@ -48,13 +47,13 @@ export async function downloadMessageAttachment(db: D1Database, actor: Actor, id
    AND json_extract(b.data,'$.guestErasedAt') IS NULL
    AND ${a.sql}
  `).bind(id, JSON.stringify(actor.scope?.propertyIds ?? []), Number(permitsProperty(actor, '*')), ...a.params)
-  .first<{ name: string; mimeType: string; hexBytes: string }>()
+  .first<{ name: string; mimeType: string; bytes: number[] }>()
  need(file, 'Attachment not found', 404)
  const extension = extensions.get(file.mimeType)
  need(extension, 'Attachment not found', 404)
  const filename = encodeURIComponent(file.name).replace(/['()*]/g, ch => '%' + ch.charCodeAt(0).toString(16))
  return {
-  bytes: Uint8Array.from(Buffer.from(file.hexBytes, 'hex')).buffer,
+  bytes: Uint8Array.from(file.bytes).buffer,
   mimeType: file.mimeType,
   disposition: `attachment; filename="attachment.${extension}"; filename*=UTF-8''${filename}`,
  }

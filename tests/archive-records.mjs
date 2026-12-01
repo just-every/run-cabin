@@ -59,7 +59,14 @@ export async function populateArchive(h,p,cleaner) {
  const booking=await h.cmd('reservation.request',{propertyId:p.id,channel:'direct',guestName:'Megan Ortiz',start:day(10),end:day(13)})
  await h.cmd('booking.details',{id:booking.bookingId,revision:(await h.accessState()).bookings.find(row=>row.id===booking.bookingId).revision,guestName:'Megan Ortiz',guestEmail:'megan@stay.example'})
  await h.cmd('inbox.address',{address:'guests@stay.example',revision:''})
- await h.cmd('inbox.try',{source:'From: Megan <megan@stay.example>\r\nTo: guests@stay.example\r\nSubject: Parking\r\nMessage-ID: <archive@stay.example>\r\nContent-Type: text/plain\r\n\r\nWhere can I park?'})
+ const attachment=await readFile('tests/fixtures/checklist.png')
+ const email=await h.cmd('inbox.try',{source:[
+  'From: Megan <megan@stay.example>', 'To: guests@stay.example', 'Subject: Parking', 'Message-ID: <archive@stay.example>',
+  'Content-Type: multipart/mixed; boundary=car', '', '--car', 'Content-Type: text/plain', '', 'Where can I park?',
+  '--car', 'Content-Type: image/png', 'Content-Disposition: attachment; filename="car.png"',
+  'Content-Transfer-Encoding: base64', '', attachment.toString('base64'), '--car--',
+ ].join('\r\n')})
+ const attachmentId=email.message.attachments[0].id
  await h.cmd('direct.stripe.save',{mode:'test',key:['sk','test','synthetic-cabin-1'.replaceAll('-','')].join('_')})
  const cfg=await h.cmd('direct.configure',{propertyId:p.id,enabled:true,slug:'archive-home',description:'Lake Loft for the next stay.',nightlyCents:18000,cleaningCents:7500,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'State lodging tax',taxBps:900,countyTaxLabel:'County lodging tax',countyTaxBps:0,agreement:'No smoking. Quiet hours after 10 pm.',requireIdentity:false})
  const checkout=await h.send('/book/archive-home/checkout',{start:day(20),end:day(23),guests:2,homeRevision:cfg.revision,guestName:'Jordan Reyes',email:'jordan@stay.example',signature:'Jordan Reyes',consent:'yes'})
@@ -80,7 +87,7 @@ export async function populateArchive(h,p,cleaner) {
  const journals=(await h.db.prepare('SELECT data FROM cb_ledger_journals ORDER BY id').all()).results.map(r=>r.data)
  const signed=(await h.db.prepare('SELECT data FROM cb_direct_stays').first()).data
  const channelAgent=await populateChannelArchive(h,p)
- return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent}
+ return {qbo,financialCase,bank,attachmentId,attachment,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent}
 }
 export async function checkRestored(h,owner,proof) {
  await checkExceptionArchive(h,owner,proof.financialCase)
@@ -89,6 +96,9 @@ export async function checkRestored(h,owner,proof) {
  assert.equal((await h.db.prepare('SELECT COUNT(*) n FROM cb_provider_security').first()).n,0,'provider credentials and grants stay installation-local')
  for(const table of ['cb_guest_challenges','cb_guest_sessions','cb_guest_limits'])assert.equal((await h.db.prepare('SELECT count(*) AS n FROM '+table).first()).n,0,'guest authentication is never restored')
  assert.equal((await h.send('/stay/'+proof.portal.token,undefined,proof.portal.cookie)).status,404)
+ const attachment=await h.mf.dispatchFetch(h.origin+'/api/cabin/inbox/attachments/'+proof.attachmentId,{headers:{cookie:owner}})
+ assert.equal(attachment.status,200)
+ assert.deepEqual(Buffer.from(await attachment.arrayBuffer()),proof.attachment)
  const guideFile=await h.db.prepare('SELECT hex(bytes) AS bytes,sha256 FROM cb_guest_guide_files WHERE id=?').bind(proof.portal.file.id).first();assert.equal(Buffer.from(guideFile.bytes,'hex').toString(),proof.portal.guideBytes);assert.equal(guideFile.sha256,proof.portal.file.sha256)
  const collection=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(proof.collectionId).first()).data);assert.equal(collection.restored,true);assert.equal(collection.status,'paused');assert.equal(collection.customerId,undefined);assert.equal(collection.paymentMethod,undefined);assert.equal(collection.setup,undefined)
  let s=await h.accessState(owner)
