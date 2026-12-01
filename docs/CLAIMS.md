@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:GUEST-003:start -->
+GUEST-003 · Reviews and consented repeat-guest marketing · partial.
+
+Evidence: `src/cabin/inbox/deliver.ts`; `src/cabin/guests/feedback.ts`; `src/cabin/issues/records.ts`; `tests/lifecycle.test.mjs`; `docs/lifecycle-messages.md`.
+
+Remaining: The post-checkout review request includes a private, stay-specific feedback link that expires in 14 days. Ratings of 1 or 2 out of 5 open one case assigned to the responsible host in Stay Recovery. Local mail and HTTP tests cover delivery, repeated submissions and expiry. Public channel review tracking and responses, consented Mailchimp sync and campaign attribution, and separately scheduled thank-you messages remain.
+<!-- contract-status:GUEST-003:end -->

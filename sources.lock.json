@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "4c85c20b47da37ed9dd8313863f304a19d4a35b319e7711e6d55af7273ea5c71",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "d1dda56e4d14e128f046fa9b1e54b427079788bdd774aa6c68d7f8d0d4d3fee5",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "102ffda372de0d9517ca0ee579ace627a94eb4b9ba0c27c72b612911fc75d009",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/lifecycle-messages.md": {
-      "sha256": "c6028d91299ba10b97607175cd47e8ae68bacee0dbabbda26b464471924ed647",
+      "sha256": "227e1fafe932c862f2d8fd2c6284816be3ee6bd3d78875864d064855c1f78a06",
       "executable": false
     },
     "docs/lock-sandbox.md": {
