@@ -47,6 +47,12 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+On Linux containers whose PID 1 leaves orphaned processes in the process
+table, setup can stop at “Your application is running locally” while cleaning
+up its temporary Worker. If the process table shows an orphaned `workerd` in
+state `Z`, retry from the checkout under a process reaper such as
+`tini -s -- rer dev --foreground`. The retry keeps the saved owner and records.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

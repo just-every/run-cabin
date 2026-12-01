@@ -37,5 +37,15 @@ export const commandAdapter = createCommandAdapter(localLifecycle, {
  // scans for the dev layer.
  devIdentity: { entry: 'src/server.dev.ts', output: ['dist'] },
  localOnlyKeys: ['RER_DEV_ORIGIN', 'RER_DEV_IDENTITY'],
- product: model.product.name, input: { names: { email: 'OWNER_EMAIL', name: 'displayName' }, async defaults(root) { const { readFile } = await import('node:fs/promises'); const branding = JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8')); return { APP_NAME: branding.name, PRIMARY_COLOR: branding.primaryColor }; } },
+ product: model.product.name,
+ input: {
+  names: { email: 'OWNER_EMAIL', name: 'displayName' },
+  async defaults(root) {
+   const { readFile } = await import('node:fs/promises');
+   const branding = JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8'));
+   // A resumed setup may have runtime bindings before it has saved installer answers.
+   // "development" is a runtime provider, while "later" is the manifest choice.
+   return { APP_NAME: branding.name, PRIMARY_COLOR: branding.primaryColor, MAIL_PROVIDER: 'later' };
+  },
+ },
 });

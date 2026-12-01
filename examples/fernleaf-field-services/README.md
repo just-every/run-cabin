@@ -17,8 +17,10 @@ node scripts/edition-authoring/cli.mjs check
 rer dev
 ```
 
-Finish setup through the private link RER prints. In **Move in**, paste
-`sites.csv` under the property-register import, review and approve. In **Direct
+Finish setup through the private link RER prints. If the container stalls during
+setup, see [local launch recovery](../../RUN-LOCALLY.md#launch-with-one-command).
+In **Move in**, paste `sites.csv` under the property-register import, review and
+approve. In **Direct
 bookings → Your booking website**, enter the brand, welcome introduction, search
 description, and optional page from `customer-site.json`. Save and open `/book`
 and `/book/pages/site-access` locally. The existing website editor stores this copy in

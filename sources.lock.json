@@ -424,7 +424,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "35a2225bee28a5f55cf7c30887dd92f3b0917304635461defbbddd15b0ced3c0",
+      "sha256": "d97038cb02b349973edf3e833c48f5aec78c00444454cecbcfa3fdffd63ea4c9",
       "executable": false
     },
     "examples/fernleaf-field-services/sites.csv": {
@@ -1056,7 +1056,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "aecbb1aa8c14de8ef0f66ee4e89e5dfb49e677d79082d52e82aad0dec26a37d8",
+      "sha256": "42f25e51365492b691efe80fc68c5306c574c1e777111dbcdd204a98849d4d67",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -1840,7 +1840,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "6e2f5dc0cd529837f20ba91568f4c3aed126cd4c9a6826d4a724ef54373000cb",
+      "sha256": "dd5b86cde5885e997b30d11c4e51e180b3b52e3e2f4ff7def1885410db80f25f",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
