@@ -72,7 +72,23 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const feedbackCase = feedbackState.recoveries.find(row => row.bookingId === feedbackStay.bookingId && row.issue?.source === 'feedback')
     assert.equal(review.feedback.comment, 'One lamp was broken.')
     assert.ok(feedbackCase)
-    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
+    const profile=await h.cmd('property.profile',{
+      propertyId:p.id, homeRevision:(await h.state()).homeSettings.find(row=>row.propertyId===p.id)?.revision,
+      address:'18 Lake Road, Portland, Maine', timeZone:'America/New_York',
+      occupancyLimit:4, amenities:['Lake access'], houseRules:'Quiet after 10 pm', listingIds:{airbnb:'AIR-ARCHIVE'},
+      photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}],
+    })
+    await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],
+      listings:[{propertyId:p.id,description:'Shared archive description',photoIds:[profile.photos[0].id]}]})
+    const originalPreview=await h.cmd('listing.prepare',{propertyId:p.id})
+    await h.cmd('listing.approve',{propertyId:p.id,revision:originalPreview.revision})
+    await h.cmd('listing.override',{propertyId:p.id,revision:(await h.db.prepare("SELECT revision FROM cb_records WHERE kind='listingReviews'").first()).revision,channel:'airbnb',description:'Archived channel override'})
+    const listing=await h.cmd('listing.prepare',{propertyId:p.id})
+    await h.cmd('listing.approve',{propertyId:p.id,revision:listing.revision})
+    const listingPath=`/api/cabin/listing-reviews/${p.id}/${listing.revision}/airbnb.json`
+    const download=await h.send(listingPath,undefined,h.owner)
+    assert.equal(download.status,200)
+    assert.equal(download.value.description,'Archived channel override')
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
     const manager=await h.cmd('member.save',{name:'Archive Manager',email:'archive-manager@stay.example',pmsRole:'manager',propertyIds:[p.id],actions:['reservations:read','reservation.create'],active:true})
@@ -131,7 +147,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const corrupt=join(temporary,'corrupt.rer');await writeFile(corrupt,bytes.replace('Temporary property','Changed property'),{mode:0o600})
     // Checksum damage is a transfer failure (1); restore policy conflicts remain 4.
     await command(erased,['import','--input',corrupt,'--yes'],1)
-    h=await harness({root:source,...identity});await erase(h,{entity:'property',id:p.id,revision:p.revision},await h.signIn(h.auth.OWNER_EMAIL));await h.close();h=null
+    h=await harness({root:source,...identity})
+    const eraser=await h.signIn(h.auth.OWNER_EMAIL)
+    await erase(h,{entity:'property',id:p.id,revision:p.revision},eraser)
+    assert.equal((await h.send(listingPath,undefined,eraser)).status,404)
+    assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM cb_records WHERE kind='listingReviews'").first()).n,0)
+    assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM cb_approvals WHERE kind='listing'").first()).n,0)
+    await h.close();h=null
     await command(source,['export','--output',later])
     await command(erased,['import','--input',old,'--journal',later,'--yes'],4)
     await command(erased,['import','--input',later,'--yes'])

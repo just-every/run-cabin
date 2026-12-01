@@ -57,6 +57,7 @@ import { statementCsv } from './statements'
 import { importCommand } from './movein'
 import { principal,credentialCommand } from './credentials'
 import { channelCommand } from './channels'
+import { listingCommand, listingDownload, listingPage, listingPhoto } from './listings/review'
 import { icalExportResponse } from './ical-export'
 import { settle } from './settle'
 import { guestStayResponse } from './guest'
@@ -75,13 +76,14 @@ import { downloadMessageAttachment } from './inbox/attachments'
 import { smsResponse } from './inbox/sms'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
-const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/direct/rates','/app/books','/app/taxes','/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/recovery','/app/recovery/setup','/app/signin'])
+const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/direct/rates','/app/books','/app/taxes','/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/listing-reviews','/app/recovery','/app/recovery/setup','/app/signin'])
 const AGENT_COMMANDS=['calendar.prepare','turnover.prepare','statement.prepare']
 async function execute(request:Request,env:Bindings,who:Actor,name:string,input:Record<string,unknown>){
  if(name==='rentalOwner.perform')name='rentalOwner.'+String(input.action??'')
  await commandScope(env.DB,who,name,input)
  if(name.startsWith('rentalOwner.'))return ownerAction(env,who.email,name.slice('rentalOwner.'.length),input,who)
  if(who.isAgent)need(AGENT_COMMANDS.includes(name),'Agents may only prepare drafts. Human approval is required.',403)
+ if(name.startsWith('listing.'))return listingCommand(env.DB,who,name,input)
  if(name==='question.ask')return answerQuestion(env.DB,{actor:who},input)
  if(name==='reservationApi.issue'||name==='reservationApi.revoke')return reservationApiCredentialCommand(env.DB,who,name,input)
  if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
@@ -243,6 +245,10 @@ async function signInSettings(request:Request,env:Bindings){
  const r=await authResponse(new Request(new URL('/auth/settings/identity',request.url),{headers}),env)
  return r?.ok?await r.json() as {idpSignIn?:boolean}:null
 }
+async function renderListings(env: Bindings, actor: Actor, home: string | null, notice: { message?: string; error?: string } = {}) {
+ const listingReview = await listingPage(env.DB, actor, home)
+ return renderApp(await snapshot(env, actor), '/app/listing-reviews', { ...notice, listingReview })
+}
 export async function cabinResponse(request:Request,original:Bindings):Promise<Response|null>{
  const url=new URL(request.url),path=url.pathname
  if(path.startsWith('/offers/'))return promotionGuestResponse(request,runtimeBindings(original))
@@ -269,10 +275,23 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(request.method==='POST'&&!isAgent)need(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Cross-site request refused',403)
   who=await principal(request,env,isAgent)
   if((path==='/app'||path==='/app/rental-owner'||path.startsWith('/app/rental-owner/'))&&who.scope?.pmsRole==='rental_owner')return rentalOwnerResponse(request,env,who)
-  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements'],['reservations:read','reservations']].find(([action])=>hasAction(who!,action));if(first)return new Response(null,{status:303,headers:{...headers,location:'/app/'+first[1]}})}
+  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements'],['reservations:read','reservations'],['listing:read','listing-reviews']].find(([action])=>hasAction(who!,action));if(first)return new Response(null,{status:303,headers:{...headers,location:'/app/'+first[1]}})}
   if(path==='/api/cabin/qbo/callback'&&request.method==='GET'){await qboCallback(env,who,url);return new Response(null,{status:303,headers:{...headers,location:'/app/books'}})}
   if(path==='/api/cabin/qbo/state'&&request.method==='GET'){await import('./finance/qbo/store').then(m=>m.requireOwner(env.DB,who!));return json(await qboState(env,who))}
   if(request.method==='GET'){
+   if(path==='/app/listing-reviews')return await renderListings(env,who,url.searchParams.get('home'))
+   const listingFile=path.match(/^\/api\/cabin\/listing-reviews\/([\w-]+)\/([\w-]+)\/(airbnb|vrbo|booking\.com)\.json$/)
+   if(listingFile){
+    const [,propertyId,revision,channel]=listingFile
+    const update=await listingDownload(env.DB,who,propertyId,revision,channel)
+    return Response.json(update,{headers:{...headers,'content-disposition':`attachment; filename="cabin-listing-${channel}-${revision}.json"`}})
+   }
+   const listingImage=path.match(/^\/api\/cabin\/listing-reviews\/([\w-]+)\/([\w-]+)\/photos\/([\w-]+)$/)
+   if(listingImage){
+    const [,propertyId,revision,photoId]=listingImage
+    const image=await listingPhoto(env.DB,who,propertyId,revision,photoId)
+    return new Response(image.bytes,{headers:{...headers,'content-type':image.mimeType,'content-security-policy':"default-src 'none'; sandbox"}})
+   }
    await readScope(env.DB,who,url)
    if(who.role==='owner'&&!who.isAgent&&(path==='/app/channels'||path==='/api/cabin/state'))await sweepClosureExceptions(env.DB)
    const attachment=path.match(/^\/api\/cabin\/inbox\/attachments\/([\w-]+)$/)
@@ -326,6 +345,10 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
+   if(back==='/app/listing-reviews'){
+    const message=name==='listing.approve'?'Listing preview approved. The channel updates are ready to download.':name==='listing.override'?'Channel description saved.':''
+    return await renderListings(env,who,new URLSearchParams(returnQuery).get('home'),{message})
+   }
    if(back==='/app/direct'){
     const reservation=new URLSearchParams(returnQuery).get('reservation')
     if(reservation)return await reservationPayments(env,who,reservation,{name,result})
@@ -345,11 +368,12 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   const status=Number((error as any)?.status)||500,message=(error as any)?.status?(error as Error).message:'Could not complete this request. Refresh and try again.'
   if(who&&request.method==='POST'){try{await assertLive(env.DB,who);await record(env.DB,who,'command.denied',{result:status===403?'denied':'refused'})}catch{}}
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
-  if(path==='/app/action'&&who&&url.searchParams.get('name')!=='import.provider.columns'){try{
+  if(path==='/app/action'&&who&&back==='/app/listing-reviews'){try{return await renderListings(env,who,new URLSearchParams(returnQuery).get('home'),{error:message})}catch{/* Recheck authority rather than return a stale form. */}}
+  if(path==='/app/action'&&who&&back!=='/app/listing-reviews'&&url.searchParams.get('name')!=='import.provider.columns'){try{
    const reservation=returnParams.get('reservation')
    if(back==='/app/direct'&&reservation)return await reservationPayments(env,who,reservation,{error:message,status:chargebackForm?status:undefined,chargebackForm:status===400||status===409?chargebackForm:undefined})
    return await renderCabinApp(env,await snapshot(env,who,undefined,back==='/app/direct'),back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
-  if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
+  if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path==='/app/listing-reviews'?path+url.search:path)}})
   return json({error:message},status)
  }
 }

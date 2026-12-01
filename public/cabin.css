@@ -202,3 +202,6 @@
 .cabin .rate-calendar th,.cabin .rate-calendar td{padding:6px;border:1px solid var(--line);text-align:left;vertical-align:top}
 .cabin .rate-calendar strong,.cabin .rate-calendar small{display:block}
 .cabin .rate-calendar .rate-issue{color:var(--red-ink);font-weight:700}
+.listing-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.listing-photos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.listing-photos img{max-width:100%;object-fit:cover;border-radius:8px}

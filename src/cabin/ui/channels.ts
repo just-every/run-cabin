@@ -1,3 +1,6 @@
+import { listingChannels, listingUpdate, type ListingPage } from '../listings/review'
+import type { Actor } from '../model'
+import { hasAction } from '../permissions/policy'
 import { channelAgentPanel } from '../channel-agent/ui'
 import { connections } from '../connections/ui'
 import { h, badge, form, hidden, heading, panel, empty, select, area, approve, propertyName, dateRange } from './shared'
@@ -9,7 +12,7 @@ import { MANAGED_LINE } from '../channels'
 import type { State } from '../model'
 // Per home: the channel links Cabin polls (in) and Cabin's own links to paste
 // into each channel (out), with last-synced time, next poll and any error.
-const OTAS = ['airbnb', 'vrbo', 'booking.com'] as const
+const OTAS = listingChannels
 export const when = (iso?: string | null, timeZone = 'America/New_York') => iso ? `<time datetime="${h(iso)}">${h(new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' }))}</time>` : 'never'
 const STATUS: Record<string, string> = { ok: 'Synced', pending: 'Waiting for first sync', stale: 'Sync failing' }
 // Each channel's own calendar-sync steps, for finding its export link and pasting Cabin's.
@@ -80,5 +83,37 @@ function closureControls(s: State) {
 export function channelPage(s: any,result?:any) {
   const lead = heading('Vacation rental operations', 'Channel calendars', s.managed ? MANAGED_LINE : 'Cabin reads each channel’s calendar link on a schedule and publishes its own link for each channel, so availability flows both ways. The channel agent can also use your own isolated host profiles.') + connections(s)
   if (!s.properties.length) return lead + panel('Homes', empty('Add a home in Properties & people, or use Move in, to begin.'))
-  return lead + closureControls(s) + channelAgentPanel(s,result) + '<p class="notice">iCal is polled every 15 to 60 minutes and cannot guarantee against double bookings. Cabin keeps existing blocks when a feed fails; browser closures appear separately in the action log and require channel confirmation.</p>' + `<section class="panel" id="channels"><h2>Homes</h2>${homes(s)}</section>` + reviews(s)
+  return lead + closureControls(s) + '<p><a class="button" href="/app/listing-reviews">Review channel listings</a></p>' + channelAgentPanel(s,result) + '<p class="notice">iCal is polled every 15 to 60 minutes and cannot guarantee against double bookings. Cabin keeps existing blocks when a feed fails; browser closures appear separately in the action log and require channel confirmation.</p>' + `<section class="panel" id="channels"><h2>Homes</h2>${homes(s)}</section>` + reviews(s)
+}
+
+export function listingReviewPage(actor: Actor, page: ListingPage) {
+ const lead = heading('Channels', 'Listing reviews', 'Review the listing content for Airbnb, Vrbo and Booking.com. Approve it to download the details and photos for manual updates in each host account.')
+ if (!page.home) return lead + panel('Homes', empty('Add a home in Properties & people to begin.'))
+ const home = page.home
+ const chooser = page.homes.length > 1 ? `<form method="get" action="/app/listing-reviews"><label>Home<select name="home" aria-label="Home">${page.homes.map(row => `<option value="${h(row.id)}"${row.id === home.id ? ' selected' : ''}>${h(row.name)}</option>`).join('')}</select></label><button>Open home</button></form>` : ''
+ const back = 'listing-reviews?home=' + encodeURIComponent(home.id)
+ const homeInput = hidden('propertyId', home.id)
+ const prepare = hasAction(actor, 'listing.prepare') && page.ready ? form('listing.prepare', back, homeInput, page.preview ? 'Prepare fresh preview' : 'Prepare listing preview') : ''
+ const overrides = hasAction(actor, 'listing.override') ? panel('Channel descriptions', '<p>Leave a description blank to use the booking website’s description, or the Direct bookings description when the website field is empty. Each channel’s override stays saved when the shared description changes.</p>' + listingChannels.map(channel => `<details><summary>${h(channelName(channel))}${page.overrides[channel] ? ' · override saved' : ''}</summary>${form('listing.override', back, homeInput + hidden('revision', page.revision) + hidden('channel', channel) + `<label>${h(channelName(channel))} description<textarea name="description" rows="4" maxlength="2000">${h(page.overrides[channel])}</textarea></label>`, 'Save description')}</details>`).join('')) : ''
+ const selected = panel(home.name, chooser + (!page.ready ? empty('Save this home’s property profile before preparing a listing preview.') : '') + (page.stale ? '<p class="notice" role="status">A listing source changed. Prepare a fresh preview and approve it before downloading.</p>' : '') + (!page.preview || page.stale ? prepare : ''))
+ if (!page.preview || page.stale) return lead + selected + overrides
+
+ const { preview } = page
+ const root = `/api/cabin/listing-reviews/${encodeURIComponent(home.id)}/${encodeURIComponent(preview.revision)}`
+ const approved = preview.status === 'approved'
+ const status = approved && preview.approval ? `Approved ${when(preview.approval.at)}` : 'Needs approval'
+ const cards = listingChannels.map(channel => {
+  const update = listingUpdate(preview.content, channel)
+  return `<article class="record"><h3>${h(channelName(channel))}</h3><dl>
+   <dt>Listing ID</dt><dd>${h(update.listingId || 'No listing ID saved')}</dd>
+   <dt>Name</dt><dd>${h(update.name)}</dd>
+   <dt>Description${preview.content.overrides[channel] ? ' · channel override' : ''}</dt><dd class="listing-copy">${h(update.description || 'No description saved')}</dd>
+   <dt>Amenities</dt><dd>${h(update.amenities.join(', ') || 'No amenities saved')}</dd>
+   <dt>Occupancy</dt><dd>${h(update.occupancy)} guests</dd>
+   <dt>House rules</dt><dd class="listing-copy">${h(update.houseRules || 'No house rules saved')}</dd>
+  </dl>${approved ? `<a class="button" href="${root}/${channel}.json">Download ${h(channelName(channel))} update</a>` : ''}</article>`
+ }).join('')
+ const gallery = preview.content.photos.map((photo, i) => `<img width="140" height="100" loading="lazy" src="${root}/photos/${encodeURIComponent(photo.id)}" alt="Approved photo ${i + 1}">`).join('')
+ const approval = !approved && hasAction(actor, 'listing.approve') ? form('listing.approve', back, homeInput + hidden('revision', preview.revision), 'Approve this listing preview') : ''
+ return lead + selected + panel('Channel listing preview', `<p>${status}</p>${cards}<h3>Photos for all three channels</h3><p>The update uses the photos selected for this home in the booking website gallery.</p>${gallery ? `<div class="listing-photos">${gallery}</div>` : empty('No photos selected.')}${approval}`) + overrides
 }
