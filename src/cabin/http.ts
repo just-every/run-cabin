@@ -94,6 +94,8 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='restore.review')return 'Restored records reviewed. Reconnect each provider separately; historical effects stay retired.'
  if(name==='restore.booking')return 'Reservation service restarted with fresh access. Historical payment operations stay in Stripe.'
  if(name==='provider.sharing')return result.enabled?'Provider sharing reconnected after your review.':'Provider sharing disconnected. New provider requests are stopped.'
+ if(name==='channelAgent.transfer.prepare')return 'Review the listing and destination account below.'
+ if(name==='channelAgent.transfer.apply')return 'Listing moved. Sign in to its new owning account to resume sync.'
  if(name.startsWith('readiness.'))return 'Readiness evidence saved. Review the current arrival status below.'
  if(name.startsWith('issue.'))return 'Guest issue updated. Review its assigned host, field evidence and guest follow-up below.'
  if(name==='recovery.ai.test')return result.message

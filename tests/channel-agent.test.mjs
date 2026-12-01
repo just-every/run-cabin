@@ -358,3 +358,119 @@ test('interrupted browser work before or after channel acceptance expires into a
 test('source inquiry intake reviews the exact thread and shows unresolved deadline handling in native reservations and inbox',{timeout:120000},async()=>{
  const {inquiriesBrowserJourney}=await import('./inquiries-browser.mjs');await inquiriesBrowserJourney()
 })
+
+test('SYNC-010: reviewed listing transfer fences old jobs, keeps history and leaves other listings syncing',{timeout:120000},async()=>{
+ const h=await harness({assets:true}),edge=await channelEdge(),screens=await channelScreens(h)
+ try{
+  const {home,runner}=await provision(h,edge,['airbnb'])
+  const state=async()=>(await h.state()).channelAgent
+  const createAccount=async(channel,nickname)=>({...await h.cmd('channelAgent.account.create',{channel,nickname}),nickname})
+  const initial=(await state()).profiles[0],source=(await state()).accounts.find(a=>a.id===initial.accountId)
+  const destination=await createAccount('airbnb','New host account'),wrongChannel=await createAccount('vrbo','Vrbo account')
+  const revoked=await createAccount('airbnb','Former host account')
+  await h.cmd('channelAgent.account.revoke',{id:revoked.id,confirm:'yes'})
+  const otherHome=async name=>h.cmd('property.save',{name,ownerName:home.ownerName,ownerEmail:home.ownerEmail,commissionBps:2000})
+  const sibling=await otherHome('Same account cabin'),neighbor=await otherHome('Destination account cabin')
+  const connectInput=(propertyId,accountId,listingId)=>({propertyId,accountId,channel:'airbnb',listingId,listingUrl:'https://www.airbnb.com/hosting/calendar/'+listingId,confirm:'yes'})
+  const finish=async(job,options)=>{
+   const result=await edge.run(job,options);assert.equal(result.outcome,'succeeded')
+   return runner({op:'complete',id:job.id,lease:job.lease,...result})
+  }
+  for(const [property,account,listingId] of [[sibling,source,'same-account-cabin'],[neighbor,destination,'destination-account-cabin']]){
+   await h.cmd('channelAgent.connect',connectInput(property.id,account.id,listingId))
+   const {job}=await runner({op:'claim'});assert.equal(job.propertyId,property.id)
+   await finish(job,{human:true})
+  }
+  const profileFor=async property=>(await state()).profiles.find(p=>p.propertyId===property.id)
+  const siblingProfile=await profileFor(sibling),neighborProfile=await profileFor(neighbor)
+  const queueRead=async(profile,kind)=>h.cmd('channelAgent.read',{id:profile.id,kind:'read-'+kind,readUrl:'https://www.airbnb.com/hosting/'+profile.listingId+'/'+kind,confirm:'yes'})
+  const read=async(profile,kind)=>{
+   const queued=await queueRead(profile,kind)
+   const {job}=await runner({op:'claim'});assert.equal(job.id,queued.id)
+   return finish(job)
+  }
+  for(const kind of ['reservations','messages','payouts'])assert.equal((await read(initial,kind)).status,'succeeded')
+  const history=await h.state()
+  const booking=history.bookings.find(b=>b.propertyId===home.id&&b.channel==='airbnb')
+  const message=history.messages.find(m=>m.bookingId===booking.id&&m.direction==='in')
+  const payout=history.payouts.find(p=>p.bookingId===booking.id)
+  assert.ok([booking,message,payout].every(row=>row.channelAccountId===source.id))
+
+  const proposal={id:initial.id,toAccountId:destination.id},manager=await h.person('TransferManager','manager')
+  await h.cmd('channelAgent.transfer.prepare',proposal,manager.cookie,403)
+  await h.cmd('channelAgent.transfer.apply',{...proposal,confirm:'yes'},manager.cookie,403)
+  for(const account of [source,wrongChannel,revoked])await h.cmd('channelAgent.transfer.prepare',{...proposal,toAccountId:account.id},h.owner,409)
+  const {transferReview}=await h.cmd('channelAgent.transfer.prepare',proposal)
+  assert.equal((await profileFor(home)).accountId,source.id)
+  await h.cmd('channelAgent.transfer.apply',{...proposal,revision:transferReview.revision},h.owner,409)
+  await h.cmd('channelAgent.account.rename',{id:destination.id,nickname:'New host account reviewed'})
+  destination.nickname='New host account reviewed'
+  await h.cmd('channelAgent.transfer.apply',{...proposal,revision:transferReview.revision,confirm:'yes'},h.owner,409)
+  await h.cmd('channelAgent.connect',connectInput(home.id,destination.id,initial.listingId),h.owner,409)
+
+  const reserve=async(start,end)=>h.cmd('reservation.request',{propertyId:home.id,channel:'direct',guestName:'Cabin guest',start,end})
+  const released=await reserve('2026-12-14','2026-12-17')
+  const {job:oldClosure}=await runner({op:'claim'});assert.equal(oldClosure.bookingId,released.bookingId)
+  await finish(oldClosure)
+  assert.equal((await state()).actions.find(a=>a.id===oldClosure.id).canUndo,true)
+  await h.cmd('reservation.cancel',{id:released.bookingId,revision:(await h.state()).bookings.find(b=>b.id===released.bookingId).revision})
+  const {id:oldReadId}=await queueRead(initial,'reservations')
+  const {job:oldRead}=await runner({op:'claim'});assert.equal(oldRead.id,oldReadId)
+  const oldReadResult=await edge.run(oldRead);assert.equal(oldReadResult.outcome,'succeeded')
+  const {id:queuedReadId}=await queueRead(initial,'messages')
+  const held=await reserve('2026-12-21','2026-12-24')
+  const oldQueuedClosure=(await state()).actions.find(a=>a.kind==='close'&&a.bookingId===held.bookingId)
+  assert.equal(oldQueuedClosure.status,'queued')
+  await queueRead(siblingProfile,'reservations')
+  const {job:siblingJob}=await runner({op:'claim'});assert.equal(siblingJob.propertyId,sibling.id)
+  await queueRead(neighborProfile,'reservations')
+  await screens.transferListing(home,initial.listingId,source.nickname,destination)
+
+  const moved=await profileFor(home)
+  assert.equal(moved.id,initial.id);assert.equal(moved.accountId,destination.id)
+  assert.equal(moved.listingId,initial.listingId);assert.equal(moved.listingUrl,initial.listingUrl)
+  assert.notEqual(moved.generation,initial.generation);assert.equal(moved.status,'disconnected');assert.equal(moved.grantedAt,undefined)
+  for(const id of [oldReadId,queuedReadId,oldQueuedClosure.id])assert.equal((await state()).actions.find(a=>a.id===id).status,'cancelled')
+  const oldLease={id:oldRead.id,lease:oldRead.lease}
+  for(const op of ['authorize','checkpoint','complete'])await runner({...oldReadResult,...oldLease,op},409)
+  await h.cmd('channelAgent.read',{id:moved.id,kind:'read-reservations',readUrl:oldRead.readUrl,confirm:'yes'},h.owner,409)
+  await h.cmd('channelAgent.connect',connectInput(home.id,destination.id,'different-listing'),h.owner,409)
+  for(const account of [source,destination])await h.cmd('channelAgent.connect',connectInput(sibling.id,account.id,moved.listingId),h.owner,409)
+  await h.cmd('channelAgent.connect',{...connectInput(sibling.id,source.id,'different-id'),listingUrl:moved.listingUrl},h.owner,409)
+
+  assert.equal((await finish(siblingJob)).status,'succeeded')
+  const {job:neighborJob}=await runner({op:'claim'});assert.equal(neighborJob.propertyId,neighbor.id)
+  assert.equal((await finish(neighborJob)).status,'succeeded')
+  assert.equal((await runner({op:'claim'})).job,null)
+  for(const [property,original] of [[sibling,siblingProfile],[neighbor,neighborProfile]]){
+   const current=await profileFor(property)
+   assert.equal(current.generation,original.generation);assert.equal(current.status,'connected')
+  }
+
+  await h.restart()
+  assert.equal((await profileFor(home)).status,'disconnected')
+  await screens.reconnectTransferredListing(home,destination.nickname)
+  const {job:reconnect}=await runner({op:'claim'})
+  assert.equal(reconnect.kind,'connect');assert.equal(reconnect.accountId,destination.id);assert.equal(reconnect.storageState,null)
+  await finish(reconnect,{human:true})
+  const reconnected=await profileFor(home)
+  assert.equal(reconnected.status,'connected')
+  await h.cmd('channelAgent.undo',{id:oldClosure.id},h.owner,409)
+  const {job:freshClosure}=await runner({op:'claim'})
+  assert.equal(freshClosure.kind,'close');assert.equal(freshClosure.bookingId,held.bookingId);assert.equal(freshClosure.accountId,destination.id)
+  assert.notEqual(freshClosure.id,oldQueuedClosure.id)
+  assert.equal((await finish(freshClosure)).status,'succeeded')
+  for(const kind of ['reservations','messages','payouts'])assert.equal((await read(reconnected,kind)).status,'succeeded')
+  edge.sourceEdits={end:'2026-12-14'}
+  assert.equal((await read(reconnected,'reservations')).status,'needs_you')
+  edge.sourceEdits={reservationId:'AFTER-TRANSFER',start:'2026-12-17',end:'2026-12-20'}
+  assert.equal((await read(reconnected,'reservations')).status,'succeeded')
+  const final=await h.state(),stays=final.bookings.filter(b=>b.propertyId===home.id&&b.channel==='airbnb')
+  assert.equal(stays.length,2)
+  assert.deepEqual(stays.find(b=>b.id===booking.id),booking)
+  assert.equal(stays.find(b=>b.channelRef==='AFTER-TRANSFER').channelAccountId,destination.id)
+  assert.deepEqual(final.messages.filter(m=>m.bookingId===booking.id&&m.direction==='in'),[message])
+  assert.deepEqual(final.payouts.filter(p=>p.propertyId===home.id),[payout])
+  await runner({op:'complete',...oldLease,...oldReadResult},409)
+ }finally{await screens.close();await edge.close();await h.close()}
+})

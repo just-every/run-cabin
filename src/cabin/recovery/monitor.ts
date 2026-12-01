@@ -60,9 +60,9 @@ export async function recoveryChannelReasons(c:Context,row:Recovery) {
  const actions=await rows<import('../channel-agent/types').Action>(c.db,ACTION),profiles=await rows<import('../channel-agent/types').Profile>(c.db,PROFILE),b=c.data.bookings.find(b=>b.id===row.bookingId)
  if(!b)return ['The channel reservation is unavailable']
  const reasons:string[]=[]
- for(const p of profiles.filter(p=>p.propertyId===b.propertyId&&p.status!=='disconnected'&&p.channel!==b.channel)){
+ for(const p of profiles.filter(p=>p.propertyId===b.propertyId&&(p.status!=='disconnected'||p.transfer?.reconnectRequired)&&p.channel!==b.channel)){
   if(p.status!=='connected'){reasons.push(p.channel+' connection requires the host');continue}
-  if(!actions.some(a=>a.profileId===p.id&&a.kind==='close'&&a.bookingId===b.id&&a.start===b.start.slice(0,10)&&a.end===b.end.slice(0,10)&&a.status==='succeeded'))reasons.push(p.channel+' has not confirmed the current closure')
+  if(!actions.some(a=>a.profileId===p.id&&(!p.transfer||a.profileGeneration===p.generation)&&a.kind==='close'&&a.bookingId===b.id&&a.start===b.start.slice(0,10)&&a.end===b.end.slice(0,10)&&a.status==='succeeded'))reasons.push(p.channel+' has not confirmed the current closure')
  }
  for(const action of actions.filter(a=>a.bookingId===b.id&&a.kind==='close')){
   const current=action.propertyId===b.propertyId&&action.start===b.start.slice(0,10)&&action.end===b.end.slice(0,10)

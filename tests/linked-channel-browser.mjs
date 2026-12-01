@@ -56,6 +56,39 @@ export async function channelScreens(h){
   }
   await page.waitForLoadState()
  }
+ function listingCard(home){
+  return agent().locator('article.record').filter({has:page.getByRole('heading',{name:'Airbnb · '+home.name,exact:true})})
+ }
+ async function transferListing(home,listingId,from,to){
+  await page.setViewportSize({width:390,height:1000});await page.goto(h.origin+'/app/channels')
+  const card=listingCard(home)
+  await card.getByText('Move listing to another account',{exact:true}).click()
+  const destination=card.getByLabel('Destination account')
+  assert.deepEqual(await destination.locator('option').allTextContents(),['Choose…',to.nickname])
+  await destination.selectOption(to.id)
+  await card.getByRole('button',{name:'Review transfer',exact:true}).click()
+  const review=agent().locator('article.record').filter({has:page.getByRole('heading',{name:'Review listing transfer',exact:true})})
+  await expect(review).toContainText(home.name)
+  await expect(review).toContainText(listingId)
+  assert.deepEqual(await review.locator('dd').allTextContents(),[from,to.nickname])
+  await expect(review).toContainText('Reservation history stays with this home under its original account')
+  await expect(listingCard(home)).toContainText('Owning account: '+from)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'transfer review fits the mobile viewport')
+  await review.getByRole('checkbox').check()
+  await review.getByRole('button',{name:'Move listing',exact:true}).click()
+  await expect(listingCard(home)).toContainText('Fresh connection required')
+  await expect(listingCard(home)).toContainText('Owning account: '+to.nickname)
+ }
+ async function reconnectTransferredListing(home,accountName){
+  await page.setViewportSize({width:1440,height:1000});await page.goto(h.origin+'/app/channels')
+  const card=listingCard(home)
+  await card.getByText('Reconnect to the owning account',{exact:true}).click()
+  await expect(card).toContainText('sign in to '+accountName)
+  const connect=card.locator('form').filter({has:page.getByRole('button',{name:'Reconnect listing',exact:true})})
+  await connect.getByRole('checkbox').check()
+  await connect.getByRole('button',{name:'Reconnect listing',exact:true}).click()
+  await expect(card).toContainText('Waiting for sign-in in the runner')
+ }
  async function businessRecords(booking,accountName,homeName='Second Loft',prefix=''){
   await page.setViewportSize({width:1440,height:1000});await page.goto(h.origin+'/app/inbox')
   const href=await page.locator('a.thread-row').filter({hasText:homeName}).getAttribute('href')
@@ -75,5 +108,5 @@ export async function channelScreens(h){
    await region.screenshot({path:join(dir,prefix+name+'-'+width+'.png')})
   }
  }
- return {connect,capture,accountSettings,businessRecords,close:()=>browser.close()}
+ return {connect,capture,accountSettings,transferListing,reconnectTransferredListing,businessRecords,close:()=>browser.close()}
 }

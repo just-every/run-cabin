@@ -74,6 +74,18 @@ function freshSource(old:ReadSource|undefined,observedAt:string,hash:string){
 function anchor(p:Profile,a:ReadAction,id:string,observedAt:string,hash:string):ReadSource{
  return {id,accountId:accountIdFor(p),propertyId:p.propertyId,profileId:p.id,generation:p.generation,channel:p.channel,kind:a.kind,observedAt,fingerprint:hash}
 }
+async function transferredHistory(c:Context,p:Profile,saved:ReadSource[],kind:string,reference:string,hash:string){
+ if(!p.transfer)return false
+ const previous=saved.filter(row=>row.profileId===p.id&&row.generation!==p.generation)
+ const generations=[...new Set(previous.map(row=>row.generation))]
+ const ids=new Set(await Promise.all(generations.map(async generation=>'channel-read-source:'+await sourceKey({...p,generation},kind,reference))))
+ const matches=previous.filter(row=>ids.has(row.id))
+ if(matches.some(row=>c.data.bookings.some(b=>b.id===row.bookingId&&b.guestErasedAt))){
+  throw Object.assign(new Error('Guest identity was erased; source reads cannot restore it'),{status:409,discardChannelEvidence:true})
+ }
+ need(matches.every(row=>row.fingerprint===hash),'Source record predates this listing connection and changed; reconcile it with the previous account before importing',409)
+ return matches.length>0
+}
 async function observation(c:Context,p:Profile,a:ReadAction,payload:ReadPayload){
  const recordHashes=await Promise.all(payload.records.map(fingerprint))
  const id='channel-read-observation:'+await sha(JSON.stringify([...scope(p),a.id,payload.observedAt,recordHashes]))
@@ -90,6 +102,7 @@ async function reservations(c:Context,p:Profile,a:ReadAction,payload:ReadPayload
   date(r.start,'Arrival');date(r.end,'Checkout');need(r.start<r.end&&Date.parse(r.end)-Date.parse(r.start)<=365*86400000,'Source stay must hold 1 to 365 nights')
   const ref=await sourceKey(p,'reservation',r.reservationId),id='channel-read-source:'+ref,hash=await fingerprint(r),old=saved.find(s=>s.id===id)
   need(!seen.has(id),'Repeated source reservation ID');seen.add(id);freshSource(old,payload.observedAt,hash)
+  if(!old&&await transferredHistory(c,p,saved,'reservation',r.reservationId,hash))continue
   let b=sourceBooking(c,p,old)
   if(old?.fingerprint===hash){save(c,READ_SOURCE,{...old,observedAt:payload.observedAt});if(b)ids.push(b.id);continue}
   need(!old||old.status!=='cancelled','Cancelled source reservation changed; owner review required',409)
@@ -115,11 +128,12 @@ async function messages(c:Context,env:Bindings,p:Profile,a:ReadAction,payload:Re
  const saved=await rows<ReadSource>(c.db,READ_SOURCE),seen=new Set<string>(),ids:string[]=[]
  for(const r of payload.records){
   iso(r.sentAt,'Message time');need(Date.parse(r.sentAt)<=Date.parse(payload.observedAt),'Message time follows its observation')
-  const key=await sourceKey(p,'message',JSON.stringify([r.reservationId,r.messageId])),id='channel-read-source:'+key,hash=await fingerprint(r),old=saved.find(s=>s.id===id)
+  const reference=JSON.stringify([r.reservationId,r.messageId]),key=await sourceKey(p,'message',reference),id='channel-read-source:'+key,hash=await fingerprint(r),old=saved.find(s=>s.id===id)
   need(!seen.has(id),'Repeated source message ID');seen.add(id);freshSource(old,payload.observedAt,hash)
   need(!old||old.fingerprint===hash,'Source message ID changed its content; owner review required',409)
   const direction=r.direction.toLowerCase();need(['guest','host','in','out','inbound','outbound'].includes(direction),'Message sender must explicitly be guest or host')
   if(['host','out','outbound'].includes(direction))continue
+  if(!old&&await transferredHistory(c,p,saved,'message',reference,hash))continue
   const reservationId='channel-read-source:'+await sourceKey(p,'reservation',r.reservationId)
   const reservation=saved.find(s=>s.id===reservationId),b=sourceBooking(c,p,reservation)
   need(b,'Import this message’s source reservation first',409)
@@ -135,17 +149,16 @@ async function messages(c:Context,env:Bindings,p:Profile,a:ReadAction,payload:Re
  return ids
 }
 const cell=(s:string)=>'"'+s.replace(/"/g,'""')+'"'
-async function payoutCsv(p:Profile,payload:ReadPayload){
+function payoutCsv(p:Profile,sourceRows:ReadPayload['records']){
  const headers=p.channel==='airbnb'?['Transaction ID','Payout ID','Confirmation code','Date','Currency','Gross earnings','Host service fee','Amount','Type','Guest name']:p.channel==='vrbo'?['Transaction ID','Payout ID','Reservation ID','Date','Currency','Gross booking amount','Commission','Net amount','Type','Guest name']:['Transaction ID','Payout ID','Reservation ID','Date','Currency','Gross amount','Fee amount','Net amount','Type','Guest name']
- const seen=new Set<string>(),records:string[][]=[]
- for(const r of payload.records){
+ const records:string[][]=[]
+ for(const r of sourceRows){
   need(['paid','settled'].includes(r.status.toLowerCase()),'Only paid or settled source transactions can be imported')
   date(r.date,'Settlement date');need(r.currency==='USD','Source settlement currency must be explicit USD')
   const type=r.type.toLowerCase();need(['reservation','payment','charge','refund'].includes(type),'Unsupported source settlement type')
   const gross=cents(r.gross,'Gross'),fee=cents(r.fee,'Fee'),net=cents(r.net,'Net')
   need(sumCents([gross,-fee])===net,'Source settlement amounts do not reconcile')
   need(type==='refund'?gross<0&&net<=0:gross>0&&fee>=0&&net>=0,'Source settlement signs do not match its transaction type')
-  const tx=await sourceKey(p,'transaction',r.transactionId);need(!seen.has(tx),'Repeated source transaction ID');seen.add(tx)
   const kind=p.channel==='airbnb'?(type==='refund'?'refund':'reservation'):p.channel==='vrbo'?(type==='refund'?'refund':'payment'):type
   records.push([r.transactionId,r.payoutId,r.reservationId,r.date,r.currency,r.gross,r.fee,r.net,kind,r.guestName??''])
  }
@@ -160,10 +173,24 @@ export async function importChannelRead(env:Bindings,actor:Actor,action:ReadActi
  const payload=payloadFor(action,value)
  need(profile.listingId&&payload.records.every(r=>r.listingId===profile.listingId),'The source records do not belong to this channel listing',409)
  if(action.kind==='read-payouts'){
-  const csv=await payoutCsv(profile,payload)
-  await mutate(env.DB,actor,'channelAgent.read.check',async c=>{await current(c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of payload.records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,await fingerprint(r));need(!old||old.fingerprint===await fingerprint(r),'Source settlement changed; owner review required',409)}})
-  const result=payload.records.length?await financeImport(env,actor,'payout.import',{source:profile.channel,propertyId:profile.propertyId,csv,evidenceReference:`channel-host-profile:${profile.id}:${profile.generation}`},{accountId:accountIdFor(profile),check:c=>current(c,action,profile)}):{imported:[],duplicates:[],matched:0}
-  await mutate(env.DB,actor,'channelAgent.read.observed',async c=>{await current(c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of payload.records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),hash=await fingerprint(r),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,hash);need(!old||old.fingerprint===hash,'Source settlement changed; owner review required',409);save(c,READ_SOURCE,anchor(profile,action,id,payload.observedAt,hash))}await observation(c,profile,action,payload)})
+  need(new Set(payload.records.map(r=>r.transactionId)).size===payload.records.length,'Repeated source transaction ID')
+  const records=await mutate(env.DB,actor,'channelAgent.read.check',async c=>{
+   await current(c,action,profile)
+   const saved=await rows<ReadSource>(c.db,READ_SOURCE),records:ReadPayload['records']=[]
+   for(const r of payload.records){
+    const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),hash=await fingerprint(r),old=saved.find(s=>s.id===id)
+    freshSource(old,payload.observedAt,hash);need(!old||old.fingerprint===hash,'Source settlement changed; owner review required',409)
+    if(!old&&await transferredHistory(c,profile,saved,'transaction',r.transactionId,hash))continue
+    need(!profile.transfer||!c.data.payouts.some(line=>line.source===profile.channel&&line.propertyId===profile.propertyId&&
+     line.transactionId===r.transactionId&&line.channelAccountId&&line.channelAccountId!==accountIdFor(profile)),
+    'This settlement belongs to an earlier account for this listing; reconcile it before importing',409)
+    records.push(r)
+   }
+   return records
+  })
+  const csv=payoutCsv(profile,records)
+  const result=records.length?await financeImport(env,actor,'payout.import',{source:profile.channel,propertyId:profile.propertyId,csv,evidenceReference:`channel-host-profile:${profile.id}:${profile.generation}`},{accountId:accountIdFor(profile),check:c=>current(c,action,profile)}):{imported:[],duplicates:[],matched:0}
+  await mutate(env.DB,actor,'channelAgent.read.observed',async c=>{await current(c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),hash=await fingerprint(r),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,hash);need(!old||old.fingerprint===hash,'Source settlement changed; owner review required',409);save(c,READ_SOURCE,anchor(profile,action,id,payload.observedAt,hash))}await observation(c,profile,action,payload)})
   return {kind:action.kind,count:payload.records.length,result,evidenceClass:'host-page-readback' as const}
  }
  return mutate(env.DB,actor,'channelAgent.read.import',async c=>{

@@ -97,7 +97,10 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
    if(a.kind!=='connect')need(p.before&&p.after,'Operational actions require before and after screenshots')
    if(a.kind!=='connect'){a.beforeSealed??=await screenshot(env,c,a.id,'before',p.before);a.afterSealed=await screenshot(env,c,a.id,'after',p.after)}
    a.result=p.result as Action['result'];a.canUndo=a.kind==='close'&&p.canUndo===true
-   if(a.kind==='connect'){need(profile.stateSealed,'Sign-in state required');profile.status='connected';delete profile.challenge}
+   if(a.kind==='connect'){
+    need(profile.stateSealed,'Sign-in state required');profile.status='connected';delete profile.challenge
+    if(profile.transfer)profile.transfer.reconnectRequired=false
+   }
   }else{
    // No challenge/auth images are retained; even the before image may contain a password or token.
    if((outcome!=='needs_you'||isRead&&readError)&&!discardReadEvidence&&!p.challenge&&a.kind!=='connect'){a.beforeSealed=await screenshot(env,c,a.id,'before',p.before);a.afterSealed=await screenshot(env,c,a.id,'after',p.after)}

@@ -2,6 +2,7 @@ export type AgentChannel = 'airbnb' | 'vrbo' | 'booking.com'
 export interface Profile {
  id:string; accountId?:string; accountNickname?:string; generation:string; channel:AgentChannel; propertyId:string; listingId?:string; listingUrl:string; status:'connecting'|'connected'|'needs_you'|'disconnected';
  grantedAt?:string; grantedBy?:string; stateSealed?:string; challenge?:'signin'|'2fa'|'captcha'|'bot'|'terms'|'uncertain'; updatedAt:string;
+ transfer?:{fromAccountId:string; at:string; reconnectRequired:boolean};
 }
 export interface Action { authority?:import('../model').Actor; authorityAction?:string;
  id:string; accountId?:string; accountGeneration?:string; profileId:string; channel:AgentChannel; propertyId:string; kind:'connect'|'close'|'open'|'read-reservations'|'read-messages'|'read-payouts'; readUrl?:string; profileGeneration?:string; bookingId?:string; start?:string; end?:string; undoOf?:string;

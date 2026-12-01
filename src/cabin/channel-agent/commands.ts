@@ -4,6 +4,7 @@ import { need,text,newId,sha,type Actor } from '../model'
 import { held,channel,overlaps } from '../inventory'
 import { mutate } from '../storage'
 import { rows,save } from './store'
+import { listingTransfer,sameListing } from './transfers'
 import { PROFILE,ACTION,KEY,type Profile,type Action,type RunnerKey } from './types'
 export function host(actor:Actor){need(actor.role==='owner'&&!actor.isAgent,'Only the installation owner can control channel profiles',403)}
 export function listingUrl(value:unknown,ch:string){
@@ -24,6 +25,7 @@ export async function channelAgentCommand(env:Bindings,actor:Actor,name:string,p
  return mutate(env.DB,actor,name,async c=>{
   const profiles=await rows<Profile>(env.DB,PROFILE),actions=await rows<Action>(env.DB,ACTION)
   const accounts=await ensureAccounts(c,profiles)
+  if(name==='channelAgent.transfer.prepare'||name==='channelAgent.transfer.apply')return listingTransfer(c,name,p,profiles,accounts,actions)
   if(name==='channelAgent.account.create'){
    const ch=channel(p.channel,false) as Profile['channel'],nickname=text(p.nickname,'account nickname',100)
    const row:ChannelAccount={id:'channel-account:'+newId(),channel:ch,nickname,generation:newId(),status:'active',createdAt:c.now,updatedAt:c.now}
@@ -52,9 +54,10 @@ export async function channelAgentCommand(env:Bindings,actor:Actor,name:string,p
    need(!old||accountIdFor(old)===account.id,'A listing account cannot be changed without a reviewed remap; its history is retained',409)
    const url=listingUrl(p.listingUrl,ch),listingId=text(p.listingId,'channel listing ID',160)
    need(/^[A-Za-z0-9_-]+$/.test(listingId),'Use the channel’s stable listing ID')
-   need(!profiles.some(r=>r.id!==id&&r.channel===ch&&(r.status!=='disconnected'||accountIdFor(r)!==account.id)&&(r.listingId===listingId||r.listingUrl===url)),'This channel listing is already mapped to another home; disconnect it before changing the mapping',409)
-   need(!old||old.propertyId===prop.id&&old.listingUrl===url&&(!old.listingId||old.listingId===listingId)||old.status==='disconnected','Disconnect the old listing before changing the mapping',409)
-   const row:Profile={id,accountId:account.id,generation:old&&old.status!=='disconnected'?old.generation:newId(),channel:ch,propertyId:prop.id,listingId,listingUrl:url,grantedAt:c.now,grantedBy:actor.id,status:'connecting',updatedAt:c.now,...(old?.stateSealed?{stateSealed:old.stateSealed}:{})};save(c,PROFILE,row)
+   need(!profiles.some(r=>sameListing(r,id,ch,listingId,url)&&(r.status!=='disconnected'||r.transfer?.reconnectRequired||accountIdFor(r)!==account.id)),'This channel listing is already mapped to another home; disconnect it before changing the mapping',409)
+   const sameMapping=old?.listingUrl===url&&(!old.listingId||old.listingId===listingId)
+   need(!old||sameMapping||old.status==='disconnected'&&!old.transfer?.reconnectRequired,'Disconnect the old listing before changing the mapping. A transferred listing must reconnect as reviewed.',409)
+   const row:Profile={id,accountId:account.id,generation:old&&old.status!=='disconnected'?old.generation:newId(),channel:ch,propertyId:prop.id,listingId,listingUrl:url,grantedAt:c.now,grantedBy:actor.id,status:'connecting',updatedAt:c.now,...(old?.stateSealed?{stateSealed:old.stateSealed}:{}),...(old?.listingId===listingId&&old.transfer?{transfer:old.transfer}:{})};save(c,PROFILE,row)
    for(const a of actions.filter(a=>a.profileId===id&&a.kind==='connect'&&a.status==='queued')){a.status='cancelled';save(c,ACTION,a)}
    const job:Action={id:newId(),accountId:account.id,accountGeneration:account.generation,profileId:id,channel:ch,propertyId:prop.id,kind:'connect',requestedBy:actor.email||actor.id,status:'queued',attempts:0,createdAt:c.now,nextAt:c.now};save(c,ACTION,job)
    return {id,status:row.status}

@@ -28,7 +28,7 @@ These are human navigation maps, not proof of current authenticated selectors. T
 
 ## Proof and remaining claims
 
-`tests/channel-agent.test.mjs` exercises public Cabin doors and real Playwright browsers against clearly labeled synthetic local channel HTML replays. No synthetic channel implementation is used at runtime. Local fixtures prove core behavior, not a current OTA DOM, actual channel acceptance, external guest availability or closure latency. Five channel integration tests keep the suite below its 200-test cap.
+`tests/channel-agent.test.mjs` exercises public Cabin doors and real Playwright browsers against clearly labeled synthetic local channel HTML replays. No synthetic channel implementation is used at runtime. Local fixtures prove core behavior, not a current OTA DOM, actual channel acceptance, external guest availability or closure latency.
 
 The next live proof needs **Airbnb host, Vrbo Owner Dashboard and Booking.com Extranet accounts**, one authorized listing each for the same real property, listing IDs/time zone/currency and Booking.com unit/rate-plan IDs. The owner signs in locally and supplies narrow authorized future nights. Close, reload, independently check traveler availability, release the Cabin hold and safely reopen. Later reservation/message/payout proofs need a permitted genuine reservation, consenting guest participants, exact-approved replies with guest-side receipt, actual payout reports and bank evidence. Empty listings cannot prove these flows. No partner API credentials are requested.
 
@@ -48,7 +48,7 @@ Payouts reuse the existing transaction CSV importer, matching the source reserva
 
 Guest erasure withdraws the whole affected home’s source screenshots and read-page links because one table can contain several guests. Source anchors prevent restoration of erased contacts. Portable archives exclude browser sessions, runner secrets, evidence ciphertext and execution leases; restored profiles are disconnected and unfinished jobs are canceled. A restored archive cannot replay a channel action.
 
-The five channel public-door tests use real Playwright against saved **synthetic** channel-edge pages, including all three reservation/message/payout reads, duplicate/restart handling, reviewed guest-thread joins, source amendments/cancellation, future payout refusal, unavailable pages, terms handoff, custody and erasure. They establish no live OTA DOM, guest receipt or bank acceptance. Channels, its connection/read forms and success/refusal log were used at 1440 and 390. SYNC-011, SYNC-002–004/006/007, MESSAGE-001 and FIN-002 retain their existing partial statuses; the next local slice is exact-approved browser replies, followed by owner-provided live-account acceptance.
+The channel public-door tests use real Playwright against saved **synthetic** channel-edge pages, including all three reservation/message/payout reads, duplicate/restart handling, reviewed guest-thread joins, source amendments/cancellation, future payout refusal, unavailable pages, terms handoff, custody and erasure. They establish no live OTA DOM, guest receipt or bank acceptance. Channels, its connection/read forms and success/refusal log were used at 1440 and 390. SYNC-011, SYNC-002–004/006/007, MESSAGE-001 and FIN-002 retain their existing partial statuses; the next local slice is exact-approved browser replies, followed by owner-provided live-account acceptance.
 
 
 ## Account identities
@@ -63,9 +63,19 @@ their profile IDs, sessions or source history. Account ownership appears on
 native reservation records, guest conversations and imported settlement rows.
 Replaying earlier message and payout reads adds their owning account without
 duplicating records or changing their contents, matches or financial values.
-Equal source reservation, message and transaction IDs in different accounts
-remain distinct. A listing already owned by another account is refused;
-reviewed remapping is not available yet.
+Equal source reservation, message and transaction IDs on different listings in
+different accounts remain distinct. To transfer a listing, open **Move listing
+to another account** on its profile in Connections and choose an active saved
+account on the same channel. Review the listing and both accounts, then
+confirm. Cabin preserves the reservation history and its original account
+attribution. Only the moved listing's session and outstanding work are
+retired. Review any already-started write at the channel.
+
+Choose **Reconnect to the owning account** and sign in to the destination
+account in the runner before sync can resume. The reconnect uses the same
+listing ID and host URL. Unchanged historical source rows already imported
+under a previous connection are skipped. A changed historical row requires
+reconciliation before import.
 
 Revoke account forgets every associated session and fences pending reads,
 including stale runner completions. It retains business history and leaves
