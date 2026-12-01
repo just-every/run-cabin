@@ -129,7 +129,7 @@ test('SYNC-007: calendar rate limits accept HTTP dates and fall back to the feed
   const home = await h.cmd('property.save', { name: 'Lake Loft', ownerName: 'Karen Ortiz', ownerEmail: 'karen@stay.example', commissionBps: 2000 })
   const { connection } = await h.cmd('channel.connect', { propertyId: home.id, channel: 'booking.com', url: 'https://calendar.stay.example/bookings.ics' })
   assert.equal(connection.nextPollAt, retryAt)
-  header = 'invalid'
+  header = '-9999'
   await h.restart({ now: retryAt })
   const retried = await h.cmd('channel.sync', { id: connection.id })
   assert.equal(retried.connection.nextPollAt, '2026-10-28T12:18:00.000Z')

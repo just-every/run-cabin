@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:SYNC-007:start -->
+SYNC-007 · Inspectable sync failures and safe recovery · partial.
+
+Evidence: `tests/calendars-sync.test.mjs` — “a rate-limited calendar keeps its holds across restart and applies the recovered feed once” and “calendar rate limits accept HTTP dates and fall back to the feed interval.” Channel calendars shows recent attempts per iCal feed, including HTTP 429, the saved retry time and confirmed recovery. Failed reads retain existing holds and keep the assigned exception open until a successful read. See `src/cabin/channels.ts`, `src/cabin/ui/channels.ts`, `tests/cabin.test.mjs`, `src/cabin/channel-agent/`, `scripts/channel-agent/` and `tests/channel-agent.test.mjs`.
+
+Remaining: Provider event ordering, push throttling, uncertain-write reconciliation and live channel proof remain pending.
+<!-- contract-status:SYNC-007:end -->

@@ -28,7 +28,9 @@ const later = (at: string, minutes: number) => new Date(Date.parse(at) + minutes
 function retryAfter(value: string | null) {
  if (!value) return null
  const now = Date.now()
- const at = /^\d+$/.test(value) ? now + Number(value) * 1000 : Date.parse(value)
+ let at = NaN
+ if (/^\d+$/.test(value)) at = now + Number(value) * 1000
+ else if (/^[a-z]{3,9}[, ]/i.test(value)) at = Date.parse(value)
  // Keep timestamps comparable to the other UTC ISO timestamps used by Cron.
  return at >= now && at <= Date.parse('9999-12-31T23:59:59.999Z') ? new Date(at).toISOString() : null
 }
@@ -113,7 +115,15 @@ export async function channelCommand(env: Bindings, actor: Actor, name: string, 
    const id = name === 'channel.update' ? text(p.id, 'calendar link ID') : ch === 'ical' ? newId() : `${prop.id}:${ch}`, old = c.data.connections.find(r => r.id === id)
    if (name === 'channel.update') { need(old && old.propertyId === prop.id && old.channel === ch, 'Calendar link not found', 404); exact(old, p.revision) }
    const url = feedUrl(p.url), retryAt = old && old.url === url ? rateLimitRetryAt(old) : null
-   const row: Connection = { id, revision: newId(), propertyId: prop.id, channel: ch, url, intervalMinutes: interval, status: retryAt ? 'stale' : 'pending', error: retryAt ? old!.error : null, lastAttemptAt: old?.lastAttemptAt ?? null, lastSuccessAt: old?.lastSuccessAt ?? null, lastChangeAt: old?.lastChangeAt ?? null, nextPollAt: retryAt ?? c.now, events: old?.events ?? 0, createdBy: old?.createdBy || actor.id, ...(ch === 'ical' ? { name: text(p.name, 'calendar name', 100) } : {}), ...(old?.exception ? { exception: old.exception } : {}), ...(old?.syncHistory ? { syncHistory: old.syncHistory } : {}) }
+   const row: Connection = {
+    id, revision: newId(), propertyId: prop.id, channel: ch, url, intervalMinutes: interval,
+    status: retryAt ? 'stale' : 'pending', error: retryAt ? old?.error ?? null : null,
+    lastAttemptAt: old?.lastAttemptAt ?? null, lastSuccessAt: old?.lastSuccessAt ?? null, lastChangeAt: old?.lastChangeAt ?? null,
+    nextPollAt: retryAt ?? c.now, events: old?.events ?? 0, createdBy: old?.createdBy || actor.id,
+    ...(ch === 'ical' ? { name: text(p.name, 'calendar name', 100) } : {}),
+    ...(old?.exception ? { exception: old.exception } : {}),
+    ...(old?.syncHistory ? { syncHistory: old.syncHistory } : {}),
+   }
    if (old) Object.assign(old, row); else c.data.connections.push(row)
    c.entityId = id; return row
   })
