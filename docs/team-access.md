@@ -13,3 +13,23 @@ Rental-owner invitations require an existing current interest: the property's pr
 Offboarding refuses the next app/API request, invalidates captured delegated grants and revokes the member's issued code records. Connected locks receive removal through the existing Seam boundary; a provider acknowledgment is recorded separately from physically testing the door. Manual keypad removal remains a host action, as OPS-005 already states. Pending guest replies, quotes, statements, channel closures and scheduled reports retain their initiating authority and recheck it before an effect. Deterministic system automation retains its separately granted recovery/provider authority.
 
 API-001 and MOBILE-001 must apply these same property/action grants and offboarding to their future app credentials and device sessions. Broader live lock verification remains OPS-005/007/008’s own requirement.
+
+## Try a narrow maintenance grant locally
+
+1. As installation owner, create two properties and save a team member with
+   email `cleaner@dev.localhost`. Choose **Maintenance vendor** and select
+   only the first property. Expand **Action scope** and select
+   `operations:read`, `work.accept`, and `work.complete`.
+2. On **Maintenance**, assign a task for the selected property to that member.
+   Leave another task unassigned or place it on the second property.
+3. In a second shell in the same checkout, run `rer dev --as cleaner`. Open the
+   private link it prints in a different browser profile. The persona name
+   selects the local identity. The saved grant supplies its actual role and
+   actions.
+4. Check that the assigned task appears and that the member can accept it and
+   submit its entire checklist with a completion photo. Quotes, invoices,
+   assignment, financial pages and other properties are outside this grant.
+   Repeat the access check after a restore or a grant change.
+
+On a hosted installation, use the person's real mailbox and **Send sign-in
+invitation**. Local development uses its private persona link.

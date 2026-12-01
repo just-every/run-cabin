@@ -59,3 +59,56 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
   const follow=await h.cmd('task.raise',{sourceTaskId:task.id,title:'Cabinet hinge loose',photos:[photo]},inspector.cookie);assert.equal(follow.assigneeId,vendor.id)
  }finally{await h.close()}
 })
+
+test('a maintenance grant shows only its assigned jobs and authorized controls', async () => {
+ const h = await harness()
+ try {
+  const defaults = JSON.parse(await readFile('src/cabin/work-orders/defaults.json', 'utf8'))
+  const property = name => h.cmd('property.save', { name, ownerName: 'Dispatch', ownerEmail: 'dispatch@stay.example', commissionBps: 0 })
+  const north = await property('North campus'), east = await property('East campus')
+  const email = 'crew-lead@stay.example'
+  const lead = await h.cmd('member.save', {
+   name: 'Crew lead', email, pmsRole: 'maintenance', propertyIds: [north.id],
+   actions: ['operations:read', 'work.accept', 'work.complete'], active: true,
+  })
+  await h.cmd('member.invite', { id: lead.id })
+  const cookie = await h.confirmMail(email)
+  const task = await h.cmd('task.raise', { propertyId: north.id, assigneeId: lead.id, title: 'Trim west hedge', serviceReference: 'N-431' })
+  const unassigned = await h.cmd('task.raise', { propertyId: north.id, title: 'Clear planter beds', serviceReference: 'N-432' })
+  const outside = await h.cmd('task.raise', { propertyId: east.id, assigneeId: lead.id, title: 'Check irrigation', serviceReference: 'E-217' })
+  assert.deepEqual(task.work.checklist, defaults.newTaskChecklist ?? ['Verify repair'])
+  const page = await h.send('/app/maintenance', undefined, cookie)
+  assert.equal(page.status, 200)
+  assert.match(page.text, /Trim west hedge/)
+  assert.match(page.text, /Accept work/)
+  assert.doesNotMatch(page.text, /Clear planter beds|Check irrigation|Decline work|Report another problem|Assign to/)
+  assert.equal((await h.send('/app/statements', undefined, cookie)).status, 403)
+  const accept = row => h.cmd('work.accept', { id: row.id, revision: row.revision }, cookie, row.id === task.id ? 200 : 404)
+  await accept(unassigned)
+  await accept(outside)
+  const accepted = await accept(task)
+  const current = await h.send('/app/maintenance', undefined, cookie)
+  assert.match(current.text, /Complete work with evidence/)
+  assert.doesNotMatch(current.text, /Submit a quote/)
+  await h.cmd('work.quote', { id: accepted.id, revision: accepted.revision }, cookie, 403)
+  const photo = { photo: (await readFile('tests/fixtures/checklist.png')).toString('base64'), mimeType: 'image/png' }
+  const completed = await h.cmd('work.complete', { id: accepted.id, revision: accepted.revision, checks: task.work.checklist, note: 'Site left clear', photos: [photo] }, cookie)
+  assert.equal(completed.status, 'closed')
+  const csv = path => h.send('/app/maintenance?format=csv&reference=' + path, undefined, cookie)
+  if (defaults.serviceReferenceLabel) {
+   assert.equal(completed.serviceReference, 'N-431')
+   const filtered = await csv('n-431')
+   assert.equal(filtered.status, 200)
+   assert.match(filtered.text, /"Trim west hedge","closed","N-431"/)
+   assert.doesNotMatch((await csv('')).text, /N-432|E-217/)
+   assert.doesNotMatch((await csv('E-217')).text, /Check irrigation/)
+   assert.match((await h.send('/app/maintenance?reference=n-431', undefined, cookie)).text, /Trim west hedge/)
+   assert.doesNotMatch((await h.send('/app/maintenance?reference=E-217', undefined, cookie)).text, /Trim west hedge|Check irrigation/)
+  } else {
+   assert.equal(completed.serviceReference, undefined)
+   assert.equal((await csv('')).status, 404)
+  }
+ } finally {
+  await h.close()
+ }
+})

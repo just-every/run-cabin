@@ -62,8 +62,8 @@ Dev applies the selected host and port to both the listener and runtime bindings
 readiness is bounded and failure stops the owned processes.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
-Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
+Read `rer-setup.json` and pass a mode-0600 JSON file inside the checkout, keyed by those
+names, using `rer setup --answers .rer/local/answers.json --non-interactive`,
 for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
@@ -96,6 +96,11 @@ flags, private state, deployment inputs and remote limitations.
 `pnpm typecheck` and `rer verify` use checkout-local, gitignored
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
+
+## Maintain an adapted Cabin
+
+Use [the adaptation guide](docs/adapting.md) for business settings, narrow team
+grants, upgrades and restore rehearsals.
 
 ## Work on this foundation
 

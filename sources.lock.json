@@ -112,7 +112,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "d4888b53b2f10b547b71f23492b17367fe4e7bf5052615f3efabb44da5604da1",
+      "sha256": "5474f61a169a5bc67c1dc33cd76816bd67227a7723a65c706a9485b0c7057eb4",
       "executable": false
     },
     "base-copies.json": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/adapting.md": {
-      "sha256": "bee169b48960582ab8ac899b4cf5944928d71cead137893cfd07f986bf48ef2a",
+      "sha256": "8837e9db168aab8db5233b03955eb3c086cddd27bada8f35653becf1f467a774",
       "executable": false
     },
     "docs/agent-access.md": {
@@ -164,7 +164,7 @@
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "b5fcadb8f976f18245676fc736e2f9577e2624c84b15f6095d21212587c2b458",
+      "sha256": "70070218479dbac3efee275cffd70c265fe998af7a44ab6e7b2f2f709c9c237f",
       "executable": false
     },
     "docs/booking-website.md": {
@@ -388,7 +388,7 @@
       "executable": false
     },
     "docs/team-access.md": {
-      "sha256": "6fb9e642516d19059ccb684b3e13f196d431f702fbb1c3a001df1310fb976b3a",
+      "sha256": "9e2af43b5ce6ffa40ddfc1fecc4d7efe98c9782f4f2e22afe0fe135281c54695",
       "executable": false
     },
     "docs/trust-banking.md": {
@@ -413,6 +413,26 @@
     },
     "evidence/fin-007-qbo-sandbox-2026-10-26.json": {
       "sha256": "c0cb6be7fa4f59b6c4ec83faa232108b68f1a3460304e944c925cdb00afc01e5",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/branding.json": {
+      "sha256": "ba627b6bbbf65b9aef9e5e3030d3d3229b05e8943c167c9ab8b72aa02610100e",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/customer-site.json": {
+      "sha256": "dc993c7f779021370faddb8a6aff09983fd0c1381a2cb364dea14fa188b3a808",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/README.md": {
+      "sha256": "7ce1096a047eef9cd6c2a3956e797d8ce5be01b885e4e6873f38b82d829c350f",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/sites.csv": {
+      "sha256": "bbcb8b238faf519da8555c48842b0942fc7d9b45a2d208b817ea93c7466ff058",
+      "executable": false
+    },
+    "examples/fernleaf-field-services/work-orders.json": {
+      "sha256": "f31a871d33fe92708e9ad0e2eeb662ea8d5a1be3e8d0b6318c2a2de7de7e0fea",
       "executable": false
     },
     "fixtures/airbnb-cancelled.ics": {
@@ -1036,7 +1056,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "df8d52e8cee8ab1548fdb5cd68b392600b4ddfd099c7c81b5d8e11bbd0f2335a",
+      "sha256": "7b2d2cba210ad682e1da42ea8f87b81891dbc10f2b4b84395a656364efc98236",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -2608,7 +2628,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "180b7185cc18bb3e44949703a8912b9d2306d6de575f7d6873a127c7351aed95",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2808,11 +2828,11 @@
       "executable": false
     },
     "src/cabin/maintenance.ts": {
-      "sha256": "b2c4105a8e140f5ce3ec612d4eae1e3b046874ddf2f5c8a70b09c64becc7bcb8",
+      "sha256": "b879dd3c220a89856a37243071870b2f18c611e2bdc206ab7fab365a408313ba",
       "executable": false
     },
     "src/cabin/model.ts": {
-      "sha256": "b830c674003d1d2501bcf2bf32ecb5fb2f314fc84659819b72c3a2b9f9671894",
+      "sha256": "07eedaf443a1845197aa7d1ca7f097c4b49e9052f7820c2f2fd00a8ee636e7dd",
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
@@ -3524,7 +3544,7 @@
       "executable": false
     },
     "src/cabin/ui/index.ts": {
-      "sha256": "f842970256c167c77e113772dc9910819fae1d43f72125dd97766afeca769168",
+      "sha256": "b54c0b59c9c047869265cd809395c4c67a223603b70b043b417a3fc49d348fa1",
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {
@@ -3532,7 +3552,7 @@
       "executable": false
     },
     "src/cabin/ui/maintenance.ts": {
-      "sha256": "9b63f0acf0ccfcf58eb95b3ce4b7b9748f074049bcd7a734df0b2633f1c87efa",
+      "sha256": "fa3ea0a473f82cd994bb42fd62234a0d245892ee66e5cdd073aaeba90076cb06",
       "executable": false
     },
     "src/cabin/ui/movein.ts": {
@@ -3663,6 +3683,14 @@
       "sha256": "65f7dc5bcf2bbaf740f91b2a11e34ed003883c530538fea83b5d1ceb6ec0425b",
       "executable": false
     },
+    "src/cabin/work-orders/defaults.json": {
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "executable": false
+    },
+    "src/cabin/work-orders/defaults.ts": {
+      "sha256": "2b0528e961e5f732d6a24f4c8c55b87a14b5d11eda3c2a812fd063c44ee781ee",
+      "executable": false
+    },
     "src/cabin/work-orders/expenses.ts": {
       "sha256": "034f3e51e79c61f5c961c7ae22828ac32c9b4ecd0cf380e615e2932ca64b42fc",
       "executable": false
@@ -3679,12 +3707,16 @@
       "sha256": "ad0686edbc9dcd055ef878ba0fd719b2525d30e55b955ec549b71a034d3f3a7a",
       "executable": false
     },
+    "src/cabin/work-orders/references.ts": {
+      "sha256": "0cd79b1fc68d09d8eba47f8aec07a4a2e9c8bd0c294bb73173fcb70bd739f75b",
+      "executable": false
+    },
     "src/cabin/work-orders/types.ts": {
       "sha256": "f8cc035e9e54c8d6c31e9ba63cb4a6b323de711ab9134d1e8f077e319ddd62a1",
       "executable": false
     },
     "src/cabin/work-orders/ui.ts": {
-      "sha256": "bfcd110b058e7fa1e1592666ecf492d86162faa3f60789cff0dac072d453c4ce",
+      "sha256": "879b4543cf4d87e082a7e6fb5ca0ac56ca96d5071945c8daca041f23131b4d0e",
       "executable": false
     },
     "src/client.tsx": {
@@ -6184,7 +6216,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "6b7abe1e770f42291681862eaa42a9d15e00b22a0ffa63c030ed03ab0135e72c",
+      "sha256": "c892820d022690c11e838fb8ce29eb17ed1b6a0135494601c48b1415d6536ebe",
       "executable": false
     },
     "tests/audit.test.mjs": {
@@ -6644,7 +6676,7 @@
       "executable": false
     },
     "tests/work-orders.test.mjs": {
-      "sha256": "678c4499c519cd11bbb52a50910e5f0dc969ca7996f8431e4f3daf3ffbd13992",
+      "sha256": "93dd66cc0c75a3f5ff6dffad3f4ac4d13d6a90a81a935a0942161bef63613313",
       "executable": false
     },
     "tests/worker.ts": {

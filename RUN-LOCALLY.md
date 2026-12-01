@@ -112,8 +112,8 @@ never wait behind other checkouts' jobs; they start unless available memory is
 below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
-Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
+Read `rer-setup.json` and pass a mode-0600 JSON file inside the checkout, keyed by those
+names, using `rer setup --answers .rer/local/answers.json --non-interactive`,
 for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.

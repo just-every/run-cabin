@@ -1,0 +1,13 @@
+{
+  "name": "Fernleaf Field Services",
+  "color": "#2d6148",
+  "intro": "Grounds maintenance for Portland apartment communities and commercial sites. Our North, Central and East crews handle mowing, pruning, irrigation checks and seasonal cleanup.",
+  "seoDescription": "Portland grounds maintenance and seasonal landscaping by Fernleaf Field Services.",
+  "pages": [
+    {
+      "slug": "site-access",
+      "title": "Preparing for a crew visit",
+      "body": "Keep service gates and access paths clear on your scheduled day. If you contact dispatch about a visit, include the customer ticket from your service confirmation."
+    }
+  ]
+}

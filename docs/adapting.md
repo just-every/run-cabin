@@ -5,6 +5,27 @@ upstream revision you started from and retain the exact source revision used by
 each installation backup. An archive carries business records. Git carries the
 code, configuration defaults and migrations needed to interpret those records.
 
+## Choose the business settings
+
+- `src/branding.json` supplies the installed app name and accent. RER setup
+  also accepts `APP_NAME` and `PRIMARY_COLOR` and writes that file.
+- The owner uses the [website editor](booking-website.md) for public customer
+  copy and color. Saved website settings travel in the data backup.
+- `src/cabin/work-orders/defaults.json` opts into an optional
+  `serviceReferenceLabel` and a `newTaskChecklist`. The reference is up to 80
+  characters and is stored with each task. Maintenance searches it without
+  case sensitivity. Its CSV uses the same search and assignment/property
+  scope as the page. A blank search returns all visible tasks. Keep the
+  checklist to 1–50 unique nonempty lines of up to 250 characters.
+  New tasks snapshot the checklist. Existing and recurring tasks keep their
+  recorded work scope. Give each new recurring visit its own customer ticket
+  if it has one. Full archives preserve task values even if you later hide the
+  field by removing its label.
+
+The [Fernleaf example](../examples/fernleaf-field-services/README.md) includes
+public settings and synthetic sites. The reference and checklist use optional
+Cabin extension points. Your example need only change their JSON values.
+
 ## Rehearse an upgrade
 
 1. Stop writes and save a [private backup](backup.md). Record `git rev-parse HEAD`

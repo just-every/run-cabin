@@ -1,3 +1,4 @@
+import { newTaskChecklist, serviceReferenceLabel, serviceReferenceLimit } from './work-orders/defaults'
 import { initialWork } from './work-orders/records'
 import { workOrderCommand } from './work-orders/commands'
 import { type Context, type Task, need, text, newId, manager, property, exact } from './model'
@@ -47,8 +48,10 @@ export async function taskCommand(c: Context, name: string, p: Record<string, un
 /** Caller supplies the authorized property/stay; all report content remains untrusted. */
 export async function createMaintenanceTask(c:Context,propertyId:string,turnoverId:string|null,p:Record<string,unknown>,reporter:string,assigned:string|null=null){
  const title=text(p.title,'what is wrong',120),id=newId()
- const row:Task={id,revision:newId(),propertyId,turnoverId,title,note:optional(p.note,'note',1000),blocking:flag(p.blocking),assigneeId:assigned,status:'open',photos:await storePhotos(c,id,photoList(p,0,6),title),raisedBy:c.actor.id,raisedByName:reporter,raisedAt:c.now,closedBy:null,closedAt:null,closeNote:'',closePhotos:[],notified:null}
+ const serviceReference = serviceReferenceLabel ? optional(p.serviceReference, serviceReferenceLabel, serviceReferenceLimit) : ''
+ const row:Task={...(serviceReference ? { serviceReference } : {}),id,revision:newId(),propertyId,turnoverId,title,note:optional(p.note,'note',1000),blocking:flag(p.blocking),assigneeId:assigned,status:'open',photos:await storePhotos(c,id,photoList(p,0,6),title),raisedBy:c.actor.id,raisedByName:reporter,raisedAt:c.now,closedBy:null,closedAt:null,closeNote:'',closePhotos:[],notified:null}
  row.work=initialWork(c.data,row)
+ row.work.checklist = [...newTaskChecklist]
  row.assigneeId??=homeSettings(c,propertyId).maintenanceId
  if(row.assigneeId&&!c.data.members.some(m=>m.id===row.assigneeId&&m.active))row.assigneeId=null
  c.data.tasks.push(row);c.entityId=id;return row

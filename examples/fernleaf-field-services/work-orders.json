@@ -1,0 +1,8 @@
+{
+  "serviceReferenceLabel": "Customer ticket",
+  "newTaskChecklist": [
+    "Walk the site and flag hazards",
+    "Complete the scheduled grounds work",
+    "Clear debris and leave access paths open"
+  ]
+}
