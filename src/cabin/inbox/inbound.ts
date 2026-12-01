@@ -7,8 +7,10 @@ import type { Bindings } from '../../auth.server'
 import { parseMime } from '../../modules/mail/src/inbound/mime.mjs'
 // @ts-expect-error Base's inbound header parser ships without type declarations.
 import { parseHeaders, address } from '../../modules/mail/src/inbound/headers.mjs'
-import { type Actor, type GuestMessage, type MessageChannel, type Context, need, newId } from '../model'
+import { type Actor, type GuestMessage, type MessageChannel, type Context, need, newId, sha } from '../model'
 import { load, mutate } from '../storage'
+import { contactWasErased } from '../privacy/contacts'
+import { storeMessageAttachments, type MailAttachment } from './attachments'
 import { inboxSettings } from './settings'
 import { emailOf, stayFor } from './threads'
 import { startDraft, finishDrafts } from './drafts'
@@ -32,7 +34,7 @@ export function freshText(text: string) {
  const kept = (quoted > 0 ? t.slice(0, quoted) : t).split('\n').filter(l => !l.startsWith('>')).join('\n').trim()
  return (kept || t.trim()).slice(0, 8000)
 }
-export interface Incoming { channel: MessageChannel; email?: string | null; phone?: string | null; ref?: string | null; subject: string; text: string; headerId?: string | null; providerId?: string | null; bookingId?:string; propertyId?:string; sentAt?:string }
+export interface Incoming { channel: MessageChannel; email?: string | null; phone?: string | null; ref?: string | null; subject: string; text: string; headerId?: string | null; providerId?: string | null; bookingId?:string; propertyId?:string; sentAt?:string; attachments?: MailAttachment[] }
 export async function receiveGuestInContext(c:Context,env:Bindings,m:Incoming,{ai=false,scoped=false}={}){
   const seen = c.data.messages.find(r => r.direction === 'in' && ((m.providerId && r.providerId === m.providerId) || (m.headerId && r.headerId === m.headerId)))
   if (seen) return seen
@@ -40,13 +42,20 @@ export async function receiveGuestInContext(c:Context,env:Bindings,m:Incoming,{a
   if(m.bookingId)need(b&&!b.guestErasedAt,'The source reservation is missing or erased',409)
   if(!scoped&&(m.channel==='sms'||m.channel==='booking.com'))await sharingAllowed(c.db,m.channel==='sms'?'twilio':'booking','message:receive',b?.propertyId)
   const row: GuestMessage = { id: newId(), revision: newId(), propertyId: b?.propertyId ?? null, bookingId: b?.id ?? null, email: m.email ?? b?.guestEmail ?? null, phone: m.phone ?? null, ref: b ? null : m.ref ?? null, channel: m.channel, direction: 'in', source: 'guest', status: 'received', subject: m.subject.slice(0, 300), text: m.text, detail: null, replyTo: null, headerId: m.headerId ?? null, sentBy: null, approvalId: null, scheduledId: null, providerId: m.providerId ?? null, grounds: [], createdAt: c.now, sentAt: m.sentAt??null }
+  if (b && !b.guestErasedAt && m.channel === 'email' && m.attachments?.length && !await contactWasErased(c.db, [row.email])) {
+   await storeMessageAttachments(c, row, m.attachments)
+  }
   c.data.messages.push(row); const issue=incomingIssue(c,b,row,env.OWNER_EMAIL??''); const draft=startDraft(c, env.AUTH_ORIGIN, row, issue?.issue?.category==='emergency'?false:ai, env.OWNER_EMAIL ?? ''); if(issue?.issue?.category==='emergency'){draft.text=issue.issue.emergencyInstructions!;draft.detail='Emergency escalated immediately to '+issue.issue.assignedName+'; requires a human.'} if(issue&&draft.control)draft.control.needsHost=true; c.entityId = row.id; return row
 }
 export async function receiveGuest(env: Bindings, m: Incoming) {
  const ai = !!(await aiKey(env, inboxSettings(await load(env.DB))))
- const row = await mutate(env.DB, INBOX_SYSTEM, 'message.received', async c => {
-  return receiveGuestInContext(c,env,m,{ai})
- })
+ const save = () => mutate(env.DB, INBOX_SYSTEM, 'message.received', c => receiveGuestInContext(c,env,m,{ai}))
+ let row: GuestMessage
+ try { row = await save() } catch (error) {
+  // If another delivery committed first, re-read the replay identity before writing.
+  if (!m.attachments?.length || (error as {status?: number}).status !== 409) throw error
+  row = await save()
+ }
  // Urgent named-host notices must leave before any unrelated AI draft can block.
  await deliverNotices(env)
  await finishDrafts(env)
@@ -64,12 +73,15 @@ function replyAddress(raw: Uint8Array, from: string | null) {
 export async function receiveEmail(env: Bindings, recipients: string[], raw: Uint8Array): Promise<{ refused: string } | { message: GuestMessage }> {
  const inbox = inboxSettings(await load(env.DB))
  if (!inbox.address || !recipients.some(r => emailOf((/<([^<>]+)>/.exec(r)?.[1] ?? r)) === inbox.address)) return { refused: 'Unknown address' }
- let parsed: { from: string | null; subject: string; text: string | null; html: string | null; messageId: string | null }
+ if (raw.byteLength > MAX_EMAIL_BYTES) return { refused: 'Message too large for Cabin (2 MB)' }
+ let parsed: { from: string | null; subject: string; text: string | null; html: string | null; messageId: string | null; attachments: MailAttachment[] }
  try { parsed = parseMime(raw, LIMITS, undefined) } catch { return { refused: 'Cabin could not read this message' } }
  const email = replyAddress(raw, parsed.from)
  if (!email) return { refused: 'No sender address' }
  const body = parsed.text?.trim() || (parsed.html ? stripHtml(parsed.html) : '')
- return { message: await receiveGuest(env, { channel: 'email', email, subject: parsed.subject ?? '', text: freshText(body || '(no text)'), headerId: parsed.messageId }) }
+ // Erasure clears the original Message-ID. Keep a digest so its replay stays a replay.
+ const providerId = parsed.attachments.length ? 'email:' + await sha(parsed.messageId ?? raw) : null
+ return { message: await receiveGuest(env, { channel: 'email', email, subject: parsed.subject ?? '', text: freshText(body || '(no text)'), headerId: parsed.messageId, providerId, attachments: parsed.attachments }) }
 }
 /** Cloudflare Email Routing delivers the inbox address here. */
 export async function emailHandler(message: ForwardableEmailMessage, env: Bindings) {

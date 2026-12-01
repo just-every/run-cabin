@@ -14,6 +14,134 @@ const ics = events => 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Cabin documen
 const ADDRESS = '18 Fernwood Lane, Boone, NC 28607', INBOX = 'guests@cabin.example', TWILIO = 'twilio-fixture-token'
 const mime = ({ from, replyTo, subject, id, text }) => [`From: ${from}`, `To: Fernwood Cabin <${INBOX}>`, ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subject}`, `Message-ID: <${id}>`, 'Date: Sat, 17 Oct 2026 09:00:00 -0400', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', '', text].join('\r\n')
 
+test('MESSAGE-001: reservation email attachments download once with exact bytes and obey property grants and erasure', async () => {
+  const h = await harness({ now: '2026-10-24T16:00:00Z' })
+  try {
+    const photo = await readFile('tests/fixtures/checklist.png')
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\r\n%'), Buffer.alloc(1_100_000, 0xa5), Buffer.from([0x80, 0xff, 0x00]), Buffer.from('\r\n%%EOF\r\n')])
+    const saveHome = name => h.cmd('property.save', { name, ownerName: 'Morgan', ownerEmail: 'morgan@stay.example', commissionBps: 1500 })
+    const home = await saveHome('Fernwood Cabin'), other = await saveHome('Spruce Cabin')
+    const reserve = (start, end) => h.cmd('reservation.request', { propertyId: home.id, channel: 'direct', guestName: 'Ana Ruiz', guestEmail: 'ana@guest.example', start, end })
+    const stay = await reserve('2026-11-08', '2026-11-10')
+    await h.cmd('inbox.address', { address: INBOX, revision: '' })
+    const staff = async (address, propertyId, pmsRole, action) => {
+      const member = await h.cmd('member.save', { name: pmsRole, email: address, propertyIds: [propertyId], pmsRole, actions: [action], active: true })
+      await h.cmd('member.invite', { id: member.id })
+      return h.signIn(address)
+    }
+    const allowed = await staff('fernwood@stay.example', home.id, 'guest_service', 'inbox:read')
+    const wrongHome = await staff('spruce@stay.example', other.id, 'guest_service', 'inbox:read')
+    const noInbox = await staff('reservations@stay.example', home.id, 'reservation', 'reservations:read')
+    const part = (type, disposition, bytes) => [
+      '--cabin-files', `Content-Type: ${type}`, `Content-Disposition: ${disposition}`,
+      'Content-Transfer-Encoding: base64', '', ...bytes.toString('base64').match(/.{1,76}/g),
+    ]
+    const raw = [
+      'From: Ana Ruiz <ana@guest.example>', `To: ${INBOX}`, 'Subject: Cottage directions',
+      'Message-ID: <attachments@guest.example>', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=cabin-files',
+      '', '--cabin-files', 'Content-Type: text/plain; charset=utf-8', '', 'Here are my trip documents.',
+      ...part('image/png', 'inline; filename="porch.png"', photo),
+      ...part('application/pdf', "attachment; filename*=UTF-8''arriv%C3%A9e%20%26%20map.pdf", pdf),
+      ...part('text/html', 'attachment; filename="ignored.html"', Buffer.from('<p>Unsupported attachment</p>')),
+      '--cabin-files--', '',
+    ].join('\r\n')
+    const receive = async body => {
+      const r = await h.mf.dispatchFetch(`${h.origin}/cdn-cgi/local/email?from=ana%40guest.example&to=${encodeURIComponent(INBOX)}`, { method: 'POST', body })
+      assert.equal(r.status, 200, await r.text())
+    }
+    await Promise.all([receive(raw), receive(raw)])
+    await h.restart()
+    const state = await h.state()
+    const messages = state.messages.filter(m => m.direction === 'in' && m.subject === 'Cottage directions')
+    assert.deepEqual(messages.map(m => m.bookingId), [stay.bookingId])
+    const reply = state.messages.find(m => m.replyTo === messages[0].id && m.status === 'draft')
+    assert.ok(reply, 'draft reply to the guest email')
+    assert.equal(reply.attachments, undefined)
+    await h.cmd('message.send', { id: reply.id, revision: reply.revision, text: 'Thanks for the directions.' })
+    const page = await h.send('/app/inbox?q=Cottage%20directions', undefined, allowed)
+    assert.equal(page.status, 200, page.text)
+    assert.match(page.text, /Here are my trip documents\./)
+    const links = [...page.text.matchAll(/href="(\/api\/cabin\/inbox\/attachments\/[\w-]+)" download>Download ([^<]+)<\/a>/g)]
+    assert.deepEqual(links.map(([, , name]) => name), ['porch.png', 'arrivée &amp; map.pdf'])
+    const [photoLink, pdfLink] = links.map(([, href]) => href)
+    const download = (path, cookie = '') => h.mf.dispatchFetch(h.origin + path, { headers: { cookie }, redirect: 'manual' })
+    for (const [path, type, bytes] of [[photoLink, 'image/png', photo], [pdfLink, 'application/pdf', pdf]]) {
+      const response = await download(path, allowed)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('content-type'), type)
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+      assert.match(response.headers.get('content-disposition'), /^attachment;/)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes)
+      assert.equal((await download(path, wrongHome)).status, 404)
+      assert.equal((await download(path, noInbox)).status, 403)
+      assert.equal((await download(path)).status, 401)
+    }
+    assert.match((await h.send(pdfLink, undefined, allowed)).headers.get('content-disposition'), /filename\*=UTF-8''arriv%C3%A9e%20%26%20map\.pdf$/)
+    const otherPage = await h.send('/app/inbox?q=Cottage%20directions', undefined, wrongHome)
+    assert.equal(otherPage.status, 200)
+    assert.doesNotMatch(otherPage.text, /porch\.png|map\.pdf/)
+    const booking = (await h.state()).bookings.find(b => b.id === stay.bookingId)
+    const erasure = { entity: 'guest', id: booking.id, revision: booking.revision }
+    const review = await h.cmd('privacy.review', erasure)
+    assert.deepEqual(review.inventory.attachments.map(f => f.id).sort(), links.map(([, href]) => href.split('/').pop()).sort())
+    assert.ok(review.inventory.attachments.every(f => f.message_id === messages[0].id && /^[a-f0-9]{64}$/.test(f.sha256)))
+    await h.cmd('privacy.erase', { ...erasure, reviewId: review.reviewId })
+    for (const path of [photoLink, pdfLink]) {
+      assert.equal((await download(path, allowed)).status, 404)
+      assert.equal((await download(path, h.owner)).status, 404)
+    }
+    const erasedPage = await h.send('/app/inbox', undefined, allowed)
+    assert.equal(erasedPage.status, 200)
+    assert.doesNotMatch(erasedPage.text, /porch\.png|map\.pdf/)
+    await reserve('2026-11-18', '2026-11-20')
+    await receive(raw)
+    assert.ok(!(await h.state()).messages.some(m => m.subject === 'Cottage directions'))
+    await receive(raw.replace('attachments@guest.example', 'new-attachments@guest.example'))
+    assert.equal((await h.db.prepare('SELECT count(*) AS count FROM cb_message_attachments').first()).count, 0)
+  } finally { await h.close() }
+})
+
+test('property erasure removes files from a reservation’s earlier home', async () => {
+  const h = await harness({ now: '2026-10-24T16:00:00Z' })
+  try {
+    const saveHome = name => h.cmd('property.save', { name, ownerName: 'Morgan', ownerEmail: 'morgan@stay.example', commissionBps: 1500 })
+    const original = await saveHome('Fernwood Cabin'), destination = await saveHome('Spruce Cabin')
+    const guest = { guestName: 'Ana Ruiz', guestEmail: 'ana@guest.example', start: '2026-11-08', end: '2026-11-10' }
+    const stay = await h.cmd('reservation.create', {
+      ...guest, propertyId: original.id, method: 'phone', channel: 'direct', sourceId: 'PHONE-174',
+      rentCents: 30000, policyName: 'Standard',
+    })
+    await h.cmd('inbox.address', { address: INBOX, revision: '' })
+    const photo = await readFile('tests/fixtures/checklist.png')
+    const source = [
+      `From: ${guest.guestEmail}`, `To: ${INBOX}`, 'Subject: A photo for my booking',
+      'Content-Type: image/png', 'Content-Disposition: attachment; filename="porch.png"',
+      'Content-Transfer-Encoding: base64', '', photo.toString('base64'),
+    ].join('\r\n')
+    const { message } = await h.cmd('inbox.try', { source })
+    const replay = await h.cmd('inbox.try', { source })
+    assert.equal(replay.message.id, message.id, 'exact replay without a Message-ID')
+    assert.equal(message.propertyId, original.id)
+    assert.equal(message.bookingId, stay.id)
+    const id = message.attachments[0].id
+    const path = '/api/cabin/inbox/attachments/' + id
+    assert.equal((await h.send(path, undefined, h.owner)).status, 200)
+
+    await h.cmd('reservation.amend', {
+      ...guest, id: stay.id, revision: stay.revision, propertyId: destination.id, reason: 'Guest accepted another home',
+    })
+    assert.equal((await h.state()).bookings.find(b => b.id === stay.id).propertyId, destination.id)
+    const erasure = { entity: 'property', id: destination.id, revision: destination.revision }
+    const review = await h.cmd('privacy.review', erasure)
+    assert.deepEqual(review.inventory.attachments.map(f => f.id), [id])
+    await h.cmd('privacy.erase', { ...erasure, reviewId: review.reviewId })
+    assert.equal((await h.send(path, undefined, h.owner)).status, 404)
+    assert.equal(await h.db.prepare('SELECT id FROM cb_message_attachments WHERE id=?').bind(id).first(), null)
+    assert.equal((await h.state()).messages.find(m => m.id === message.id).attachments, undefined)
+  } finally { await h.close() }
+})
+
 test('a stay’s check-in message withholds unverified access and goes out on time, the guest’s replies by email and text join one thread, and drafted replies wait for the host', async () => {
   // This journey asserts four elapsed 24-hour days, so keep its home dates
   // within one UTC offset. DST-crossing moves have exact-instant coverage below.

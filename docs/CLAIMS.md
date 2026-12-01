@@ -363,3 +363,11 @@ Evidence: `src/cabin/inventory.ts`; `src/cabin/storage.ts`; `src/cabin/ical-expo
 
 Remaining: Version-guarded unit/night allocation, iCal exports and browser closure jobs are implemented. Channels measures inventory commit to browser confirmation for each tracked closure, assigns missing receipts after two minutes to the installation owner, and offers a durable per-home pause for new direct checkout. The synthetic browser test covers all three channels, a delayed confirmation across restart and a saved stay during stop-sell. Remaining: live API submission and confirmation timing, live channel evidence, public-door direct/OTA allocation race and assigned late-collision recovery.
 <!-- contract-status:SYNC-006:end -->
+
+<!-- contract-status:MESSAGE-001:start -->
+MESSAGE-001 · Unified channel, SMS, email and WhatsApp inbox · partial.
+
+Evidence: `src/cabin/inbox/threads.ts`; `src/cabin/inbox/inbound.ts`; `src/cabin/inbox/deliver.ts`; `src/cabin/inbox/adapters/twilio.ts`; `src/cabin/inbox/adapters/booking.ts`; `src/cabin/ui/inbox.ts`; `src/cabin/http.ts`; `tests/inbox.test.mjs` — “MESSAGE-001: reservation email attachments download once with exact bytes and obey property grants and erasure”.
+
+Remaining: One thread per guest, keyed by the email (else phone) on their stays, joins every stay from any channel or direct, guest email routed to the install's address (Reply-To honored, quoted history left out, other addresses refused unread), the host's replies by email threaded under the guest's message, and submitted, sent, suppressed, unavailable and failed states. Twilio texts and Booking.com messages run through adapters tested only against documented-shape fixtures: texting waits on the owner's US A2P registration and Booking.com on a connectivity partner account, and the page says so. Reservation-matched guest email retains photos and PDFs for download by staff with inbox access to the message’s property. Multipart replay retains one copy of each file, and reviewed guest erasure removes the files and their download links. Remaining: full Airbnb and Vrbo messaging, WhatsApp, attachments from other channels, and inquiry and alteration actions.
+<!-- contract-status:MESSAGE-001:end -->

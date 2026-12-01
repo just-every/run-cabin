@@ -67,6 +67,7 @@ import { stay } from './direct/store'
 import { signedAgreement } from './direct/public-ui'
 import { manager } from './model'
 import { inboxCommand } from './inbox/commands'
+import { downloadMessageAttachment } from './inbox/attachments'
 import { smsResponse } from './inbox/sms'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
@@ -265,6 +266,11 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(request.method==='GET'){
    await readScope(env.DB,who,url)
    if(who.role==='owner'&&!who.isAgent&&(path==='/app/channels'||path==='/api/cabin/state'))await sweepClosureExceptions(env.DB)
+   const attachment=path.match(/^\/api\/cabin\/inbox\/attachments\/([\w-]+)$/)
+   if(attachment){
+    const file=await downloadMessageAttachment(env.DB,who,attachment[1])
+    return new Response(file.bytes,{headers:{...headers,'content-type':file.mimeType,'content-disposition':file.disposition,'content-security-policy':"default-src 'none'; sandbox"}})
+   }
    if(path==='/app/owners/preview'){manager(who);const state=await snapshot(env,who),home=state.properties.find(p=>p.id===url.searchParams.get('property'));need(home,'Home not found',404);return portalPage(await portalState(env,home.ownerEmail),true)}
    const preview=path.match(/^\/api\/cabin\/promotions\/([\w-]+)\/preview$/)
    if(preview){manager(who);need(!who.isAgent,'Human access required',403);const row=(await promotionRows<PromotionOffer>(env.DB,'promotionOffers')).find(o=>o.id===preview[1]);need(row&&!row.restorePaused,'Offer not found',404);const token=await unseal(env.SESSION_SECRET,'promotion-offer',row.tokenSealed);need(token,'Offer link unavailable',410);await record(env.DB,who,'human.promotion.link',{kind:'promotionOffers',id:row.id,propertyId:row.propertyId,bookingId:row.bookingId,result:'released'});await assertLive(env.DB,who);return new Response(null,{status:303,headers:{...headers,location:'/offers/'+token}})}

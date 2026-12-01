@@ -273,6 +273,12 @@
     },
     {
       "binding": "DB",
+      "name": "0070_inbox_attachments.sql",
+      "sha256": "996d6b64700e64afd601e7e45f8c374c494ff40045153436a7a2deea24525024",
+      "sql": "CREATE TABLE cb_message_attachments (\n id TEXT PRIMARY KEY,\n message_id TEXT NOT NULL REFERENCES cb_records(id) ON DELETE CASCADE,\n sha256 TEXT NOT NULL,\n bytes BLOB NOT NULL\n);\nCREATE INDEX cb_message_attachments_message ON cb_message_attachments(message_id);\n"
+    },
+    {
+      "binding": "DB",
       "name": "0070_reservation_api.sql",
       "sha256": "6212f7444f9fcedde79031e58ad59db5dd70c72be315ba7e7759fb3f490f61b7",
       "sql": "CREATE TABLE cb_reservation_api_credentials (\n  id TEXT PRIMARY KEY,\n  operator_id TEXT NOT NULL,\n  operator_version INTEGER NOT NULL,\n  member_id TEXT NOT NULL REFERENCES cb_members(id) ON DELETE CASCADE,\n  member_version INTEGER NOT NULL,\n  property_id TEXT NOT NULL REFERENCES cb_properties(id) ON DELETE CASCADE,\n  label TEXT NOT NULL,\n  token_hash TEXT NOT NULL UNIQUE,\n  created_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  revoked_at INTEGER\n);\n"

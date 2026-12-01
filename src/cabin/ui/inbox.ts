@@ -12,6 +12,7 @@ import { inboxSetup } from '../inbox/setup-ui'
 import { lateMinutes, dueFrom } from '../inbox/schedule'
 import { CHANNEL_LINE } from '../inbox/adapters/booking'
 import { teamChips, teamPanel, teamSettingsCard } from '../inbox/team/ui'
+import type { GuestMessage } from '../model'
 // The guest inbox: one thread per guest on the left, the open thread on the
 // right with its stays, every message by email, text or channel, the drafted
 // reply waiting for a person and the stay's scheduled messages. At phone width
@@ -36,6 +37,10 @@ function status(s: any, m: any, t: Thread) {
 }
 function browserRead(s:any,m:any){return !!m?.providerId?.startsWith('channel-read:')||!!(m?.replyTo&&s.messages.find((row:any)=>row.id===m.replyTo)?.providerId?.startsWith('channel-read:'))}
 function channelReply(m:any){return `<p class="notice">Open this conversation in ${h(CHANNEL[m.channel])} to reply. Cabin’s browser reader has not sent anything. You can copy the draft below.</p>`}
+function attachmentLinks(m: GuestMessage) {
+ if (m.direction !== 'in' || !m.attachments?.length) return ''
+ return `<ul aria-label="Attachments">${m.attachments.map(file => `<li><a href="/api/cabin/inbox/attachments/${h(file.id)}" download>Download ${h(file.name)}</a></li>`).join('')}</ul>`
+}
 function draft(s: any, t: Thread, m: any) {
   if (m.status === 'drafting') return `<article class="msg out draft"><p class="meta">Drafting a reply with your AI key…</p><p class="muted">Reload in a moment. Nothing is sent until you send it.</p></article>`
   const body = hidden('id', m.id) + hidden('revision', m.revision) + `<label>Reply to ${h(t.name)} by ${h(CHANNEL[m.channel].toLowerCase())}<textarea name="text" rows="8" maxlength="4000" required>${h(m.text)}</textarea></label>`
@@ -57,7 +62,7 @@ function contact(s: any, t: Thread) {
 }
 function conversation(s: any, t: Thread, p:InboxPage) {
   const shown = t.messages.filter(m => m.status !== 'draft' && m.status !== 'drafting'), drafts = t.messages.filter(m => m.status === 'draft' || m.status === 'drafting')
-  const bubbles = shown.map(m => `<article class="msg ${m.direction}">${m.subject && m.channel === 'email' ? `<p class="subject">${h(m.subject)}</p>` : ''}<div class="text">${h(m.text)}</div>${status(s, m, t)}${m.control?.automatic ? replyEvidence(m) : ''}</article>`).join('')
+  const bubbles = shown.map(m => `<article class="msg ${m.direction}">${m.subject && m.channel === 'email' ? `<p class="subject">${h(m.subject)}</p>` : ''}<div class="text">${h(m.text)}</div>${attachmentLinks(m)}${status(s, m, t)}${m.control?.automatic ? replyEvidence(m) : ''}</article>`).join('')
   const reach = t.email ?? t.phone
   const lastIn = p.latestIncoming
   const compose = browserRead(s,lastIn)?channelReply(lastIn):form('message.compose', page(t), hidden('thread', t.id) + `${lastIn && lastIn.channel !== 'email' ? '' : `<label>Subject<input name="subject" maxlength="200" value="${h(lastIn?.subject ? (/^re:/i.test(lastIn.subject) ? lastIn.subject : `Re: ${lastIn.subject}`) : '')}" placeholder="About your stay"></label>`}<label>Write to ${h(t.name)}<textarea name="text" rows="4" maxlength="4000" required></textarea></label>`, 'Send')

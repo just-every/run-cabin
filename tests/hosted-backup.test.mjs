@@ -35,11 +35,16 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
       { id: 'send', kind: 'messages', data: { id: 'send', propertyId: 'home', status: 'pending', text: 'Guest code: 1234' } },
       { id: 'charge', kind: 'bookings', data: { id: 'charge', propertyId: 'home' } },
       { id: 'reservation-api:receipt', kind: 'reservationApiReceipts', data: receipt },
+      { id: 'guest-mail', kind: 'messages', data: {
+        id: 'guest-mail', propertyId: 'home', bookingId: 'charge', channel: 'email', direction: 'in', status: 'received',
+        attachments: [{ id: 'guest-pdf', name: 'check-in.pdf', mimeType: 'application/pdf' }],
+      } },
       { id: 'agreement', kind: 'rentalAgreements', data: { id: 'agreement', propertyId: 'home', documents: [{ text: 'Signed terms', sha256: hash('Signed terms') }] } },
     ]
     for (const row of records) source.exec(insert('cb_records', { ...row, revision: 'original', data: JSON.stringify(row.data) }))
     const bytes = Buffer.from([0, 255, 42, 10])
     source.exec(insert('cb_photos', { id: 'photo', turnover_id: 'turnover', position: 0, mime_type: 'image/png', bytes, sha256: hash(bytes), caption: 'Evidence', uploaded_by: 'operator', uploaded_at: '2026-01-01' }))
+    source.exec(insert('cb_message_attachments', { id: 'guest-pdf', message_id: 'guest-mail', bytes, sha256: hash(bytes) }))
     source.exec(insert('cb_archive_extra', { id: 1, bytes }))
     source.exec(insert('cb_events', { id: 'event', actor_id: 'operator', actor_role: 'owner', action: 'completed', entity_id: 'turnover', at: '2026-01-01' }))
     source.exec(insert('cb_ledger_journals', { id: 'journal', source_key: 'receipt', property_id: 'home', booking_id: 'charge', owner_key: 'owner', legal_entity: 'Host', effective_date: '2026-01-01', posted_at: '2026-01-01', actor_id: 'operator', source_type: 'receipt', source_id: 'receipt', source_revision: 'original', reversal_of: null, data: JSON.stringify({ lines: [{ debitCents: 100, creditCents: 0 }, { debitCents: 0, creditCents: 100 }] }) }))
@@ -49,6 +54,7 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
     assert.equal(readRows(archive, 'cb_reservation_api_credentials').length, 0)
     assert.equal(readRows(archive, 'oa_operators')[0].id, 'operator')
     assert.deepEqual(Buffer.from(readRows(archive, 'cb_photos')[0].bytes), bytes)
+    assert.deepEqual(readRows(archive, 'cb_message_attachments'), readRows(source, 'cb_message_attachments'))
     assert.equal(archive.prepare('SELECT size FROM cb_archive_extra').get().size, bytes.length)
     const saved = readRows(archive, 'cb_records').map(row => ({ ...row, data: JSON.parse(row.data) }))
     assert.equal(saved.find(r => r.id === 'charge').data.restorePaused, true)
@@ -86,16 +92,20 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
       unsafe.exec("UPDATE cb_records SET data=json_set(data,'$.status','pending') WHERE id='send'")
       await assert.rejects(openBackup(seal(dump(unsafe))), /active provider work/)
     } finally { unsafe.close() }
-    for (const damage of ['document', 'ledger', 'photo']) {
+    for (const damage of ['document', 'ledger', 'photo', 'attachment', 'missing attachment', 'missing attachment metadata']) {
       const broken = openDump(backup.text.slice(backup.text.indexOf('\n') + 1)).db
       try {
         if (damage === 'document') broken.exec("UPDATE cb_records SET data=json_set(data,'$.documents[0].text','Changed terms') WHERE id='agreement'")
         if (damage === 'ledger') broken.exec("UPDATE cb_ledger_journals SET data=json_set(data,'$.lines[0].debitCents',200)")
         if (damage === 'photo') broken.exec("UPDATE cb_photos SET bytes=X'00'")
-        await assert.rejects(openBackup(seal(dump(broken))), /signed evidence|not balanced|photo does not match/)
+        if (damage === 'attachment') broken.exec("UPDATE cb_message_attachments SET bytes=X'00'")
+        if (damage === 'missing attachment') broken.exec('DELETE FROM cb_message_attachments')
+        if (damage === 'missing attachment metadata') broken.exec("UPDATE cb_records SET data=json_remove(data,'$.attachments') WHERE id='guest-mail'")
+        await assert.rejects(openBackup(seal(dump(broken))), /signed evidence|not balanced|photo does not match|inbox attachment/)
       } finally { broken.close() }
     }
     roundtrip = await openBackup((await sanitizeDump(dump(target))).text)
     assert.deepEqual(readRows(roundtrip, 'cb_photos'), readRows(archive, 'cb_photos'))
+    assert.deepEqual(readRows(roundtrip, 'cb_message_attachments'), readRows(archive, 'cb_message_attachments'))
   } finally { for (const db of [archive, roundtrip, source, target, seeded]) db?.close() }
 })

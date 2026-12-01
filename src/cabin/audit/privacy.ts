@@ -7,7 +7,7 @@ import { type Context, type Query, need, text, query, newId, sha } from '../mode
 import { commit } from '../storage'
 import { eraseCases } from '../inbox/team/cases'
 import { stays, saveStay } from '../direct/store'
-import { erasureScope } from '../privacy/scope'
+import { erasureScope, scopedMessages } from '../privacy/scope'
 import { retainedRecords } from '../privacy/holds'
 import { completion } from '../privacy/records'
 import { eraseAttachments, fenceSending, scrubOperational } from '../privacy/attachments'
@@ -19,11 +19,10 @@ export async function eraseGuest(c:Context,p:Record<string,unknown>,fence:Query[
  need(booking.revision===p.revision,'Reservation changed. Review it again before erasing',409)
  const scope=await erasureScope(c,p);await eraseReportSharing(c,scope);const retained=await retainedRecords(c,scope,p)
  await fenceSending(c,scope);await fenceContacts(c,scope);await eraseAttachments(c,scope);await eraseSources(c,scope)
- const email=booking.guestEmail?.toLowerCase(),phone=booking.guestPhone
- const origin=c.data.guests.find(g=>g.bookingId===booking.id),group=origin?guestGroup(c.data,origin.id):[],profileIds=new Set(group.map(g=>g.id)),groupBookings=new Set(group.map(g=>g.bookingId))
- const matched=c.data.bookings.filter(b=>b.id===booking.id||(group.length?groupBookings.has(b.id):email&&b.guestEmail?.toLowerCase()===email||phone&&b.guestPhone===phone)),ids=new Set(matched.map(b=>b.id))
+ const origin=c.data.guests.find(g=>g.bookingId===booking.id),group=origin?guestGroup(c.data,origin.id):[],profileIds=new Set(group.map(g=>g.id))
+ const ids=scope.bookings,matched=c.data.bookings.filter(b=>ids.has(b.id))
  eraseProfiles(c,profileIds)
- const messages=c.data.messages.filter(m=>m.bookingId&&ids.has(m.bookingId)||email&&m.email?.toLowerCase()===email||phone&&m.phone===phone)
+ const messages=scopedMessages(c,scope)
  need(!messages.some(m=>m.status==='sending'),'A guest message is being sent. Wait for its result before erasing.',409)
  const subjects=new Set<string>(ids),homeIds=new Set(matched.map(b=>b.propertyId))
  for(const b of matched){Object.assign(b,{guestName:'Erased guest',summary:'Reserved',revision:newId(),guestErasedAt:c.now});delete b.guestEmail;delete b.guestPhone;if(b.lifecycle){b.lifecycle.sourceId='Erased source';b.lifecycle.events=[];b.lifecycle.history=b.lifecycle.history.map(v=>({...v,guestName:'Erased guest',guestEmail:undefined,guestPhone:undefined,sourceId:'Erased source',reason:'Retained reservation revision'}))}}
