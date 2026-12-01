@@ -19,7 +19,7 @@ function payoutBatchReview(review:PayoutBatchPreview){
  const rows=review.rows.map(r=>`<li>${h(r.reference)} · ${money(r.amountCents)} · ${r.journalId?`<a href="#journal-${h(r.journalId)}">Reservation journal</a>`:'Journal unavailable'}</li>`).join('')
  const approval=review.issues.length?`<ul>${review.issues.map(issue=>`<li>${h(issue)}</li>`).join('')}</ul>`:
   form('bank.match','ledger',hidden('id',review.statementId)+hidden('transactionId',review.transactionId)+hidden('batchPayoutId',review.batchPayoutId)+hidden('baseline',review.baseline)+confirm('I reviewed this deposit and all payout journals.'),'Approve payout batch match')
- return `<div class="record"><h4>Review payout batch · ${h(batchLabel(review.batch))}</h4><dl><dt>Bank deposit</dt><dd>${money(review.bankCents)}</dd><dt>Payout batch total</dt><dd>${money(review.totalCents)}</dd><dt>Difference (bank minus payout)</dt><dd>${money(review.differenceCents)}</dd></dl><ul>${rows}</ul>${approval}</div>`
+ return `<div class="record"><h4>Review payout batch · ${h(batchLabel(review.batch))}</h4><p>${h(review.bankDate)} · ${h(review.transactionId)} · ${h(review.bankReference)}</p><dl><dt>Bank deposit</dt><dd>${money(review.bankCents)}</dd><dt>Payout batch total</dt><dd>${money(review.totalCents)}</dd><dt>Difference (bank minus payout)</dt><dd>${money(review.differenceCents)}</dd></dl><ul>${rows}</ul>${approval}</div>`
 }
 export function bankPanels(s:any,preview?:PayoutBatchPreview){
  const b:BankData&{unassigned:Journal[]}=s.trustBank,can=(name:string)=>!s.actor.scope||s.actor.scope.actions.includes('*')||s.actor.scope.actions.includes(name)

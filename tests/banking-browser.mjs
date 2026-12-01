@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { chromium,expect } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { bankingJourney } from './banking-support.mjs'
+import { bankingJourney,preparePayoutBatch } from './banking-support.mjs'
+import { run } from './harness.mjs'
 const directory=process.env.CABIN_BANK_SHOTS??'test-results/banking';await mkdir(directory,{recursive:true})
 const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
 try{
@@ -44,7 +45,30 @@ try{
     }
     await page.screenshot({path:join(directory,`banking-${stage}-${width}.png`),fullPage:true})
    }})
+   await run(async h=>{
+    const {selection,otherBatch,before}=await preparePayoutBatch(h)
+    await visit(h)
+    const batch=page.getByLabel('Provider payout batch')
+    const preview=page.getByRole('button',{name:'Preview payout batch match'})
+    const approval=page.getByRole('button',{name:'Approve payout batch match'})
+    const choose=async id=>{
+     await page.getByLabel('Unmatched bank deposit').selectOption(selection.transactionId)
+     await batch.selectOption(id)
+     await preview.click()
+    }
+    await choose(otherBatch.id)
+    await expect(page.getByText('-$0.01',{exact:true})).toBeVisible()
+    await expect(approval).toHaveCount(0)
+    await choose(selection.batchPayoutId)
+    await expect(page.getByRole('heading',{name:'Review payout batch · Airbnb · AB-BATCH-1'})).toBeVisible()
+    await expect(page.getByRole('link',{name:'Reservation journal'})).toHaveCount(3)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Batch review fits '+width)
+    await page.getByLabel('I reviewed this deposit and all payout journals.').check()
+    await approval.click()
+    await expect(page.getByRole('heading',{name:'Matched payout batch · Airbnb · AB-BATCH-1'})).toBeVisible()
+    assert.deepEqual((await h.state()).ledger.journals,before)
+   },{assets:true,outbound:()=>assert.fail('Bank matching must never call a payment provider')})
   }finally{await context.close()}
  }
 }finally{await browser.close()}
-console.log('Trust-bank account, CSV import, journal assignment/matching, reconciliation and approved unexecuted-plan browser journey PASS at 1440 and 390')
+console.log('Trust-bank reconciliation, payout batch matching and unexecuted-plan browser journeys PASS at 1440 and 390')
