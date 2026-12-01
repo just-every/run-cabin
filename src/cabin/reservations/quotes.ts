@@ -9,7 +9,7 @@ import { localDay } from '../clock'
 import { managementFor } from '../properties/terms'
 import { seal, unseal } from '../seal'
 import { assertContactsAllowed } from '../privacy/contacts'
-import { requireAction, requireProperty } from '../permissions/policy'
+import { permitsProperty, requireAction, requireProperty } from '../permissions/policy'
 import { sharesCapacity } from '../capacity'
 import { addDays, overlaps } from '../inventory'
 export interface StaffQuoteVersion { revision:string; price:Quote; home:DirectHome; baseline:string; expiresAt:string; hold:boolean; at:string; actorId:string }
@@ -53,10 +53,11 @@ export async function prepareStaffQuote(env:Bindings,actor:Actor,input:Record<st
  await assertLive(env.DB,actor)
  const before=await load(env.DB)
  const c:Context={db:env.DB,actor,before,data:structuredClone(before),queries:[],now:new Date().toISOString(),entityId:null}
- const previous=input.id===undefined?undefined:c.data.quoteDrafts.find(row=>row.id===input.id)
- if(input.id!==undefined&&(!previous||previous.revision!==input.revision))throw new QuoteRefusal('quote_requires_review','This draft changed. Reopen it in Reservations.',409)
+ const previous=c.data.quoteDrafts.find(row=>row.id===input.id&&permitsProperty(actor,row.propertyId))
+ if(input.id!==undefined&&!previous)throw new QuoteRefusal('record_not_found','Quote draft not found',404)
+ if(previous&&previous.revision!==input.revision)throw new QuoteRefusal('quote_requires_review','This draft changed. Reopen it in Reservations.',409)
  const propertyId=previous?.propertyId??input.propertyId
- if(typeof propertyId!=='string'||!c.data.properties.some(p=>p.id===propertyId))throw new QuoteRefusal('record_not_found','Property not found',404)
+ if(typeof propertyId!=='string'||!permitsProperty(actor,propertyId)||!c.data.properties.some(p=>p.id===propertyId))throw new QuoteRefusal('record_not_found','Property not found',404)
  let current
  try{current=await staffPrice(c,propertyId,input)}
  catch(error){
@@ -65,7 +66,7 @@ export async function prepareStaffQuote(env:Bindings,actor:Actor,input:Record<st
   throw error
  }
  const draft:QuoteDraft={id:previous?.id??newId(),revision:newId(),propertyId,status:'draft',price:current.price,baseline:await draftBaseline(c,current),preparedAt:c.now,preparedBy:actor.id,...(actor.agent?{preparedByLabel:actor.agent.label}:{})}
- if(previous)Object.assign(previous,draft)
+ if(previous)c.data.quoteDrafts[c.data.quoteDrafts.indexOf(previous)]=draft
  else c.data.quoteDrafts.push(draft)
  c.entityId=draft.id
  try{await commitRecords(c,'quote.prepare')}

@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "3b50772ab170bc2c934d3062ac28977c6bff301cac289ac83a946cac78dc73f5",
+      "sha256": "872892763e334aedfdb3bad22d7bbac88143fafb7071a470d2c1577fe376a80d",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -3368,7 +3368,7 @@
       "executable": false
     },
     "src/cabin/reservations/quotes.ts": {
-      "sha256": "373c66c02a596af07a10a1621d755f660388906f897b3e8fca3af4c61136976a",
+      "sha256": "31aefa9cf6299bc3072ad4dd07e9141ffa548a588236022e2a8a3414681f629e",
       "executable": false
     },
     "src/cabin/reservations/types.ts": {
@@ -6536,11 +6536,11 @@
       "executable": false
     },
     "tests/quotes-archive.test.mjs": {
-      "sha256": "8d3d4b0a5dbb3b1fa9ed256a44f79102347cb86c9eb1cf915bc0592838c11b13",
+      "sha256": "bf6a80ad5b73fbcf4d29903d98fe2b75bca3456c59800afb470bab8a3f2882fa",
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
-      "sha256": "fe899fe4927441e8b06e108390e371b8e536c7178477802e353d3cc001047fac",
+      "sha256": "0b231c078764edd4e57ad84c307646f594c5b2a858d780e172cbabd3ab8e152d",
       "executable": false
     },
     "tests/quotes-support.mjs": {

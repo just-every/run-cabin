@@ -69,10 +69,10 @@ const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/ap
 const AGENT_COMMANDS=['calendar.prepare','turnover.prepare','statement.prepare']
 async function execute(request:Request,env:Bindings,who:Actor,name:string,input:Record<string,unknown>){
  if(name==='rentalOwner.perform')name='rentalOwner.'+String(input.action??'')
+ if(name==='quote.prepare'&&!who.isAgent)return prepareStaffQuote(env,who,input)
  await commandScope(env.DB,who,name,input)
  if(name.startsWith('rentalOwner.'))return ownerAction(env,who.email,name.slice('rentalOwner.'.length),input,who)
  if(who.isAgent)need(AGENT_COMMANDS.includes(name),'Agents may only prepare drafts. Human approval is required.',403)
- if(name==='quote.prepare')return prepareStaffQuote(env,who,input)
  if(name==='question.ask')return answerQuestion(env.DB,{actor:who},input)
  if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
  if(name.startsWith('import.'))return importHistory(env.DB,who,name,input,()=>importCommand(env.DB,who,name,input))

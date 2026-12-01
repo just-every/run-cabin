@@ -74,6 +74,11 @@ test('BASE-AGENT-002: Reservations and MCP prepare the same quote and require fr
   const privateDraft=await h.cmd('quote.prepare',{...input,propertyId:other.id})
   assert.deepEqual((await h.state(staffCookie)).quoteDrafts.map(d=>d.id).sort(),[native.id,agent.id].sort())
   await h.cmd('quote.issue',{draftId:privateDraft.id,revision:privateDraft.revision},staffCookie,404)
+  const hiddenDraft=await h.send('/api/cabin/command',{name:'quote.prepare',input:{...input,id:privateDraft.id,revision:privateDraft.revision}},staffCookie)
+  const missingDraft=await h.send('/api/cabin/command',{name:'quote.prepare',input:{...input,id:randomUUID(),revision:privateDraft.revision}},staffCookie)
+  assert.equal(hiddenDraft.status,404)
+  assert.equal(hiddenDraft.value.code,'record_not_found')
+  assert.deepEqual(hiddenDraft.value,missingDraft.value)
 
   await page.goto(h.origin+agent.reviewPath)
   const card=page.locator('#quote-draft-'+agent.id)
@@ -94,6 +99,10 @@ test('BASE-AGENT-002: Reservations and MCP prepare the same quote and require fr
   await expect(card.getByText('$583.00',{exact:true})).toBeVisible()
   await reprice()
   await expect(card.getByText('$616.00',{exact:true})).toBeVisible()
+  await expect(card.getByText(/Prepared by/)).toHaveCount(0)
+  const repriced=(await h.state()).quoteDrafts.find(d=>d.id===agent.id)
+  assert.equal(repriced.preparedBy,(await h.state(staffCookie)).actor.id)
+  assert.equal(repriced.preparedByLabel,undefined)
 
   const block=await h.cmd('reservation.request',{...input,kind:'block',note:'Synthetic inventory conflict'})
   await issue()
