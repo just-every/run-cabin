@@ -172,7 +172,7 @@
       "executable": false
     },
     "docs/channel-agent.md": {
-      "sha256": "c1f236dd6de3b9dfd3a53ce89a9c64fac95b61bcc305b394c2ed48d5c1c178e0",
+      "sha256": "25b6fe7b80ab57b9ff70ff8ad925f57ed6cc7a0d65e6b1f34b035f1a5e4ced7e",
       "executable": false
     },
     "docs/channel-calendars.md": {
@@ -6139,6 +6139,10 @@
       "sha256": "cc6ef0822e6d004a6a4604f69422b61968a701a9a98ea90cfec63784fd647f13",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "126234453edc37c6b2cee02b315896104c8bbb95a81a53022e7f19455a4620ca",
+      "executable": false
+    },
     "tests/ach-probe.mjs": {
       "sha256": "4edcf174d221e06e1be4915c8cb0af2a15cf97df9cc982266b77a9cfeecdae2a",
       "executable": false
@@ -6200,7 +6204,7 @@
       "executable": false
     },
     "tests/cabin.test.mjs": {
-      "sha256": "4d18d66e7a7801da7abb4ed288702f8de69843d6e595e0a89bf881d3aa814240",
+      "sha256": "ad5f52ecb60d678657a69fc0b58c0b469a39686dee048f6ca03b166d5f86b7e8",
       "executable": false
     },
     "tests/calendar.test.mjs": {
@@ -6272,7 +6276,7 @@
       "executable": false
     },
     "tests/finance.test.mjs": {
-      "sha256": "2ee0b311146dd22e6b0701d0415e652c1529b350284fb904af06a011a9c4f337",
+      "sha256": "d6f801a1a1ae7c3fed3c1791bb80c3146d4406ee44af867352fe83b125d3611e",
       "executable": false
     },
     "tests/financial-exceptions-archive.mjs": {
@@ -6416,7 +6420,7 @@
       "executable": false
     },
     "tests/inbox.test.mjs": {
-      "sha256": "a89f3f8c4bfb18bf695c8294f79823886f946b3497c5fac505b95d32dcfc4b9f",
+      "sha256": "e1bc76dd78f984b434778e622a0bfebdd80e4351913d6c997ade2f0b0c4fd061",
       "executable": false
     },
     "tests/initialize-agent-owner.mjs": {
@@ -6448,7 +6452,7 @@
       "executable": false
     },
     "tests/ledger.test.mjs": {
-      "sha256": "61918c68f05541d81c7d621858d1301c3861adf8563e8e889b44ad1996e6d647",
+      "sha256": "65a18f3566f110f00edc6ed68535ceece44124c2837d6a21407adb8ed7bfcf5f",
       "executable": false
     },
     "tests/lifecycle.test.mjs": {
@@ -6656,7 +6660,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "7147d925c746e5d2138f4db4354301c9bbc059973b05dd561ad519839dbc2603",
+      "sha256": "6c7bd43c1e8456efb26e49db90b05ed4ecd5b30ed835598402718191f3995234",
       "executable": false
     },
     "vite.config.ts": {

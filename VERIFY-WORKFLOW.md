@@ -43,6 +43,12 @@ retains both arrays. Moving whole slow installer and README journey files to
 nightly changes scheduling, not local or release coverage. Empty nightly arrays
 produce an empty selection and skip matrix expansion safely.
 
+Record the combined push and nightly test count in `test-budget.json`. Sum the
+Node test runner case totals after expanding the domain shards and package test
+commands. Count each standalone test script invoked by the manifest as one
+journey. Builds and source, configuration, and contract checks are outside
+this count.
+
 ## Push evidence and integration trees
 
 The planner uses the current numeric workflow ID, workflow name, repository ID,
