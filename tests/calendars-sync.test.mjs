@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { harness } from './harness.mjs'
 import { exportRow } from '../src/cabin/archive/transform.mjs'
+import { liveMailConfigured } from '../src/mail-config.mjs'
 const day = n => homeDay(n, 'America/New_York')
 const feed = (start, end) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:shared-id\r\nDTSTART;VALUE=DATE:${start.replaceAll('-', '')}\r\nDTEND;VALUE=DATE:${end.replaceAll('-', '')}\r\nSUMMARY:Reserved - Private guest\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
 
@@ -82,7 +83,7 @@ test('BOUNDARY-001: a working iCal feed enables only calendar sync for its home'
  const h = await harness({outbound: request => {
   const url = new URL(request.url)
   requests.push(url.host)
-  return url.host === 'calendar.stay.example' && healthy ? new Response(feed(day(10), day(12))) : new Response('Unavailable', {status:503})
+  return url.host === 'calendar.stay.example' && url.pathname === '/home.ics' && healthy ? new Response(feed(day(10), day(12))) : new Response('Unavailable', {status:503})
  }})
  try {
   const home = await saveHome(h, 'Lake Loft'), other = await saveHome(h, 'Pine Ridge')
@@ -103,6 +104,11 @@ test('BOUNDARY-001: a working iCal feed enables only calendar sync for its home'
   const cleaner = await h.person('Taylor')
   assert.equal((await h.send('/app/channels', undefined, cleaner.cookie)).status, 403)
   assert.equal((await h.send('/app/channels')).status, 303)
+  const scoped = await h.cmd('member.save', {name:'Scoped manager', email:'scoped@stay.example', pmsRole:'manager', propertyIds:[other.id], actions:['calendar:read'], active:true})
+  await h.cmd('member.invite', {id:scoped.id})
+  const scopedPage = await h.send('/app/channels', undefined, await h.signIn(scoped.email))
+  assert.equal(scopedPage.status, 403)
+  assert.doesNotMatch(scopedPage.text, /Lake Loft|Connections checklist/)
 
   const revoke = await h.cmd('provider.sharing', {id:'calendars', operation:'revoke', securityRevision:''})
   const revoked = await read()
@@ -113,11 +119,18 @@ test('BOUNDARY-001: a working iCal feed enables only calendar sync for its home'
   assertStatuses(homeChecklist(reconnected, home), ['Ready', ...setup.slice(1)])
   assertStatuses(homeChecklist(reconnected, other), ['Outside grant', ...setup.slice(1)])
 
+  const {connection: failing} = await h.cmd('channel.connect', {propertyId:home.id, channel:'ical', name:'Failing calendar', url:'https://calendar.stay.example/failing.ics'})
+  const mixed = await read()
+  assertStatuses(mixed, ['Needs attention', ...setup.slice(1)])
+  assert.match(mixed, /1 of 2 connected feeds last synced successfully/)
+  await h.cmd('channel.disconnect', {id:failing.id})
+  assertStatuses(await read(), ['Ready', ...setup.slice(1)])
+
   healthy = false
   await h.cmd('channel.sync', {id:link.connection.id})
   assertStatuses(await read(), ['Needs attention', ...setup.slice(1)])
   assert.match(await read(), /Property manager<\/strong> · <a [^>]+>Review the failing feed/)
-  assert.deepEqual(requests, ['calendar.stay.example', 'calendar.stay.example'])
+  assert.deepEqual(requests, Array(3).fill('calendar.stay.example'))
  } finally { await h.close() }
 })
 
@@ -179,15 +192,21 @@ test('BOUNDARY-001: direct payments, messaging and door codes depend on saved se
   const saveSms = securityRevision => h.cmd('provider.sharing', {...sms, operation:'credential', securityRevision, TWILIO_ACCOUNT_SID:'AC' + fakeValue(), TWILIO_AUTH_TOKEN:fakeValue(), TWILIO_FROM:'+12025550120'})
   const connected = await saveSms('')
   const page = await checklistPage(h, requests)
-  assertStatuses(homeChecklist(page, home), ['Setup needed', 'Ready', 'Ready', 'Ready'])
+  assertStatuses(homeChecklist(page, home), ['Setup needed', 'Configured', 'Configured', 'Configured'])
   assert.match(homeChecklist(page, home), /Configured routes: Text messages/)
   assertStatuses(homeChecklist(page, other), ['Setup needed', 'Setup needed', 'Outside grant', 'Outside grant'])
   const revoked = await h.cmd('provider.sharing', {id:'twilio', operation:'revoke', securityRevision:connected.revision})
-  assertStatuses(await read(), ['Setup needed', 'Ready', 'Revoked', 'Ready'])
+  assertStatuses(await read(), ['Setup needed', 'Configured', 'Revoked', 'Configured'])
   const grant = await h.cmd('provider.sharing', {...sms, operation:'grant', securityRevision:revoked.revision})
-  assertStatuses(await read(), ['Setup needed', 'Ready', 'Setup needed', 'Ready'])
+  assertStatuses(await read(), ['Setup needed', 'Configured', 'Setup needed', 'Configured'])
   await saveSms(grant.revision)
-  assertStatuses(await read(), ['Setup needed', 'Ready', 'Ready', 'Ready'])
+  assertStatuses(await read(), ['Setup needed', 'Configured', 'Configured', 'Configured'])
   assert.deepEqual(requests, [['POST', 'api.stripe.com', '/v1/checkout/sessions'], ['GET', 'api.stripe.com', '/v1/balance']])
  } finally { await h.close() }
+})
+
+test('BOUNDARY-001: guest email needs a valid production sender address', () => {
+ const production = {MAIL_PROVIDER:'resend', MAIL_API_KEY:crypto.randomUUID()}
+ assert.equal(liveMailConfigured({...production, MAIL_FROM:'invalid sender'}), false)
+ assert.equal(liveMailConfigured({...production, MAIL_FROM:'Cabin Host <host@stay.example>'}), true)
 })

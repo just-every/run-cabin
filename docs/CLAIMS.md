@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:BOUNDARY-001:start -->
 BOUNDARY-001 · A separate complete vacation-rental product with named partners · partial.
 
-Evidence: `src/cabin/connections/`; `src/cabin/ui/channels.ts`; `tests/calendars-sync.test.mjs`.
+Evidence: `src/cabin/connections/`; `src/cabin/ui/channels.ts`; `tests/calendars-sync.test.mjs`; `tests/archive.test.mjs`.
 
-Remaining: The Channels checklist shows each home's calendar sync, direct payment, guest messaging and door-code readiness with responsible roles and next steps. Route tests cover a working iCal feed, missing setup, scoped grants, revocation, and restore followed by reconnection. Checklist reads use local evidence. Live partner setup, acknowledged service, tax and payment outcomes, and physical readiness still require end-to-end evidence.
+Remaining: The Channels checklist shows the last recorded iCal read and local setup for direct payments, guest messaging and door codes, with responsible roles and next steps. Route tests cover working and failing feeds, missing setup, scoped grants, revocation and restore followed by reconnection. The public archive journey preserves calendar history while pausing reconnection. Checklist reads use local evidence. Live partner setup, acknowledged service, tax and payment outcomes, and physical readiness still require end-to-end evidence.
 <!-- contract-status:BOUNDARY-001:end -->

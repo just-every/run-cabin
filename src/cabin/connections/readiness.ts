@@ -9,13 +9,14 @@ import type { Data } from '../model'
 import { secureAccount } from './credentials'
 import type { sharingState } from './store'
 
-type Status = 'Ready' | 'Setup needed' | 'Revoked' | 'Outside grant' | 'Restore paused' | 'Unavailable' | 'Needs attention' | 'Test mode'
-type Blocker = { status: Exclude<Status, 'Ready'>; role: string; step: string; href?: string }
+type BlockerStatus = 'Setup needed' | 'Revoked' | 'Outside grant' | 'Restore paused' | 'Unavailable' | 'Needs attention' | 'Test mode'
+type Status = 'Ready' | 'Configured' | BlockerStatus
+type Blocker = { status: BlockerStatus; role: string; step: string; href?: string }
 type Check = { status: Status; detail?: string; blockers: Blocker[] }
 type Provider = Awaited<ReturnType<typeof sharingState>>[number]
 const owner = 'Installation owner', manager = 'Property manager'
 const providerLink = (id: Provider['id']) => `#provider-${id}`
-const ready = (detail: string, blockers: Blocker[] = []): Check => ({ status: 'Ready', detail, blockers })
+const configured = (detail: string, blockers: Blocker[] = []): Check => ({ status: 'Configured', detail, blockers })
 const blocked = (first: Blocker, ...others: Blocker[]): Check => ({ status: first.status, blockers: [first, ...others] })
 const setup = (role: string, step: string, href?: string): Blocker => ({ status: 'Setup needed', role, step, href })
 const unavailable = (step: string): Blocker => ({ status: 'Unavailable', role: owner, step })
@@ -54,10 +55,14 @@ export async function goLiveReadiness(env: Bindings, data: Data, sharing: Provid
   const calendarIssues: Blocker[] = []
   if (links.some(row => row.restorePaused)) calendarIssues.push(restore('Replace each restored calendar with a fresh feed link, then sync it.', manager, calendarLink))
   if (links.some(row => !row.restorePaused && row.status === 'stale')) calendarIssues.push({ status: 'Needs attention', role: manager, step: 'Review the failing feed, replace its link if needed, then sync it again.', href: calendarLink })
-  if (links.some(row => !row.restorePaused && row.status === 'pending')) calendarIssues.push({ status: 'Needs attention', role: manager, step: 'Run the first sync and check its result.', href: calendarLink })
-  const calendars = calendarBlocker ? blocked(calendarBlocker, ...calendarIssues)
-   : links.some(row => !row.restorePaused && row.status === 'ok' && row.lastSuccessAt) ? ready('At least one connected feed has synced successfully.', calendarIssues)
-   : calendarIssues.length ? blocked(calendarIssues[0], ...calendarIssues.slice(1))
+  if (links.some(row => !row.restorePaused && (row.status === 'pending' || row.status === 'ok' && !row.lastSuccessAt))) {
+   calendarIssues.push({ status: 'Needs attention', role: manager, step: 'Run the first sync and check its result.', href: calendarLink })
+  }
+  const synced = links.filter(row => !row.restorePaused && row.status === 'ok' && row.lastSuccessAt).length
+  const calendarDetail = synced ? `${synced} of ${links.length} connected feeds last synced successfully.` : undefined
+  const calendars: Check = calendarBlocker ? blocked(calendarBlocker, ...calendarIssues)
+   : calendarIssues.length ? { status: calendarIssues[0].status, blockers: calendarIssues, detail: calendarDetail }
+   : synced ? { status: 'Ready', detail: calendarDetail, blockers: [] }
    : blocked(setup(manager, 'Connect this home’s iCal feed and check its first sync.', calendarLink))
 
   const direct = directHomes.find(row => row.propertyId === id)
@@ -69,7 +74,7 @@ export async function goLiveReadiness(env: Bindings, data: Data, sharing: Provid
     : !direct.cancellationPolicy ? setup(manager, 'Review and save this home’s cancellation policy in Direct bookings.', '/app/direct') : undefined,
   ].filter(issue => issue !== undefined)
   const payments = managed ? blocked(unavailable('Use a self-hosted installation for Stripe payments.'))
-   : paymentIssues.length ? blocked(paymentIssues[0], ...paymentIssues.slice(1)) : ready('Direct bookings are enabled and Stripe is in live mode.')
+   : paymentIssues.length ? blocked(paymentIssues[0], ...paymentIssues.slice(1)) : configured('Direct bookings are enabled and Stripe is in live mode.')
 
   const emailIssue = check('mail', 'message:send') ?? (!email ? setup(owner, 'Configure a production email sender and its From address.', providerLink('mail'))
    : env.MAIL_PROVIDER === 'rer' && inbox.address ? setup(owner, 'Use an email provider that supports the Inbox reply address.', providerLink('mail')) : undefined)
@@ -82,7 +87,7 @@ export async function goLiveReadiness(env: Bindings, data: Data, sharing: Provid
   const available = routes.filter(([, issue]) => !issue).map(([name]) => name)
   const messageIssues = routes.flatMap(([name, issue]) => issue ? [{ ...issue, step: `${name} — ${issue.step}` }] : [])
   const messageStatus = messageIssues.find(issue => issue.status === 'Revoked' || issue.status === 'Restore paused' || issue.status === 'Outside grant')?.status ?? 'Setup needed'
-  const messaging: Check = available.length ? ready(`Configured routes: ${available.join(', ')}. Each stay needs a matching contact or channel reference.`, messageIssues)
+  const messaging: Check = available.length ? configured(`Configured routes: ${available.join(', ')}. Each stay needs a matching contact or channel reference.`, messageIssues)
    : { status: messageStatus, blockers: messageIssues }
 
   const lockIssues = [
@@ -91,7 +96,7 @@ export async function goLiveReadiness(env: Bindings, data: Data, sharing: Provid
    data.homeSettings.some(row => row.propertyId === id && row.lockDeviceId) ? undefined : setup(manager, 'Save this home’s smart-lock device ID in Turnovers.', '/app/turnovers'),
   ].filter(issue => issue !== undefined)
   const codes = managed ? blocked(unavailable('Use a self-hosted installation for automatic door codes.'))
-   : lockIssues.length ? blocked(lockIssues[0], ...lockIssues.slice(1)) : ready('A Seam account and smart-lock device are configured.')
+   : lockIssues.length ? blocked(lockIssues[0], ...lockIssues.slice(1)) : configured('A Seam account and smart-lock device are configured.')
 
   return { propertyId: id, checks: { calendars, payments, messaging, codes } }
  })

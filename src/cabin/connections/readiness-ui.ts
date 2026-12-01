@@ -15,5 +15,5 @@ export function readinessChecklist(properties: Property[], checklist: Checklist)
   }).join('')
   return `<article class="record" id="connections-home-${h(propertyId)}"><h3>${h(home.name)}</h3><ul>${rows}</ul></article>`
  }).join('')
- return panel('Connections checklist', '<p>Go-live readiness by home, based on saved settings and the last calendar sync. Confirm live payments, message delivery and physical entry before relying on them.</p>' + (cards || empty('Add a home in Properties & people to check its connections.')))
+ return panel('Connections checklist', '<p>Calendar sync shows the last recorded read. Publish Cabin’s export links separately for channels that need to read Cabin. Configured payments, messages and door codes still need a live payment, a delivered message and a physical door test.</p>' + (cards || empty('Add a home in Properties & people to check its connections.')))
 }
