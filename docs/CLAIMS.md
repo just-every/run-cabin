@@ -267,3 +267,19 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:CABIN-11:start -->
+CABIN-11 · Move-in with preview, reconciliation and undo · done.
+
+Evidence: `src/cabin/movein/`; `tests/movein.test.mjs`; `tests/movein-register.test.mjs`.
+
+Assessment: The property register retains native edits on undo. The three supported provider reports require explained reconciliation differences before sign-off.
+<!-- contract-status:CABIN-11:end -->
+
+<!-- contract-status:MIGRATE-001:start -->
+MIGRATE-001 · Reviewed property-register move-in · done.
+
+Evidence: `src/cabin/movein/csv.ts`; `src/cabin/movein/index.ts`; `src/cabin/movein/targets.ts`; `src/cabin/ui/movein.ts`; `tests/movein-register.test.mjs`; `tests/archive.test.mjs`; `docs/move-in.md`.
+
+Assessment: Exact original CSV bytes and source fingerprint accompany normalized accepted rows and persisted per-row refusals. Owner-only immutable-plan approval publishes homes without users, inventory or funds. Commit-time collision/authority guards, resumable batches and durable journals support safe undo that preserves edits and dependent owner/tax/ledger/operational work. Erasure retires retained source and withdrawn previews. Product forms, reload, approval, native edit and retained undo dispositions exercised locally at 1440 and 390.
+<!-- contract-status:MIGRATE-001:end -->

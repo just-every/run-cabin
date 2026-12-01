@@ -88,7 +88,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "a2d2224765fc321b5ee20f060c1bf9b58c4a65b1c3def0f70541ff8d67fa0e6b",
+      "sha256": "dc020eedf4cfd40ec981b2407299ae775244602fcdcca05df4ccf77921004d6a",
       "executable": false
     },
     ".gitignore": {
@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "041e23f20467b872540a13e63af6f6e1c857d311273d31f7a42bf78c865919dd",
       "executable": false
     },
     "agent-surface.json": {
@@ -116,7 +116,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "bbd1e86a2c879f92c1a49b4d51094c0c04301773e39dad0a27727918fee733e7",
+      "sha256": "53dd56fe496580ce1d2887c160a92488e1c17f63bbd2ab0f94d62495caed594e",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "e606095df1b3710be3ed0c3bc3bbad44d1bebd3bf6ef4b09a10c5d87265e557a",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "8694a29b53680e7417c111593d39c34082f588e1fbffe06edb9ba5572950457c",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -6140,7 +6140,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "126234453edc37c6b2cee02b315896104c8bbb95a81a53022e7f19455a4620ca",
+      "sha256": "ce5d1ebcb16516f4d94c839a052721917569c08416d3ff3dfd0bad26ceb3b93d",
       "executable": false
     },
     "tests/ach-probe.mjs": {
@@ -6420,7 +6420,7 @@
       "executable": false
     },
     "tests/inbox.test.mjs": {
-      "sha256": "e1bc76dd78f984b434778e622a0bfebdd80e4351913d6c997ade2f0b0c4fd061",
+      "sha256": "a89f3f8c4bfb18bf695c8294f79823886f946b3497c5fac505b95d32dcfc4b9f",
       "executable": false
     },
     "tests/initialize-agent-owner.mjs": {
