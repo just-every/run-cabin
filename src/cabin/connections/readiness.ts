@@ -45,7 +45,7 @@ export async function goLiveReadiness(env: Bindings, data: Data, sharing: Provid
   secureAccount(env, 'twilio').catch(() => false), secureAccount(env, 'booking').catch(() => false), secureAccount(env, 'seam').catch(() => false),
  ])
  const email = liveMailConfigured(env)
- const channelIds = inboxSettings(data).channelIds
+ const inbox = inboxSettings(data)
  return data.properties.map(home => {
   const id = home.id, calendarLink = `#channel-home-${id}`
   const check = (providerId: Provider['id'], ...actions: string[]) => authority(provider(providerId), id, actions)
@@ -60,21 +60,24 @@ export async function goLiveReadiness(env: Bindings, data: Data, sharing: Provid
    : calendarIssues.length ? blocked(calendarIssues[0], ...calendarIssues.slice(1))
    : blocked(setup(manager, 'Connect this home’s iCal feed and check its first sync.', calendarLink))
 
+  const direct = directHomes.find(row => row.propertyId === id)
   const paymentIssues = [
    check('stripe', 'payment:write', 'payment:read'),
    stripe ? stripe.mode === 'test' ? { status: 'Test mode', role: owner, step: 'Switch Stripe to live mode when ready to take real payments.', href: '/app/direct' } as const : undefined
     : setup(owner, 'Connect Stripe in Direct bookings and select live mode.', '/app/direct'),
-   directHomes.some(row => row.propertyId === id && row.enabled) ? undefined : setup(manager, 'Save and enable direct bookings for this home.', '/app/direct'),
+   !direct?.enabled ? setup(manager, 'Save and enable direct bookings for this home.', '/app/direct')
+    : !direct.cancellationPolicy ? setup(manager, 'Review and save this home’s cancellation policy in Direct bookings.', '/app/direct') : undefined,
   ].filter(issue => issue !== undefined)
   const payments = managed ? blocked(unavailable('Use a self-hosted installation for Stripe payments.'))
    : paymentIssues.length ? blocked(paymentIssues[0], ...paymentIssues.slice(1)) : ready('Direct bookings are enabled and Stripe is in live mode.')
 
-  const emailIssue = check('mail', 'message:send') ?? (!email ? setup(owner, 'Configure a production email sender and its From address.') : undefined)
+  const emailIssue = check('mail', 'message:send') ?? (!email ? setup(owner, 'Configure a production email sender and its From address.', providerLink('mail'))
+   : env.MAIL_PROVIDER === 'rer' && inbox.address ? setup(owner, 'Use an email provider that supports the Inbox reply address.', providerLink('mail')) : undefined)
   const smsIssue = managed ? unavailable('Use a self-hosted installation for Twilio texts.')
    : check('twilio', 'message:send') ?? (!twilio ? setup(owner, 'Connect Twilio with an approved sending number.', providerLink('twilio')) : undefined)
   const bookingIssue = managed ? unavailable('Use a self-hosted installation for Booking.com partner messaging.')
    : check('booking', 'message:send') ?? (!booking ? setup(owner, 'Obtain partner approval and connect the Booking.com messaging account.', providerLink('booking'))
-    : !channelIds[id] ? setup(manager, 'Save this home’s Booking.com property ID in Inbox.', '/app/inbox') : undefined)
+    : !inbox.channelIds?.[id] ? setup(manager, 'Save this home’s Booking.com property ID in Inbox.', '/app/inbox') : undefined)
   const routes = [['Email', emailIssue], ['Text messages', smsIssue], ['Booking.com', bookingIssue]] as const
   const available = routes.filter(([, issue]) => !issue).map(([name]) => name)
   const messageIssues = routes.flatMap(([name, issue]) => issue ? [{ ...issue, step: `${name} — ${issue.step}` }] : [])

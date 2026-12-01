@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:BOUNDARY-001:start -->
+BOUNDARY-001 · A separate complete vacation-rental product with named partners · partial.
+
+Evidence: `src/cabin/connections/`; `src/cabin/ui/channels.ts`; `tests/calendars-sync.test.mjs`.
+
+Remaining: The Channels checklist shows each home's calendar sync, direct payment, guest messaging and door-code readiness with responsible roles and next steps. Route tests cover a working iCal feed, missing setup, scoped grants, revocation, and restore followed by reconnection. Checklist reads use local evidence. Live partner setup, acknowledged service, tax and payment outcomes, and physical readiness still require end-to-end evidence.
+<!-- contract-status:BOUNDARY-001:end -->
