@@ -36,7 +36,7 @@ export function recoveryUnresolved(data: Data, row: Recovery) {
   const old = data.codes.find(code => code.id === previous.id)
   if (old?.lock.providerId && old.lock.state !== 'removed') reasons.push('The previous lock code has not been confirmed removed')
  }
- if (data.recoveries.some(other => other.id !== row.id && other.bookingId === row.bookingId && other.issue && !['closed','undone'].includes(other.status))) reasons.push('A guest service problem still needs field and guest confirmation')
+ if (data.recoveries.some(other => other.id !== row.id && other.bookingId === row.bookingId && other.issue && other.issue.source !== 'feedback' && !['closed','undone'].includes(other.status))) reasons.push('A guest service problem still needs field and guest confirmation')
  return reasons
 }
 /** A later observation binds the same field evidence, guest response, access and frozen balance. */

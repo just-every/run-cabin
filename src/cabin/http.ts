@@ -97,6 +97,7 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='restore.booking')return 'Reservation service restarted with fresh access. Historical payment operations stay in Stripe.'
  if(name==='provider.sharing')return result.enabled?'Provider sharing reconnected after your review.':'Provider sharing disconnected. New provider requests are stopped.'
  if(name.startsWith('readiness.'))return 'Readiness evidence saved. Review the current arrival status below.'
+ if(name==='issue.resolveFeedback')return 'Post-stay resolution recorded.'
  if(name.startsWith('issue.'))return 'Guest issue updated. Review its assigned host, field evidence and guest follow-up below.'
  if(name==='recovery.ai.test')return result.message
  if(name==='recovery.wording')return 'Wording drafted. Review this exact revision before approval.'

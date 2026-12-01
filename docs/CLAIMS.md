@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:GUEST-003:start -->
 GUEST-003 · Reviews and consented repeat-guest marketing · partial.
 
-Evidence: `src/cabin/inbox/deliver.ts`; `src/cabin/guests/feedback.ts`; `src/cabin/issues/records.ts`; `tests/lifecycle.test.mjs` proves one post-checkout request, 14-day expiry, private rating and comment, and one Stay Recovery case for ratings of 1 or 2 with scoped host assignment; `tests/archive.test.mjs` covers portable feedback and inactive links; `docs/lifecycle-messages.md`.
+Evidence: `src/cabin/inbox/deliver.ts`; `src/cabin/guests/feedback.ts`; `src/cabin/issues/records.ts`; `tests/lifecycle.test.mjs` proves one post-checkout request, 14-day expiry, private rating and comment, and one Stay Recovery case for ratings of 1 or 2 with scoped host assignment and recorded resolution; `tests/archive.test.mjs` covers portable feedback and inactive links; `docs/lifecycle-messages.md`.
 
 Remaining: Public channel review tracking and approved scheduled replies, consented Mailchimp sync and opt-out propagation, campaign attribution, and separately scheduled thank-you messages remain.
 <!-- contract-status:GUEST-003:end -->
