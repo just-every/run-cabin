@@ -104,7 +104,9 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     // Ready from the phone with several photos; fewer than the home asks for are refused.
     const out = await h.cmd('turnover.checkout', { id: first.id }, casey.cookie)
     assert.equal(out.checkedOut.source, 'cleaner'); await h.cmd('turnover.checkout', { id: first.id }, casey.cookie, 409)
-    const ready = { id: first.id, revision: first.revision, checks: first.checklist, caption: 'Ready for Kai', photos: [1, 2, 3].map(() => ({ photo, mimeType: 'image/png' })) }
+    const ready = { id: first.id, revision: first.revision, bookingRevision: first.bookingRevision, checks: first.checklist, caption: 'Ready for Kai', photos: [1, 2, 3].map(() => ({ photo, mimeType: 'image/png' })) }
+    await h.cmd('turnover.complete', ready, casey.cookie, 403, { origin: 'https://another-cabin.example' })
+    await h.cmd('turnover.complete', { ...ready, bookingRevision: opened.value.turnover.bookingRevision }, casey.cookie, 409)
     await h.cmd('turnover.complete', { ...ready, photos: ready.photos.slice(0, 1) }, casey.cookie, 400)
     await h.cmd('turnover.complete', ready, taylor.cookie, 404)
     const done = await h.cmd('turnover.complete', ready, casey.cookie)

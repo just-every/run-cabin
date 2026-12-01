@@ -101,6 +101,11 @@ public final class CleanerActivity extends Activity {
         status.setVisibility(value.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
+    private void showProblem(String value) {
+        message(value);
+        scroll.smoothScrollTo(0, 0);
+    }
+
     private void showSignIn(String installation) {
         jobs = new JSONArray();
         clearJob();
@@ -260,14 +265,14 @@ public final class CleanerActivity extends Activity {
         JSONArray checked = new JSONArray();
         for (CheckBox check : checks) {
             if (!check.isChecked()) {
-                message("Complete every checklist item.");
+                showProblem("Complete every checklist item.");
                 return;
             }
             checked.put(check.getText().toString());
         }
         String note = caption.getText().toString().trim();
         if (note.isEmpty() || photos.size() < required) {
-            message("Add a note and at least " + required + (required == 1 ? " photo." : " photos."));
+            showProblem("Add a note and at least " + required + (required == 1 ? " photo." : " photos."));
             return;
         }
         submit(() -> {
@@ -313,7 +318,7 @@ public final class CleanerActivity extends Activity {
             camera.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             startActivityForResult(camera, CAMERA);
         } catch (ActivityNotFoundException | IOException unavailable) {
-            message("A camera is unavailable on this device.");
+            showProblem("A camera is unavailable on this device.");
         }
     }
 
@@ -334,7 +339,7 @@ public final class CleanerActivity extends Activity {
                 capture.delete();
             }
         }, photo -> { photos.add(photo); countPhotos(); },
-                error -> message("Could not read the camera photo. Take it again."));
+                error -> showProblem("Could not read the camera photo. Take it again."));
     }
 
     private static byte[] cameraPhoto(File file) throws IOException {
@@ -406,11 +411,10 @@ public final class CleanerActivity extends Activity {
                 client = null;
                 showSignIn(origin);
             }
-            message(rejected.getMessage());
+            showProblem(rejected.getMessage());
         } else {
-            message("Could not reach Cabin or read its response. Check the connection and try again.");
+            showProblem("Could not reach Cabin or read its response. Check the connection and try again.");
         }
-        scroll.smoothScrollTo(0, 0);
     }
 
     private TextView text(String label, int size) {

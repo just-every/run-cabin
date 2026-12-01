@@ -19,14 +19,16 @@ const adb = async (...args) => {
 }
 const shell = (...args) => adb('shell', ...args)
 const press = key => shell('input', 'keyevent', key)
+const hierarchy = '/sdcard/cabin-test-view.xml'
 
 async function view() {
-  await shell('uiautomator', 'dump', '/sdcard/cabin-test-view.xml')
-  const xml = await shell('cat', '/sdcard/cabin-test-view.xml')
+  const dumped = await shell('uiautomator', 'dump', hierarchy)
+  if (!dumped.includes(hierarchy)) return []
+  const xml = await shell('cat', hierarchy)
   return [...xml.matchAll(/<node\b[^>]*>/g)].map(([node]) => {
     const attrs = Object.fromEntries([...node.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]))
     const [left, top, right, bottom] = attrs.bounds.match(/\d+/g).map(Number)
-    return { ...attrs, center: [Math.round((left + right) / 2), Math.round((top + bottom) / 2)] }
+    return { ...attrs, left, top, right, bottom, center: [Math.round((left + right) / 2), Math.round((top + bottom) / 2)] }
   })
 }
 
@@ -34,16 +36,23 @@ const named = label => node => node.text === label || node['content-desc'] === l
 const inputFor = label => node => node.class === 'android.widget.EditText' && named(label)(node)
 const resource = suffix => node => node['resource-id'].endsWith('/' + suffix)
 
-async function find(match, label) {
+async function find(match, label, canScroll = false) {
   for (let attempt = 0; attempt < 8; attempt++) {
-    const node = (await view()).find(match)
+    const nodes = await view()
+    const node = nodes.find(match)
     if (node) return node
+    const scroller = canScroll && attempt > 0 && nodes.find(row => row.class === 'android.widget.ScrollView' && row.scrollable === 'true')
+    if (scroller) {
+      const [x, y] = scroller.center
+      // Leave room for the Android edge gestures.
+      await shell('input', 'swipe', ...[x, scroller.bottom - 80, x, Math.round((scroller.top + y) / 2), 350].map(String))
+    }
     await delay(350)
   }
   throw Error('Android did not show ' + label)
 }
 async function tap(match, label) {
-  const node = await find(typeof match === 'string' ? named(match) : match, label ?? match)
+  const node = await find(typeof match === 'string' ? named(match) : match, label ?? match, true)
   await shell('input', 'tap', ...node.center.map(String))
 }
 async function enter(label, text) {
@@ -67,6 +76,9 @@ async function mailLink(h, email) {
 
 test('MOBILE-001: Android signs in, photographs a turnover and marks it ready for the manager', { timeout: 600_000 }, async () => {
   assert.match(await shell('getprop', 'ro.kernel.qemu'), /^1\s*$/, 'use an Android emulator')
+  assert.equal((await shell('getprop', 'sys.boot_completed')).trim(), '1', 'wait for the emulator to finish booting')
+  await adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk')
+  await shell('pm', 'clear', app)
   const h = await harness()
   const port = new URL(h.origin).port
   const route = '/api/cabin/android/turnovers'
@@ -91,9 +103,7 @@ test('MOBILE-001: Android signs in, photographs a turnover and marks it ready fo
     assert.equal(job.status, 'approved')
     assert.equal((await h.send(route + '/' + job.id, undefined, other.cookie)).status, 404)
 
-    await adb('install', '-r', '--no-streaming', 'android/app/build/outputs/apk/debug/app-debug.apk')
     await adb('reverse', 'tcp:' + port, 'tcp:' + port)
-    await shell('pm', 'clear', app)
     await openApp()
     await enter('Cabin installation URL', h.origin)
     await enter('Email sign-in link', await mailLink(h, cleaner.email))
@@ -105,6 +115,8 @@ test('MOBILE-001: Android signs in, photographs a turnover and marks it ready fo
     await h.cmd('turnover.assign', { id: job.id, revision: reassigned.revision, cleanerId: cleaner.id })
     await tap('Refresh turnovers')
     await tap('Open ' + homeName)
+    await tap('Mark ready')
+    await find(named('Complete every checklist item.'), 'validation visible after submitting an empty checklist')
     for (const item of checklist) await tap(item)
     await enter('Note for the owner', 'All rooms checked')
     await tap('Take photo')
@@ -116,8 +128,11 @@ test('MOBILE-001: Android signs in, photographs a turnover and marks it ready fo
 
     const managerPage = await h.send('/app/turnovers', undefined, manager.cookie)
     assert.equal(managerPage.status, 200)
-    assert.match(managerPage.text, new RegExp('id="turnover-' + job.id + '"[^>]*>[\\s\\S]*?Marked ready'))
-    assert.match(managerPage.text, /All rooms checked/)
+    const readySection = managerPage.text.match(/<h2>Recently ready<\/h2>([\s\S]*?)<\/section>/)?.[1]
+    const card = readySection?.match(new RegExp('id="turnover-' + job.id + '"[^>]*>([\\s\\S]*?)</article>'))?.[1]
+    assert.ok(card, 'the manager sees this job in Recently ready')
+    assert.match(card, /Marked ready/)
+    assert.match(card, /All rooms checked/)
     const evidence = await h.mf.dispatchFetch(h.origin + '/api/cabin/turnovers/' + job.id + '/photo',
       { headers: { cookie: manager.cookie } })
     assert.equal(evidence.status, 200)
@@ -142,7 +157,7 @@ test('MOBILE-001: Android signs in, photographs a turnover and marks it ready fo
   } finally {
     await adb('reverse', '--remove', 'tcp:' + port).catch(() => {})
     await shell('am', 'force-stop', app).catch(() => {})
-    await shell('rm', '-f', '/sdcard/cabin-test-view.xml').catch(() => {})
+    await shell('rm', '-f', hierarchy).catch(() => {})
     await h.close()
   }
 })

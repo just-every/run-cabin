@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "db5309b94d927377886c79de3cda87f11b13b95bfe336f13f9dad67da5bc9258",
+      "sha256": "921544e7a3bb8368184105c9e4e0fdc8e028180e512cd614aafe78c4e2360d1e",
       "executable": false
     },
     "agent-surface.json": {
@@ -136,7 +136,7 @@
       "executable": false
     },
     "android/app/src/main/java/com/runeditrun/cabin/cleaner/CleanerActivity.java": {
-      "sha256": "f076ba4741576908d04a128e2488adcee8f2624699c8b7ffb203fdc7c8aa7475",
+      "sha256": "f8b17a5dd6c76d1f9fe14ea182d911a75a419ccf3d5c49c76fe147dfbb4c84fb",
       "executable": false
     },
     "android/app/src/main/res/drawable-nodpi/cabin_icon.png": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2586820f32e4def3bed926f70954e8df3e5ba06f43a0a36dc617279d87e3a7d9",
+      "sha256": "6aa54f8ddd1b399420bffd2477336342d77f0a5bbdbd61e3802842d53b2420de",
       "executable": false
     },
     "DEMO.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7ac2d5bc73a22b24d4314b8b149b4e8976b1c17f4022671534f3df0b9d5f0d11",
+      "sha256": "d5915f20d01df39429adb7a1bcbf1751e5bf1979169fc28330e4cb193956f6f5",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -6232,7 +6232,7 @@
       "executable": false
     },
     "tests/android-cleaner.test.mjs": {
-      "sha256": "1f34b13e9337d11185f55082d882a8f4b62dc1dda83b4e80dbd21ece76c406c1",
+      "sha256": "517688b83ea6126030f5509ecad76c10072d9e7273f963aa521e0671169b7c8d",
       "executable": false
     },
     "tests/archive-records.mjs": {
@@ -6688,7 +6688,7 @@
       "executable": false
     },
     "tests/turnovers.test.mjs": {
-      "sha256": "d4fb4f01492b1bda50039276dc9b5294be85ba4f7080b4eac6aa5f9031c7fdcc",
+      "sha256": "0677f2b69cd0dc3a10d5870f38a07b909c81a8c0ed1a95f4f724d206b3d3e93c",
       "executable": false
     },
     "tests/website-browser.test.mjs": {

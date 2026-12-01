@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:MOBILE-001:start -->
 MOBILE-001 · Native manager and field-team apps · partial.
 
-Evidence: `android/` — debug APK and lint passed; `tests/turnovers.test.mjs` — role, assignment, property/action scope and offboarding through the Android read routes. `tests/android-cleaner.test.mjs` defines the emulator journey from email sign-in and reassignment refusal through camera checklist submission and manager photo readback..
+Evidence: `android/` — online Android cleaner using Cabin email-link sessions and the existing turnover completion command; `tests/turnovers.test.mjs` — role, assignment, property/action scope and offboarding through the Android read routes; `tests/android-cleaner.test.mjs` — emulator journey for email sign-in, reassignment refusal, checklist and camera submission, and manager photo readback.
 
-Remaining: The online Android cleaner flow uses Cabin email-link sessions and the existing turnover completion command. The Cloud software emulator stalled during APK installation, so the Android journey remains unverified. Remaining work includes iOS, broader native manager, field and owner workflows, offline reconciliation, push acknowledgments and distribution.
+Remaining: Native iOS, broader manager, field and owner workflows, offline reconciliation, push acknowledgments and distribution remain open.
 <!-- contract-status:MOBILE-001:end -->
