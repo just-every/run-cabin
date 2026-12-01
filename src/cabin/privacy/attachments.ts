@@ -1,5 +1,5 @@
 import { kinds, query, newId, need, type Context } from '../model'
-import { inScope, scrub, type ErasureScope } from './scope'
+import { inScope, scopedMessages, scrub, type ErasureScope } from './scope'
 /** Evidence files cannot be safely edited in place. Delete the whole affected
  * original, and remove its references from operational records in the batch. */
 export async function eraseAttachments(c:Context,s:ErasureScope){
@@ -14,7 +14,11 @@ export async function eraseAttachments(c:Context,s:ErasureScope){
  for(const photo of photos){parents.add(photo.parent);c.queries.push(query('DELETE FROM cb_photos WHERE id=?',photo.id))}
  for(const t of c.data.turnovers)if(parents.has(t.id)){if(t.completion){delete t.completion;t.status=t.cleanerId?'approved':'unassigned';t.revision=newId()}}
  for(const t of c.data.tasks)if(parents.has(t.id)){t.photos=[];t.closePhotos=[];t.note='';t.closeNote='';t.revision=newId()}
- return photos.length
+ const messages=scopedMessages(c,s).filter(m=>m.attachments?.length)
+ if(messages.length){
+  c.queries.push(query('DELETE FROM cb_message_attachments WHERE message_id IN (SELECT value FROM json_each(?))',JSON.stringify(messages.map(m=>m.id))))
+  for(const m of messages){delete m.attachments;m.revision=newId()}
+ }
 }
 export async function fenceSending(c:Context,s:ErasureScope){
  const matches=(r:any)=>inScope(s,r)||s.values.some(v=>v.toLowerCase()===r.email?.toLowerCase()||v===r.phone)
