@@ -19,7 +19,7 @@ Finish setup through the private link RER prints. In **Move in**, paste
 `sites.csv` under the property-register import, review and approve. In **Direct
 bookings → Your booking website**, enter the brand, welcome introduction, search
 description, and optional page from `customer-site.json`. Save and open `/book`
-and `/book/site-access` locally. The existing website editor stores this copy in
+and `/book/pages/site-access` locally. The existing website editor stores this copy in
 the database. Leave rental listings and payment providers disabled.
 
 In **Properties & people**, give the North crew lead the

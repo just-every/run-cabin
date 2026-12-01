@@ -10,7 +10,8 @@ rer export --output exports/cabin.rer
 ```
 
 Keep archives private: they hold your owners' details, bookings, photos and statements.
-Use a new archive filename for each backup. Keep its exact source commit
+If stop reports a lifecycle error, retry `rer dev --stop --json` and check
+its result before exporting. Use a new archive filename for each backup. Keep its exact source commit
 (`git rev-parse HEAD`) and the original owner email with your private recovery
 notes. Commit any business source settings before recording that revision.
 Store the archive and recovery inputs off the machine separately from Git.

@@ -18,19 +18,24 @@ know about future erasure.
 
 | Record family | Structured storage |
 | --- | --- |
-| Homes, staff and effective management terms | `cb_properties`, `cb_members`, property/profile and management records in `cb_records` |
+| Homes, staff and effective management terms | `cb_properties`, `cb_members`, property/profile and management records in `cb_records`; team roles, property IDs and allowed actions in `cb_member_scopes` |
 | Reservations, calendar history and inventory | Booking, request, feed, block and review records in `cb_records`; direct homes/stays in `cb_direct_homes`, `cb_direct_stays` |
 | Guest profiles, consent and conversations | Guest, merge, offer, message and schedule records in `cb_records` |
 | Signed agreements and identity decisions | Versioned agreement documents in `cb_records`; minimal verification records in `cb_verifications` |
 | Cleaning, maintenance and readiness | Turnover, task, work expense and readiness records in `cb_records`; original image bytes and digests in `cb_photos` |
 | Payouts, trust ledger, statements and owner records | Payouts/statements/postings in `cb_records`; `cb_ledger_*`, `cb_owner_*` business records and opening balances |
+| Public site copy and brand | `cb_booking_site` |
 | Tax sources, reviews and recorded filing evidence | `cb_tax_*` business records |
 | Attributable history and move-in custody | `cb_events`, approvals, redaction/fencing references, `cb_import_*`, `cb_provider_moveins`, `cb_movein_guests` and import-kit `ik_*` journals/source evidence |
 
 The exact JSON record kinds and typed fields are in `src/cabin/model.ts` and
 each area's types; SQL columns and relations are in `migrations/core/`. Original
-financial amounts use integer USD cents. Signed document text, signatures,
-hashes, approval identity and media bytes retain their original evidence.
+financial amounts use integer USD cents. In `cb_records`, rows with kind
+`tasks` store each work order as JSON in `data`. That JSON holds the optional
+`serviceReference`, the task's `propertyId` and its stored `work.checklist`.
+The label and checklist defaults come from the adapted source revision.
+Signed document text, signatures, hashes, approval identity and media bytes
+retain their original evidence.
 
 Usable downloads remain available after restore: approved statement CSV and
 PDF from **Statements**, the complete ledger CSV, activity JSONL, tax JSON,

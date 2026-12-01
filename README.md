@@ -41,7 +41,7 @@ rer dev --stop
 rer export --output exports/cabin.rer
 ```
 
-Restore into a fresh clone of the **same revision**, before setup or data entry:
+Restore into an empty checkout at the **exact source revision** of the backup, including any business changes. Run the import before setup or data entry:
 
 ```sh
 rer install
@@ -50,7 +50,7 @@ rer setup
 rer dev
 ```
 
-Use the original installation owner's mailbox at setup. Records, photos, statements and import journals travel; sessions, sign-in links, agent credentials, private configuration and development mail do not. Re-enter private configuration and sign in again. Corrupt archives and populated destinations are refused.
+Use the original installation owner's mailbox at setup. Records, photos, statements and import journals travel; sessions, sign-in links, agent credentials, private configuration and development mail do not. Re-enter private configuration and sign in again. See the [recovery checklist and hosted backup instructions](docs/backup.md). Corrupt archives and populated destinations are refused.
 
 The owner can erase a property's personal and operational data in **Properties & people**. This is permanent and also retires its import custody. Export first if retention is required. After erasure, supply a later archive from the same installation: `rer import --input OLD.rer --journal LATER.rer --yes`. Its erasure fence refuses old data. Protect or retire old offline copies: they cannot learn about later erasure themselves. `rer reset --yes` deletes local state/settings but preserves exported archives.
 

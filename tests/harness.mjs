@@ -85,7 +85,7 @@ export async function harness(options = {}) {
       await mf.ready
       db = await mf.getD1Database('DB')
     }
-    return { get db(){return db}, get mf(){return mf}, restart, origin, owner, auth, send, cmd, state, access, accessState, person, signIn, verifyGuest, close: async () => { await mf.dispose(); if (!options.root) await rm(dir, { recursive: true, force: true }) } }
+    return { get db(){return db}, get mf(){return mf}, restart, origin, owner, auth, send, cmd, state, access, accessState, person, signIn, confirmMail, verifyGuest, close: async () => { await mf.dispose(); if (!options.root) await rm(dir, { recursive: true, force: true }) } }
   } catch (error) { await mf.dispose(); if (!options.root) await rm(dir, { recursive: true, force: true }); throw error }
 }
 

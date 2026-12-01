@@ -18,8 +18,8 @@ code, configuration defaults and migrations needed to interpret those records.
   scope as the page. A blank search returns all visible tasks. Keep the
   checklist to 1–50 unique nonempty lines of up to 250 characters.
   New tasks snapshot the checklist. Existing and recurring tasks keep their
-  recorded work scope. Give each new recurring visit its own customer ticket
-  if it has one. Full archives preserve task values even if you later hide the
+  recorded work scope. Automatically generated follow-up visits start with a
+  blank ticket. Full archives preserve task values even if you later hide the
   field by removing its label.
 
 The [Fernleaf example](../examples/fernleaf-field-services/README.md) includes
@@ -56,18 +56,29 @@ Cabin extension points. Your example need only change their JSON values.
    git diff --cached --check
    ```
 
-   If the merge reports no changes, verify the current revision as-is. If a
+   Commit the resolved merge in the trial worktree. If the merge reports no
+   changes, verify the current revision as-is. If a
    staged merge must be abandoned, use `git merge --abort` in the trial worktree.
 4. In an empty worktree at the **pre-upgrade adapted revision**, restore the
    matching backup using the [restore procedure](backup.md#restore). Stop that
-   app, then advance that same worktree to the resolved merge commit and launch
-   it to apply forward migrations. This exercises the actual upgrade path on
+   app, then advance that same worktree to the resolved merge commit.
+   Run `rer install` for the merged pins, then `rer setup` to apply forward
+   migrations before `rer dev`. This exercises the actual upgrade path on
    representative data. Check the owner and a narrow team grant against that
    data. Run the affected tests and `rer verify` with the app stopped.
 5. Keep the pre-upgrade archive and revision until the upgraded installation passes
    readback. To roll back after a migration, restore that archive into an empty
    checkout at its original revision. A Git switch alone leaves the newer data in
    place.
+
+In the 0.1.0 to 0.1.1 rehearsal, the Fernleaf files under `examples/` merged
+cleanly. Both branches changed `src/branding.json`, so the merge needed a choice.
+Keep the Fernleaf name and accent if the released file still has the same
+shape. The upstream release added 23 migrations. Its source lock had to be
+regenerated after resolving branding. The 0.1.0 launcher also checks free disk
+space on its temporary volume. If it refuses to start on a small test runner,
+its error gives the `RER_SERVERS_DISK_FLOOR_GIB` override. Confirm there is
+space for the build, archive and restored copy before lowering the floor.
 
 Use the remote name configured for upstream Cabin. The commands above use
 `upstream` and the real 0.1.1 tag as examples. Keep archives and private settings
