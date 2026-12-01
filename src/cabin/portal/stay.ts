@@ -6,7 +6,8 @@ import { guestWorkForm } from '../work-orders/guest'
 import { accessBlocked } from '../agreements/records'
 import { guestRecovery } from '../recovery/guest'
 import { homeSettings } from '../homes'
-import { backupPurpose, currentBackup, lockFailure, stayCheckout } from '../locks/backup'
+import { backupPurpose, currentBackup, lockFailure } from '../locks/backup'
+import { checkoutInstant } from '../turnover-window'
 import { record } from '../audit/write'
 import { codeState } from '../codes'
 import { between, when } from '../clock'
@@ -21,7 +22,7 @@ import type { PortalContext } from './auth'
 export function portalAccess(p:PortalContext){
  const {data, booking} = p, settings = homeSettings(data, booking.propertyId), now = Date.now()
  const code = data.codes.find(c=>c.bookingId===booking.id&&c.propertyId===booking.propertyId&&c.holder==='guest'&&c.status==='issued')
- const blocked = accessBlocked(data, booking.id), ended = now >= stayCheckout(booking, settings)
+ const blocked = accessBlocked(data, booking.id), ended = now >= checkoutInstant(settings, booking)
  const {failure, task} = lockFailure(data, booking)
  return {settings,code,blocked,ended,live:!ended&&!!code&&accessLive(code,booking,blocked,now),
   failedLock: task?.status === 'open' ? failure : undefined}
@@ -31,11 +32,11 @@ async function guestBackupEntry(env: Bindings, p: PortalContext, access: ReturnT
  const {failedLock, live, settings} = access, {booking} = p
  if (!live || !failedLock) return null
  const approval = currentBackup(failedLock, booking, settings)
- if (!approval) return null
+ if (!approval?.bodySealed) return null
  const payment = balance ?? await portalBalance(env, p.data, booking)
  if (payment.balanceCents !== null && payment.balanceCents > 0) return null
  const instructions = await unseal(env.SESSION_SECRET, backupPurpose(failedLock), approval.bodySealed)
- if (!instructions || Date.now() >= stayCheckout(booking, settings)) return null
+ if (!instructions || Date.now() >= checkoutInstant(settings, booking)) return null
  const current = await env.DB.prepare('SELECT version FROM cb_meta WHERE id=1').first<{version:number}>()
  if (current?.version !== p.data.version) return null
  await record(env.DB,{id:'guest:'+booking.id,role:'guest',isAgent:false,operatorVersion:0},'guest.access.release',{

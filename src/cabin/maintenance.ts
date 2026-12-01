@@ -3,6 +3,7 @@ import { workOrderCommand } from './work-orders/commands'
 import { type Context, type Task, need, text, newId, manager, property, exact } from './model'
 import { photoList, storePhotos } from './photos'
 import { homeSettings } from './homes'
+import { canRepairLock, isLockRepair } from './locks/backup'
 // Broken things become tasks with photos: a cleaner reports one from their
 // turnover, or a manager adds one by hand. It goes to the home's maintenance
 // person (or whoever the manager picks), who is emailed (dispatch.ts); an open
@@ -35,7 +36,9 @@ export async function taskCommand(c: Context, name: string, p: Record<string, un
   manager(c.actor); const row = c.data.tasks.find(t => t.id === text(p.id, 'task ID')); need(row, 'Task not found', 404); exact(row, p.revision)
   need(!row.work?.accepted,'Accepted work cannot be reassigned. Open a new corrective order.',409);
   need(row.status === 'open', 'This task is closed', 409); row.assigneeId = assignee(c, p.assigneeId); need(row.assigneeId, 'Choose who fixes it')
-  row.blocking = flag(p.blocking)
+  const lockRepair = isLockRepair(c.data,row)
+  if(lockRepair)need(c.data.members.some(m=>m.id===row.assigneeId&&canRepairLock(m,row.propertyId)), 'Choose an active maintenance assignee with access to this home')
+  row.blocking = lockRepair || flag(p.blocking)
   row.revision = newId(); c.entityId = row.id; return row
  }
  if (name === 'task.close') {

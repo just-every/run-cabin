@@ -6,6 +6,7 @@ import { overlaps, addDays } from '../inventory'
 import { day } from '../direct/rules'
 import { managementFor } from '../properties/terms'
 import { postWorkExpense } from './expenses'
+import { canRepairLock, isLockRepair } from '../locks/backup'
 import type { WorkOrder, WorkApproval } from './types'
 
 const COMMANDS = new Set(['work.configure', 'work.accept', 'work.decline', 'work.quote', 'work.approveQuote', 'work.invoice', 'work.approveInvoice', 'work.complete', 'work.inspect'])
@@ -70,6 +71,9 @@ function configure(c: Context, task: Task, p: Record<string, unknown>) {
  else if (!assigneeId) {
   const defaultId = c.data.homeSettings.find(h => h.propertyId === task.propertyId)?.maintenanceId
   if (defaultId && c.data.members.some(m => m.id === defaultId && m.active)) assigneeId = defaultId
+ }
+ if (assigneeId && assigneeId !== task.assigneeId && isLockRepair(c.data,task)) {
+  need(c.data.members.some(m=>m.id===assigneeId&&canRepairLock(m,task.propertyId)), 'Choose an active maintenance assignee with access to this home')
  }
  if (p.unavailableStart || p.unavailableEnd) {
   const start = day(p.unavailableStart), end = day(p.unavailableEnd)

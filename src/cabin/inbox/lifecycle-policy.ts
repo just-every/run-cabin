@@ -2,6 +2,7 @@ import type { Booking, Context, Data, ScheduleRule } from '../model'
 import { homeSettings } from '../homes'
 import { homeReadiness } from '../readiness'
 import { accessBlocked, agreementOf, currentDocument } from '../agreements/records'
+import { lockFailure } from '../locks/backup'
 import { verificationOf, resolved } from '../verification/records'
 import { paymentBalance } from '../reservations/finance'
 import { consent } from '../guests/resolve'
@@ -25,7 +26,8 @@ export function lifecycleOptout(data: Pick<Data, 'inbox' | 'bookings'>, b: Booki
 }
 export function releaseReady(data: Data, b: Booking) {
  const home = data.properties.find(p => p.id === b.propertyId)
- return !accessBlocked(data, b.id) && !!home && homeReadiness(data, home, b.start.slice(0, 10)).state === 'ready'
+ return !accessBlocked(data, b.id) && lockFailure(data, b).task?.status !== 'open' &&
+  !!home && homeReadiness(data, home, b.start.slice(0, 10)).state === 'ready'
 }
 /** All template placeholders use current facts. Access capabilities are absent until every release condition passes. */
 export async function lifecycleContent(c: Pick<Context, 'db' | 'data'>, b: Booking, rule: ScheduleRule, origin: string | null) {

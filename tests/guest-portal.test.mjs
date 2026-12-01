@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {harness} from './harness.mjs'
 import {homeDay} from './home-calendar.mjs'
 import {erase} from './privacy-flow.mjs'
@@ -125,6 +126,7 @@ test('OPS-005: Readiness assigns one failed-lock repair and shares approved back
   const home=await portalHome(h),other=await portalHome(h,2),repair=await h.person('LockRepair')
   const actions=['operations:read','readiness.lock.report','readiness.lock.approve']
   const manager=await h.cmd('member.save',{name:'Lock Manager',email:'lock-manager@stay.example',pmsRole:'manager',propertyIds:[home.id],actions,active:true})
+  const ineligible=await h.cmd('member.save',{name:'Read-only vendor',email:'read-only-vendor@stay.example',pmsRole:'maintenance',propertyIds:[home.id],actions:['operations:read','work.complete'],active:true})
   await h.cmd('member.invite',{id:manager.id})
   const staff=await h.signIn(manager.email)
   await h.cmd('direct.configure',{...direct,propertyId:home.id,identityMode:'all',identityReviewerId:manager.id,identityBlockAccess:true,identityBeforeConfirmation:false,identityRetentionDays:30})
@@ -150,8 +152,10 @@ test('OPS-005: Readiness assigns one failed-lock repair and shares approved back
   }
   const reportName='readiness.lock.report',approveName='readiness.lock.approve',report=await readinessForm(reportName)
   assert.ok(report.html.includes(`value="${repair.id}">LockRepair</option>`))
+  assert.ok(!report.html.includes(ineligible.id),'the picker omits a member without permission to accept the repair')
   const observation={...report.fields,assigneeId:repair.id,note:'Test keypad does not respond to a physical check'}
   await h.cmd(reportName,observation,repair.cookie,403)
+  await h.cmd(reportName,{...observation,assigneeId:ineligible.id},staff,400)
   const otherBooking=(await h.state()).bookings.find(b=>b.id===otherStay.bookingId)
   await h.cmd(reportName,{...observation,bookingId:otherBooking.id,revision:otherBooking.revision},staff,404)
   const reported=await submit(report.action,observation)
@@ -166,6 +170,9 @@ test('OPS-005: Readiness assigns one failed-lock repair and shares approved back
   assert.equal(repairs[0].status,'open')
   assert.equal(repairs[0].assigneeId,repair.id)
   assert.equal(state.notices.filter(n=>n.recordId===replay.taskId).length,1)
+  await h.cmd('task.assign',{id:replay.taskId,revision:repairs[0].revision,assigneeId:ineligible.id,blocking:false},h.owner,400)
+  const reassigned=await h.cmd('task.assign',{id:replay.taskId,revision:repairs[0].revision,assigneeId:repair.id,blocking:false})
+  assert.equal(reassigned.blocking,true)
   assert.equal((await h.send(path+'/api',undefined,guest)).value.backupEntry,null)
 
   const approval=await readinessForm(approveName),instructions='Use the <blue> side entrance. Your host will meet you there.'
@@ -201,6 +208,26 @@ test('OPS-005: Readiness assigns one failed-lock repair and shares approved back
   assert.doesNotMatch((await h.send('/api/cabin/state',undefined,staff)).text,/blue.*side entrance|bodySealed/)
   assert.doesNotMatch((await h.send('/api/cabin/activity.jsonl',undefined,h.owner)).text,/blue.*side entrance/)
 
+  const accepted=await h.cmd('work.accept',{id:replay.taskId,revision:reassigned.revision},repair.cookie)
+  const photo=(await readFile('tests/fixtures/checklist.png')).toString('base64')
+  const closed=await h.cmd('work.complete',{id:accepted.id,revision:accepted.revision,checks:accepted.work.checklist,note:'Keypad replaced and tested',photo,mimeType:'image/png'},repair.cookie)
+  assert.equal(closed.status,'closed')
+  await verifyHidden()
+  assert.ok((await h.send(path+'/api',undefined,guest)).value.access,'the repaired lock returns to ordinary access')
+  assert.equal((await h.cmd(reportName,observation,staff)).taskId,closed.id,'a stale report cannot create a new repair after closure')
+
+  const next=await readinessForm(reportName)
+  assert.equal(next.fields.previousTaskId,closed.id)
+  const nextReport={...next.fields,assigneeId:repair.id,note:'The replacement keypad failed again'}
+  const repeated=await h.cmd(reportName,nextReport,staff)
+  assert.notEqual(repeated.taskId,closed.id)
+  assert.equal((await h.cmd(reportName,nextReport,staff)).taskId,repeated.taskId)
+  assert.equal((await h.state()).tasks.filter(t=>t.title==='Repair failed entry lock'&&t.status==='open').length,1)
+  await verifyHidden()
+  const renewed=await readinessForm(approveName)
+  await submit(renewed.action,{...renewed.fields,instructions})
+  assert.equal((await h.send(path+'/api',undefined,guest)).value.backupEntry.instructions,instructions)
+
   const booking=(await h.state()).bookings.find(b=>b.id===stay.id)
   await h.cmd('reservation.cancel',{id:stay.id,revision:booking.revision})
   for(const door of [path,path+'/api']){
@@ -208,7 +235,10 @@ test('OPS-005: Readiness assigns one failed-lock repair and shares approved back
    assert.equal(withdrawn.status,404)
    assert.doesNotMatch(withdrawn.text,/blue.*side entrance/)
   }
-  assert.equal((await h.state()).lockFailures.find(row=>row.id===replay.id).approval,undefined)
+  const retired=JSON.parse((await h.db.prepare("SELECT data FROM cb_records WHERE kind='lockFailures' AND id=?").bind(replay.id).first()).data)
+  assert.equal(retired.approval.retired,true)
+  assert.equal(retired.approval.bodySealed,undefined)
+  assert.deepEqual(retired.previousTaskIds,[closed.id])
  }finally{await h.close()}
 })
 

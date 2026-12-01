@@ -23,12 +23,14 @@ export async function fenceSending(c:Context,s:ErasureScope){
  const tax=(await c.db.prepare("SELECT d.data,r.property_id FROM cb_tax_deliveries d JOIN cb_tax_reports r ON r.id=d.report_id WHERE d.status='sending'").all<any>()).results
  need(!tax.some(r=>s.properties.has(r.property_id)||s.values.some(v=>r.data.toLowerCase().includes(v.toLowerCase()))),'A scoped tax packet is in flight. Wait for its result before erasing.',409)
 }
-export function scrubOperational(c:Context,s:ErasureScope){
+export function scrubOperational(c:Context,s:ErasureScope,operatorId?:string){
+ for(const failure of c.data.lockFailures)if(failure.approval&&(inScope(s,failure)||operatorId&&failure.approval.by===operatorId)){
+  delete failure.approval;failure.revision=newId()
+ }
  for(const kind of kinds)for(const row of c.data[kind] as any[]){
   // Signed bytes remain exact legal evidence. Scoped guest copies have already
   // moved into isolated holds; property copies are deleted in the same batch.
   if(kind==='rentalAgreements')continue
-  if(kind==='lockFailures'&&row.approval&&inScope(s,row)){delete row.approval;row.revision=newId()}
   if(kind==='collectionPlans'&&inScope(s,row)){delete row.paymentMethod;delete row.setup;delete row.consent;if(s.entity!=='member'){delete row.customerId;row.status='cancelled';row.basis.email='';row.history=[];row.policy='Erased reservation policy';for(const job of row.jobs){delete job.detail;if(['scheduled','failed'].includes(job.status))job.status='suppressed'}}}
   if(kind==='staffQuotes'&&(inScope(s,row)||s.values.some(v=>v.toLowerCase()===row.email?.toLowerCase()))){row.status='expired';row.tokenHash='';row.tokenSealed='';row.revision=newId();const hold=c.data.bookings.find(b=>b.id===row.holdBookingId);if(hold){hold.status='cancelled';hold.cancelled=true;hold.revision=newId()}}
   // Contact values can occur in cross-home snapshots or free text too. Retained
