@@ -47,10 +47,21 @@ Expand **Source mapping & fingerprint** in the preview to see how Cabin handles 
 One preview accepts at most 500 source rows across the booking report and supplemental files, with at most 100 homes. If your report exceeds that limit, filter it in Lodgify before download. Plan separate batches around distinct rentals and their cutover rows because Move in refuses homes that already exist in Cabin.
 
 Review the imported stays and sign off before switching messaging systems. Stop Lodgify automations before saving a lifecycle schedule for each imported home in Cabin’s **Inbox**. Imported stays start with automatic messages paused. A home schedule can enable reminders for active and future stays. Cabin skips messages for stays that ended before import and skips automatic confirmation, payment, signature and identity messages on imported stays.
+### Uplisting
+
+In Uplisting, open **Insights → Reports → Access the old booking reports**. Select **Bookings**, choose the properties and date range, include canceled bookings, and request the report. Download the CSV from the report email. In Cabin, select **Uplisting** in **Move in**, set the cutover date, and upload the original CSV with a `cabin-cutover-uplisting.csv` file. Use the exact `Property ID` from the report for each home's owner terms, reconciled USD opening balance, and retained iCal links. [Uplisting Bookings Report and sample](https://support.uplisting.io/en/article/bookings-report-gx8vj/)
+
+Cabin maps `Property ID` and `Property name` to the home and `Booking ID` to the source reservation. It imports local `Check in` and `Check out` dates, `Arrival time` and `Departure time` to the minute, `Guest name`, `Guest email`, `Guest phone`, `Status`, `Channel name` and `Confirmation code` where supplied. `Uplisting` maps to a direct booking. `Vrbo (HomeAway)` and `HomeAway` map to Vrbo. Review each home's time zone in Cabin before enabling timed operations.
+
+Review refused rows for missing home mappings, conflicting booking IDs, unknown channels, invalid dates or times, and populated `Multi-unit name` values. A later duplicate cannot substitute for a refused first row. Map multi-unit bookings to individual units separately before blocking inventory.
+
+The preview lists excluded columns by file, including any extra report columns. Keep the original CSV for booking creation dates, reported night and party counts, direct booking sources, currency, prices, fees, taxes, discounts, payouts and notes. Cabin saves the plan and its exclusions. The original report remains with you. Supply owner opening balances separately from the booking amounts.
+
+Automatic guest messages start paused for imported Uplisting stays. After retiring the previous scheduler and confirming the guest's preferences, the installation owner can enable automatic messages for an active stay in **Inbox → Guest lifecycle preference**.
 
 ## Cabin supplemental cutover CSV
 
-The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez`, `lodgify`, or `hospitable`) and `Record type`. Header order is arbitrary; unused columns may be blank.
+The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez`, `lodgify`, `hospitable`, or `uplisting`) and `Record type`. Header order is arbitrary; unused columns may be blank.
 
 | Record type | Required columns | Meaning |
 | --- | --- | --- |
@@ -93,7 +104,7 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 
 ## Synthetic bundles and reproducing evidence
 
-[The native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) include the report and a Cabin cutover CSV. The Guesty, Hostaway, and OwnerRez fixtures each have two homes, three reservations, and no refusals. The Lodgify booking report has 17 data rows, with 10 accepted stays and seven refusals. The Hospitable report contains 17 reservation rows and imports nine stays. `calendar.example.com` links are reserved-domain examples.
+[The native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) include the report and a Cabin cutover CSV. The Guesty, Hostaway, and OwnerRez fixtures each have two homes, three reservations, and no refusals. The Lodgify booking report has 17 data rows, with 10 accepted stays and seven refusals. The Hospitable report contains 17 reservation rows and imports nine stays. The Uplisting fixture is a synthetic Bookings Report and cutover CSV. `calendar.example.com` links are reserved-domain examples.
 
 [API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain recorded-response examples for Guesty, Hostaway and OwnerRez. From the application root, run:
 
@@ -101,4 +112,4 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 node --test tests/movein.test.mjs tests/hospitable-movein.test.mjs
 ```
 
-The adapter portion checks synthetic response shapes without contacting a provider. The public flow portion proves upload, preview, apply, reconciliation, signoff and undo against the test database.
+The adapter tests check synthetic response shapes. The public flow tests cover upload, preview, apply, reconciliation, sign-off and undo against the test database.

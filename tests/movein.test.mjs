@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { harness } from './harness.mjs'
+import './movein-uplisting.mjs'
 
 // Native CSV -> authenticated upload -> inert preview -> shared inventory ->
 // reconciliation and accountable sign-off -> guarded reversal, for every provider.

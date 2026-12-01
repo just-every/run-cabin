@@ -299,3 +299,11 @@ Evidence: `src/cabin/movein/providers/hospitable.ts`; `tests/hospitable-movein.t
 
 Remaining: Hospitable’s Full Reservation Details CSV imports homes, historical and future stays, and guest contacts with supplementary owner terms, opening USD balances and retained iCal links. Preview shows source-row refusals and named excluded columns. Automatic guest messaging for imported homes starts disabled pending explicit home configuration. Full acceptance still requires a permissioned account export and live cutover, Hospitable guest-message, automation, pricing, lock and statement history, Breezeway field-operations import, and the single-workflow and readiness journey.
 <!-- contract-status:MIGRATE-006:end -->
+
+<!-- contract-status:MIGRATE-007:start -->
+MIGRATE-007 · CSV history, cutover rehearsal and accountable go-live · partial.
+
+Evidence: `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`; `src/cabin/ui/movein.ts`; `tests/movein.test.mjs`; `tests/movein-uplisting.mjs`; `docs/move-in-formats.md`.
+
+Remaining: Source versus saved reservation counts, future nights and opening owner balances; owner sign-off requires every difference and refused row accounted for. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Uplisting Bookings Report imports local arrival and departure times, lists excluded source columns and pauses automatic messages until owner review. Full vendor history, live cutover and channel partner account reconnection remain open.
+<!-- contract-status:MIGRATE-007:end -->

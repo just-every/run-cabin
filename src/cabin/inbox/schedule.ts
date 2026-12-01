@@ -21,7 +21,11 @@ function schedule(c: Context, direct: DirectStay[] = []) {
   const checkout = direct.find(s => s.bookingId === b.id), isStay = (b.kind ?? 'stay') === 'stay'
   if (!isStay && !checkout) continue
   const rows = c.data.scheduled.filter(r => r.bookingId === b.id), t = times(c, b)
-  if (b.status !== 'confirmed' || lifecycleOptout(c.data, b)) { for (const r of rows) cancel(r, b.status !== 'confirmed' ? 'The stay was cancelled' : 'The guest opted out of lifecycle messages'); continue }
+  if (b.status !== 'confirmed' || b.moveInMessagingPaused || lifecycleOptout(c.data, b)) {
+   const reason = b.status !== 'confirmed' ? 'The stay was cancelled' : b.moveInMessagingPaused ? 'Automatic messages are paused for move-in' : 'The guest opted out of lifecycle messages'
+   for (const r of rows) cancel(r, reason)
+   continue
+  }
   for (const rule of RULES) {
    if (!isStay && !['payment', 'identity', 'signature'].includes(rule)) continue
    const set = lifecycleHome(c.data, b.propertyId).schedule[rule], row = rows.find(r => r.rule === rule)
@@ -48,7 +52,7 @@ export async function synchronizeMessages(c: Context) {
  schedule(c, await stays(c.db))
  for(const row of c.data.scheduled.filter(r=>r.status==='sent'||r.status==='suppressed')){
   const b=c.data.bookings.find(b=>b.id===row.bookingId)
-  if(!b||b.restorePaused||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b)||moveInMessagePaused(c.data,b,row.rule))continue
+  if(!b||b.restorePaused||b.moveInMessagingPaused||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b)||moveInMessagePaused(c.data,b,row.rule))continue
   const set=lifecycleHome(c.data,b.propertyId).schedule[row.rule];if(!set.enabled)continue
   const t=times(c,b),event=['confirmation','payment','signature','identity'].includes(row.rule)
   const base=event?Date.parse(b.approvedAt):['review','repeat','checkout'].includes(row.rule)?t.checkout:t.checkin

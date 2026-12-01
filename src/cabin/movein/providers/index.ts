@@ -6,7 +6,7 @@ import type { NativeHome, NativeStay, Normalized, Provider, Table, Upload } from
 export type { Location, Normalized, Provider, Refusal, SourceBalance, SourceGuest, SourceHome, SourceStay, Upload } from './types'
 
 export function normalizeProvider(provider: unknown, files: unknown, asOf: unknown): Normalized {
-  if (provider !== 'guesty' && provider !== 'hostaway' && provider !== 'ownerrez' && provider !== 'hospitable' && provider !== 'lodgify') throw new Error('Choose a supported property manager')
+  if (provider !== 'guesty' && provider !== 'hostaway' && provider !== 'ownerrez' && provider !== 'hospitable' && provider !== 'lodgify' && provider !== 'uplisting') throw new Error('Choose a supported property manager')
   if (typeof asOf !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(asOf) || !date(asOf)) throw new Error('Cutover date must be a valid YYYY-MM-DD date')
   if (!Array.isArray(files) || !files.length || files.length > 20) throw new Error('Upload 1 to 20 CSV files')
   const uploads: Upload[] = files.map(file => {
@@ -30,7 +30,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     try {
       const native = nativeRows(provider, table)
       nativeHomes.push(...native.homes); nativeStays.push(...native.stays)
-      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns, ...(native.unmapped?.length ? { unmapped: native.unmapped } : {}), ...(native.fields ? { fields: native.fields } : {}) })
+      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns, ...(native.unmapped?.length ? { unmapped: native.unmapped } : {}), ...(native.unmappedColumns?.length ? { unmappedColumns: native.unmappedColumns } : {}), ...(native.fields ? { fields: native.fields } : {}) })
       if (native.omittedColumns?.length) out.warnings.push(`Populated columns skipped in ${table.name}: ${native.omittedColumns.join(', ')}.`)
     } catch (error) { out.refusals.push({ file: table.name, row: 1, kind: 'file', reason: error instanceof Error ? error.message : 'Unrecognized report' }) }
   }
@@ -45,7 +45,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     sourceHomes.set(home.id, home)
   }
   for (const stay of nativeStays) {
-    if (provider === 'lodgify' && stay.error) continue
+    if ((provider === 'lodgify' || provider === 'uplisting') && stay.error) continue
     if (!stay.listingId) {
       const matches = named.get(stay.listingName) || []
       if (matches.length === 1) stay.listingId = matches[0]
@@ -61,6 +61,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   if (out.homes.length > 100 || sourceHomes.size > 100) throw new Error('Initial move-in supports at most 100 homes')
   out.balances = supplemental.balances
   const usedSupplements = new Set<string>()
+  const uplistingBookingIds = new Set<string>()
   for (const stay of nativeStays) {
     out.sourceTotals.reservations++
     const extra = supplemental.reservations.get(stay.id)
@@ -78,6 +79,11 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     const normalizedStatus = status(sourceStatus), normalizedChannel = channel(sourceChannel)
     const start = date(stay.start), end = date(stay.end)
     if (normalizedStatus === 'confirmed' && start && end && end > start) out.sourceTotals.futureNights += nights(start, end, asOf)
+    // A later copy cannot replace an earlier Uplisting row that fails validation.
+    if (provider === 'uplisting' && stay.id) {
+      if (uplistingBookingIds.has(stay.id)) { refuse(stay, 'reservation', 'Duplicate source reservation ID. Correct competing rows at the source and preview again.'); continue }
+      uplistingBookingIds.add(stay.id)
+    }
     if (stay.error) { refuse(stay, 'reservation', stay.error); continue }
     if (!stay.id || stay.id.length > 100 || stay.listingId.length > 100) { refuse(stay, 'reservation', 'Reservation and listing IDs must be nonempty and at most 100 characters'); continue }
     if (!start || !end || end <= start) { refuse(stay, 'reservation', 'Stay dates must be valid YYYY-MM-DD or US MM/DD/YYYY dates, with departure after arrival'); continue }
@@ -95,6 +101,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     out.guests.push({ externalId: guestId, name: stay.guestName, email: stay.email, phone: stay.phone, location: stay.location })
     const channelRef = stay.channelRef || value(r, 'Channel reference'), icalUid = value(r, 'iCal UID')
     out.stays.push({ externalId: stay.id, listingId: stay.listingId, guestId, start, end, channel: normalizedChannel, status: normalizedStatus,
+      ...(stay.arrivalTime ? { arrivalTime: stay.arrivalTime } : {}), ...(stay.departureTime ? { departureTime: stay.departureTime } : {}),
       ...(channelRef ? { channelRef } : {}), ...(icalUid ? { icalUid } : {}), location: stay.location })
   }
   for (const [id, row] of supplemental.reservations) if (!usedSupplements.has(id)) out.refusals.push({ ...row.location, kind: 'reservation', externalId: id, reason: 'Supplemental Reservation ID has no matching native report row' })
@@ -111,5 +118,6 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     out.warnings.push('Hospitable excludes muted properties and may filter out cancellations. Check the export settings and compare the reservation count before cutover.')
     out.warnings.push('Automatic guest messages for these homes start disabled. Verify each home’s time zone and arrival and departure times, then turn off Hospitable messages before enabling schedules in Cabin’s Inbox.')
   }
+  if (provider === 'uplisting') out.warnings.push('Cabin saves the reviewed plan. Keep the original Uplisting CSV for any columns shown as excluded. Automatic guest messages for imported stays start paused.')
   return out
 }

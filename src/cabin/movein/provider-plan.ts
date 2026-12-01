@@ -34,12 +34,13 @@ export async function providerPlan(db:D1Database,input:Record<string,unknown>):P
  const stays=[] as Normalized['stays'],ids=new Set<string>()
  const importedIds=await importedReservationIds(db,plan.provider,data.bookings)
  for(const stay of plan.stays){
+  if(ids.has(stay.externalId)){refuse('reservation',stay.externalId,'Duplicate source reservation ID.',stay.location);continue}
+  // Check the source identity first so a later row cannot inherit the guest of a refused duplicate.
+  ids.add(stay.externalId)
   if(!homes.some(h=>h.externalId===stay.listingId)){refuse('reservation',stay.externalId,`Listing ${stay.listingId} was refused or is missing.`,stay.location);continue}
   const guest=plan.guests.find(g=>g.externalId===stay.guestId&&g.location?.file===stay.location?.file&&g.location?.row===stay.location?.row)
   if(!guest){refuse('reservation',stay.externalId,`Guest ${stay.guestId} was refused or is missing.`,stay.location);continue}
   if(importedIds.has(stay.externalId)){refuse('reservation',stay.externalId,'This provider reservation already exists in Cabin. Reconcile the listing change before importing it again.',stay.location);continue}
-  if(ids.has(stay.externalId)){refuse('reservation',stay.externalId,'Duplicate source reservation ID.',stay.location);continue}
-  ids.add(stay.externalId)
   const hit=stay.status==='confirmed'&&stays.find(s=>s.listingId===stay.listingId&&s.status==='confirmed'&&overlaps(s,stay))
   if(hit){refuse('reservation',stay.externalId,`Overlaps reservation ${hit.externalId}. Resolve this at the source before switching.`,stay.location);continue}
   stays.push(stay)

@@ -2,10 +2,12 @@ import { key } from './csv'
 import { lodgifyRows } from './lodgify'
 import { hospitableRows } from './hospitable'
 import type { FieldMapping, NativeHome, NativeStay, Provider, Row, Table, UnmappedColumn } from './types'
+import { uplistingRows } from './uplisting'
 
-export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string; omittedColumns?: string[]; fields?: FieldMapping[]; unmapped?: UnmappedColumn[] } {
+export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string; omittedColumns?: string[]; fields?: FieldMapping[]; unmapped?: UnmappedColumn[]; unmappedColumns?: string[] } {
   if (provider === 'lodgify') return lodgifyRows(table)
   if (provider === 'hospitable') return hospitableRows(table)
+  if (provider === 'uplisting') return uplistingRows(table)
   const columns = table.columns.map(key)
   const has = (...names: string[]) => names.every(name => columns.includes(key(name)))
   const omitted = new Set<string>()
