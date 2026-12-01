@@ -46,7 +46,7 @@ The table tracks **29 partial and 25 missing** target or push-further clauses, i
 | FIN-006 | partial | Native source-backed trust-bank model and reconciliation exist. Actual distributions and returned ACH need selected licensed US partner approval, authorized funded trust accounts, verified payees and execution authority; the owner-only unexecuted planning boundary awaits ct. |
 | FIN-007 | done | Closed 26 October: native authorized QBO month, refund, expense, exact totals, repeat and external-edit handling proved by `tests/qbo-sandbox.mjs` and `evidence/fin-007-qbo-sandbox-2026-10-26.json`. |
 | FIN-008 | partial | Authorized statutory filing/remittance partner; nonmonthly periods, taxable-base differences and jurisdiction/rate lookup. |
-| FIN-009 | missing | Authorized US tax-reporting partner/account, taxpayer identity custody, filing/correction acceptance. |
+| FIN-009 | partial | Authorized US tax-reporting partner/account, taxpayer identity custody, filing/correction acceptance and recipient delivery. |
 | REPORT-001 | missing | Source-linked operational/revenue/owner report implementation, complete exports and scale proof. |
 | REPORT-002 | missing | Saved report definitions, authorized recipients, durable schedules and received delivery. |
 | API-001 | partial | Scoped app grants, documented booking/finance API, signed event webhooks and Zapier integration. |

@@ -273,6 +273,12 @@
     },
     {
       "binding": "DB",
+      "name": "0070_1099_workpapers.sql",
+      "sha256": "1a8bed585dbde37a18ecdf4464e9b56d3fdb3d7e85ff0f5b5207a6646fa2394e",
+      "sql": "CREATE TABLE cb_1099_payments (\n id TEXT PRIMARY KEY, paid_on TEXT NOT NULL, evidence_key TEXT NOT NULL UNIQUE,\n data TEXT NOT NULL CHECK(json_valid(data))\n);\nCREATE INDEX cb_1099_payments_by_date ON cb_1099_payments(paid_on,id);\n\nCREATE TABLE cb_1099_reviews (\n source_id TEXT PRIMARY KEY, tax_year TEXT NOT NULL, data TEXT NOT NULL CHECK(json_valid(data))\n);\nCREATE INDEX cb_1099_reviews_by_year ON cb_1099_reviews(tax_year);\n\nCREATE TABLE cb_1099_exports (\n id TEXT PRIMARY KEY, tax_year TEXT NOT NULL, digest TEXT NOT NULL, frozen_at TEXT NOT NULL,\n frozen_by TEXT NOT NULL, csv TEXT NOT NULL, UNIQUE(tax_year,digest)\n);\nCREATE TRIGGER cb_1099_export_no_update BEFORE UPDATE ON cb_1099_exports\n BEGIN SELECT RAISE(ABORT,'Frozen accountant CSVs are immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0070_inbox_attachments.sql",
       "sha256": "996d6b64700e64afd601e7e45f8c374c494ff40045153436a7a2deea24525024",
       "sql": "CREATE TABLE cb_message_attachments (\n id TEXT PRIMARY KEY,\n message_id TEXT NOT NULL REFERENCES cb_records(id) ON DELETE CASCADE,\n sha256 TEXT NOT NULL,\n bytes BLOB NOT NULL\n);\nCREATE INDEX cb_message_attachments_message ON cb_message_attachments(message_id);\n"

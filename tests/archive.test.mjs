@@ -59,6 +59,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(packet.value.dueAt,'2026-01-14T18:45:00.000Z')
     assert.equal(packet.value.packet.turnovers[0].photos[0].base64,(await readFile('tests/fixtures/checklist.png')).toString('base64'))
     const proof=await populateArchive(h,p,cleaner)
+    const payment=await h.cmd('tax.workpaper.payment',{legalEntity:'Archive host',payeeName:'Private workpaper contractor',
+      payeeReference:'PRIVATE-WORKPAPER-VENDOR',reference:'PRIVATE-WORKPAPER-EVIDENCE',paidOn:'2025-12-30',amount:'42.50',confirm:'yes'})
+    await h.cmd('tax.workpaper.review',{year:'2025',sourceId:payment.id,classification:'compensation'})
+    const workpapers=await h.send('/app/workpapers?year=2025',undefined,h.owner)
+    const digest=workpapers.text.match(/name="digest" value="([a-f0-9]{64})"/)?.[1]
+    assert.ok(digest, 'completed workpaper is ready to freeze')
+    await h.cmd('tax.workpaper.freeze',{year:'2025',digest,confirm:'yes'})
     const reviewAddress = 'review-guest@stay.example', day = n => homeDay(n, 'America/New_York')
     const feedbackStay = await h.cmd('reservation.request', { propertyId: p.id, channel: 'direct', guestName: 'Review Guest', guestEmail: reviewAddress, start: day(-3), end: day(-2) })
     const mails = (await h.db.prepare('SELECT message FROM rer_mail_development_outbox').all()).results.map(row => JSON.parse(row.message))
@@ -110,6 +117,9 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await command(source,['export','--output',old])
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     assert.ok(!bytes.includes(apiKey.token)&&!bytes.includes(apiHash)&&!bytes.includes('Archive credential excluded'),'reservation credentials are excluded')
+    assert.doesNotMatch(bytes,/Private workpaper contractor|PRIVATE-WORKPAPER-VENDOR|PRIVATE-WORKPAPER-EVIDENCE/)
+    const manifest=JSON.parse(bytes.split('\n',1)[0])
+    for(const table of ['cb_1099_payments','cb_1099_reviews','cb_1099_exports'])assert.ok(manifest.excludedTables.includes(table),table)
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
     let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}})

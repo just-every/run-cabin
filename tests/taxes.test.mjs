@@ -1,6 +1,171 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {run} from './harness.mjs'
+
+test('FIN-009: year-end workpapers reconcile paid evidence, freeze exact reviews and restrict payee access',()=>run(async h=>{
+ const page='/app/workpapers?year=2026',prefix='tax.workpaper.'
+ const cleaner=await h.person('WorkpaperCleaner')
+ const home=await h.cmd('property.save',{name:'Workpaper Cabin',ownerName:'Synthetic Owner Payee',ownerEmail:'workpaper-owner@stay.example',commissionBps:2000})
+ const legalEntity='Cabin Workpaper LLC'
+ await h.cmd('ledger.configure',{propertyId:home.id,legalEntity})
+ const stay=await h.cmd('reservation.request',{propertyId:home.id,channel:'direct',start:'2026-12-25',end:'2026-12-27',guestName:'Synthetic Stay'})
+ const post=(sourceId,amountCents,effectiveDate,operation='distribution')=>h.cmd('ledger.post',{
+  propertyId:home.id,bookingId:stay.bookingId,sourceRevision:'statement-1',sourceId,amountCents,effectiveDate,operation,
+ })
+ const ownerPayment=await post('OWNER-BANK-1',127500,'2026-12-26')
+ const mistaken=await post('OWNER-BANK-VOID',2500,'2026-12-27')
+ const reversal=await h.cmd('ledger.reverse',{id:mistaken.id,effectiveDate:'2026-12-28'})
+ await post('NEXT-YEAR-BANK',20000,'2027-01-01')
+ await post('OTHER-CASH-POSTING',10000,'2026-12-26','payment')
+ await h.cmd('property.save',{...home,ownerName:'Successor Owner',ownerEmail:'successor@stay.example'})
+
+ // Approval creates a real owner expense. There is no evidence of contractor payment.
+ let task=await h.cmd('task.raise',{propertyId:home.id,title:'Unpaid repair',assigneeId:cleaner.id})
+ const act=async(name,input={},cookie=h.owner)=>{task=await h.cmd(name,{id:task.id,revision:task.revision,...input},cookie)}
+ const photos=[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}]
+ await act('work.accept',{},cleaner.cookie)
+ await act('work.quote',{description:'Synthetic repair quote',amountCents:49000,photos},cleaner.cookie)
+ await act('work.approveQuote',{approveOverLimit:true})
+ await act('work.invoice',{reference:'UNPAID-INVOICE-4',amountCents:49000,photos},cleaner.cookie)
+ await act('work.approveInvoice',{approveOverLimit:true})
+ assert.ok(task.work.invoice.approved)
+ assert.ok((await h.state()).workExpenses.some(e=>e.taskId===task.id&&e.amountCents===49000))
+
+ const actions=['tax.workpaper.read','tax.workpaper.payment','tax.workpaper.review','tax.workpaper.freeze']
+ const accountant=async (label,propertyIds,granted=actions)=>{
+  const member=await h.cmd('member.save',{name:label,email:label+'@stay.example',pmsRole:'accountant',active:true,propertyIds,actions:granted})
+  await h.cmd('member.invite',{id:member.id})
+  return {...member,cookie:await h.signIn(member.email)}
+ }
+ const company=await accountant('company-accountant',['*']),limited=await accountant('limited-accountant',[home.id])
+ const readOnly=await accountant('view-accountant',['*'],['tax.workpaper.read'])
+ const legacy=await h.person('LegacyManager','manager')
+ const get=(path=page,cookie=company.cookie)=>h.send(path,undefined,cookie)
+ const command=(name,input,status=200,cookie=company.cookie)=>h.cmd(prefix+name,input,cookie,status)
+ const formPost=async (name,input,cookie=company.cookie)=>{
+  const response=await fetch(h.origin+'/app/action?name='+prefix+name+'&returnTo='+encodeURIComponent(page),{
+   method:'POST',headers:{origin:h.origin,cookie},body:new URLSearchParams(input),redirect:'manual',
+  })
+  return {status:response.status,location:response.headers.get('location'),text:await response.text()}
+ }
+ const payment={legalEntity,payeeName:'Private Synthetic Contractor',payeeReference:'VENDOR-42',
+  reference:'CONTRACTOR-BANK-2',paidOn:'2026-12-22',amount:'650.25',confirm:'yes'}
+ await command('payment',{...payment,confirm:''},400)
+ const invalid=await formPost('payment',{...payment,amount:'650.255'})
+ assert.match(invalid.text,/role="alert"/)
+ assert.match(invalid.text,/name="amount" type="text" value="650\.255"/)
+ assert.match(invalid.text,/name="payeeName" type="text" value="Private Synthetic Contractor"/)
+ const posted=await formPost('payment',payment)
+ assert.equal(posted.status,303,posted.text)
+ assert.equal(posted.location,page)
+ const contractor=await command('payment',payment) // A retry returns the original record.
+ await command('payment',{...payment,amount:'650.26'},409)
+ const excluded=await command('payment',{...payment,reference:'CONTRACTOR-BANK-3',amount:'80.00'})
+ const reviewPage=await get()
+ assert.equal(reviewPage.status,200,reviewPage.text)
+ assert.match(reviewPage.text,/Synthetic Owner Payee/)
+ assert.match(reviewPage.text,/Private Synthetic Contractor/)
+ assert.match(reviewPage.text,/5 to review/)
+ assert.doesNotMatch(reviewPage.text,/UNPAID-INVOICE-4|NEXT-YEAR-BANK|OTHER-CASH-POSTING|Freeze accountant CSV/)
+ const review=(id,classification,extra={},status=200)=>command('review',{
+  year:'2026',sourceId:id,classification,payeeName:'Synthetic Owner Payee',...extra,
+ },status)
+ for(const source of [ownerPayment,mistaken])await review(source.id,'rents')
+ const reversalReview=await review(reversal.id,'rents')
+ const contractorReview=await review(contractor.id,'compensation')
+ await review(excluded.id,'excluded',{},400)
+ const excludedReview=await review(excluded.id,'excluded',{reason:'Documented expense reimbursement'})
+ assert.match((await command('freeze',{year:'2026',digest:'unavailable',confirm:'yes'},409)).error,/calendar year ends/)
+ await h.restart({now:'2027-01-02T12:00:00Z'})
+ const landing=await get('/app',readOnly.cookie)
+ assert.equal(landing.headers.get('location'),'/app/workpapers')
+ const readOnlyPage=await get(landing.headers.get('location'),readOnly.cookie)
+ assert.match(readOnlyPage.text,/2026 payment review/)
+ assert.doesNotMatch(readOnlyPage.text,/Record verified payment|Update review|Freeze accountant CSV/)
+ await command('payment',payment,403,readOnly.cookie)
+
+ const currentDigest=async()=> {
+  const response=await get()
+  assert.equal(response.status,200,response.text)
+  assert.match(response.text,/Reportable \$1,925\.25 · Excluded \$80\.00 · 0 to review/)
+  const digest=response.text.match(/name="digest" value="([a-f0-9]{64})"/)?.[1]
+  assert.ok(digest,'the review page has an exact freeze token')
+  return digest
+ }
+ const stale=await currentDigest()
+ const cleanReview=(await get()).text
+ assert.match(cleanReview,/option value="compensation" selected/)
+ const wrong=await review(reversal.id,'excluded',{
+  revision:reversalReview.revision,reason:'Misclassified reversal',
+ })
+ const conflict=await get()
+ assert.match(conflict.text,/Reversal review differs/)
+ assert.doesNotMatch(conflict.text,/Freeze accountant CSV/)
+ assert.match((await command('freeze',{year:'2026',digest:stale,confirm:'yes'},409)).error,/same-year reversal/)
+ await review(reversal.id,'rents',{revision:wrong.revision})
+ await review(contractor.id,'compensation',{revision:contractorReview.revision})
+ await review(contractor.id,'other',{revision:contractorReview.revision},409)
+ await command('freeze',{year:'2026',digest:stale,confirm:'yes'},409)
+ const digest=await currentDigest()
+ const frozen=await formPost('freeze',{year:'2026',digest,confirm:'yes'})
+ assert.equal(frozen.status,303,frozen.text)
+ const frozenPage=await get(frozen.location)
+ const path=frozenPage.text.match(/href="(\/api\/cabin\/workpapers\/[^"]+\.csv)"/)?.[1]
+ assert.ok(path,'the frozen page links to its accountant CSV')
+ const downloaded=await get(path)
+ assert.equal(downloaded.status,200,downloaded.text)
+ assert.match(downloaded.headers.get('content-disposition'),/attachment; filename="cabin-1099-2026-/)
+ assert.equal(downloaded.headers.get('cache-control'),'no-store')
+ const [columns,...lines]=downloaded.text.trimEnd().split('\r\n').map(line=>line.slice(1,-1).split('","'))
+ const records=lines.map(line=>Object.fromEntries(columns.map((key,i)=>[key,line[i]])))
+ const sum=(rows,col)=>rows.reduce((n,row)=>n+Number(row[col]),0)
+ const owners=records.filter(row=>row['Payee type']==='owner'),vendors=records.filter(row=>row['Payee type']==='contractor')
+ const cashOut=[ownerPayment,mistaken,reversal].flatMap(j=>j.lines.filter(l=>l.account==='cash'))
+  .reduce((n,l)=>n+l.creditCents-l.debitCents,0)
+ assert.equal(owners.length,3)
+ assert.equal(sum(owners,'Reportable USD cents'),cashOut)
+ assert.equal(owners.find(row=>row['Source ID']===reversal.id)['Reverses journal'],mistaken.id)
+ assert.equal(vendors.length,2)
+ assert.equal(vendors.find(row=>row['Evidence reference']===payment.reference)['Reportable USD cents'],'65025')
+ assert.equal(vendors.find(row=>row['Evidence reference']===payment.reference)['Payment verified at'],'2026-12-28T12:00:00.000Z')
+ assert.ok(vendors.find(row=>row['Evidence reference']===payment.reference)['Payment verified by'])
+ assert.equal(vendors.find(row=>row['Classification']==='Excluded')['Exclusion reason'],'Documented expense reimbursement')
+ assert.equal(sum(vendors,'Evidence USD cents'),73025)
+ assert.equal(sum(vendors,'Reportable USD cents'),65025)
+ assert.equal(sum(records,'Reportable USD cents'),192525)
+ assert.doesNotMatch(downloaded.text,/UNPAID-INVOICE-4|NEXT-YEAR-BANK|OTHER-CASH-POSTING/)
+ const repeat=await command('freeze',{year:'2026',digest,confirm:'yes'})
+ assert.ok(path.endsWith(repeat.id+'.csv'))
+
+ const revised=await review(excluded.id,'compensation',{revision:excludedReview.revision})
+ assert.equal(revised.id,excluded.id)
+ await h.restart()
+ assert.equal((await get(path)).text,downloaded.text,'review edits and restart preserve the frozen bytes')
+ for(const user of [cleaner,limited,legacy]){
+  for(const door of [page,path]){
+   const denied=await get(door,user.cookie)
+   assert.equal(denied.status,403)
+   assert.doesNotMatch(denied.text,/Private Synthetic Contractor|VENDOR-42|OWNER-BANK-1/)
+  }
+  assert.equal((await formPost('payment',payment,user.cookie)).status,403)
+  await command('payment',payment,403,user.cookie)
+  await command('review',{year:'2026',sourceId:contractor.id},403,user.cookie)
+  await command('freeze',{year:'2026',digest,confirm:'yes'},403,user.cookie)
+  const ordinary=JSON.stringify(await h.state(user.cookie))
+  assert.doesNotMatch(ordinary,/Private Synthetic Contractor|VENDOR-42|CONTRACTOR-BANK-2/)
+ }
+ await run(async other=>{
+  const pageResponse=await other.send(page,undefined,other.owner)
+  assert.equal(pageResponse.status,200)
+  assert.doesNotMatch(pageResponse.text,/Private Synthetic Contractor|VENDOR-42|OWNER-BANK-1/)
+  assert.equal((await other.send(path,undefined,other.owner)).status,404)
+ },{now:'2027-01-02T12:00:00Z'})
+ assert.doesNotMatch(JSON.stringify(await h.state()),/Private Synthetic Contractor|VENDOR-42|CONTRACTOR-BANK-2/)
+ assert.equal((await get(path,'')).status,401)
+ await h.cmd('member.save',{...company,active:false})
+ assert.equal((await get(path)).status,403)
+},{now:'2026-12-28T12:00:00Z'}))
 
 // Source corrections and tax payment journals belong to the October review fixture.
 test('monthly lodging tax keeps separate levies, source-recorded channel collection, exempt/refunded tax, exact reviews and external evidence',()=>run(async h=>{

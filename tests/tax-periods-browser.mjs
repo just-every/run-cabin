@@ -62,5 +62,49 @@ try{
   await phone.scrollIntoViewIfNeeded();await page.screenshot({path:`${directory}/phone-county-approved-390.png`,fullPage:true})
   const phoneDownload=page.waitForEvent('download');await phone.getByRole('link',{name:'Download exact review and evidence'}).click();await (await phoneDownload).path()
  }finally{await context.close()}
+ await workpaperBrowser()
 }finally{await h.close();await browser.close()}
 console.log('Quarterly tax native preparation, exact approval, separate levy export and phone smoke PASS')
+console.log('Year-end 1099 native payment, classification and frozen CSV at desktop and phone widths PASS')
+
+async function workpaperBrowser(){
+ const workpaper=await harness({assets:true,now:'2027-01-02T12:00:00Z'})
+ try{
+  for(const width of [1440,390]){
+   const context=await browser.newContext({viewport:{width,height:1000},acceptDownloads:true})
+   try{
+    const [name,value]=workpaper.owner.split('=');await context.addCookies([{name,value,url:workpaper.origin}])
+    const page=await context.newPage()
+    await page.goto(workpaper.origin+'/app/taxes')
+    const link=page.getByRole('link',{name:'1099 workpapers',exact:true})
+    if(width===390)await page.locator('.rail-menu').click()
+    await link.click()
+    await expect(page.getByRole('heading',{name:'2026 payment review'})).toBeVisible()
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Workpapers fit the viewport')
+    const vendor='Workpaper vendor '+width
+    const paymentForm=page.locator('form[action*="tax.workpaper.payment"]')
+    await expect(paymentForm).toBeVisible()
+    await paymentForm.getByLabel('Paying legal entity').fill('Cabin Accounting LLC')
+    await paymentForm.getByLabel('Contractor payee name').fill(vendor)
+    await paymentForm.getByLabel('Accounting vendor reference').fill('VENDOR-'+width)
+    await paymentForm.getByLabel('Payment date').fill('2026-12-20')
+    await paymentForm.getByLabel('Paid USD amount').fill('24.95')
+    await paymentForm.getByLabel('Bank or processor payment reference').fill('BANK-'+width)
+    await paymentForm.getByRole('checkbox').check()
+    await paymentForm.getByRole('button',{name:'Record verified payment'}).click()
+    const row=page.locator('details').filter({has:page.locator('summary').filter({hasText:vendor})})
+    await row.locator('summary').click()
+    await row.getByLabel('Classification').selectOption('compensation')
+    await row.getByRole('button',{name:'Save review'}).click()
+    await expect(row.locator('summary')).toContainText('1099-NEC')
+    const freeze=page.locator('form[action*="tax.workpaper.freeze"]')
+    await freeze.getByRole('checkbox').check()
+    await freeze.getByRole('button',{name:'Freeze accountant CSV'}).click()
+    const download=page.waitForEvent('download')
+    await page.getByRole('link',{name:'Download accountant CSV'}).first().click()
+    assert.match(await readFile(await (await download).path(),'utf8'),new RegExp('BANK-'+width))
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Frozen workpapers fit the viewport')
+   }finally{await context.close()}
+  }
+ }finally{await workpaper.close()}
+}

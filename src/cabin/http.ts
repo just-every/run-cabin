@@ -35,6 +35,8 @@ import { documentDownload } from './agreements/ui'
 import { agreementOf } from './agreements/records'
 import { taxCommand } from './taxes/commands'
 import { taxExport } from './taxes/export'
+import type { WorkpaperForm } from './taxes/workpapers-ui'
+import { canReadWorkpapers, downloadWorkpaper, readWorkpapers, requireWorkpapers, workpaperCommand, workpaperPage } from './taxes/workpapers'
 import { importHistory } from './audit/imports'
 import { history, exportHistory } from './audit/read'
 import { record } from './audit/write'
@@ -76,9 +78,10 @@ import { downloadMessageAttachment } from './inbox/attachments'
 import { smsResponse } from './inbox/sms'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
-const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/direct/rates','/app/books','/app/taxes','/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/listing-reviews','/app/recovery','/app/recovery/setup','/app/signin'])
+const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/direct/rates','/app/books','/app/taxes',workpaperPage,'/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/listing-reviews','/app/recovery','/app/recovery/setup','/app/signin'])
 const AGENT_COMMANDS=['calendar.prepare','turnover.prepare','statement.prepare']
 async function execute(request:Request,env:Bindings,who:Actor,name:string,input:Record<string,unknown>){
+ if(name.startsWith('tax.workpaper.'))return workpaperCommand(env.DB,who,name,input)
  if(name==='rentalOwner.perform')name='rentalOwner.'+String(input.action??'')
  await commandScope(env.DB,who,name,input)
  if(name.startsWith('rentalOwner.'))return ownerAction(env,who.email,name.slice('rentalOwner.'.length),input,who)
@@ -249,6 +252,14 @@ async function renderListings(env: Bindings, actor: Actor, home: string | null, 
  const listingReview = await listingPage(env.DB, actor, home)
  return renderApp(await snapshot(env, actor), '/app/listing-reviews', { ...notice, listingReview })
 }
+async function renderWorkpapers(env:Bindings,who:Actor,params:URLSearchParams,error?:string,workpaperForm?:WorkpaperForm){
+ requireWorkpapers(who)
+ await assertLive(env.DB,who)
+ const data=await load(env.DB)
+ const workpapers=await readWorkpapers(env.DB,who,params.get('year'),data)
+ const state=await snapshot(env,who,{data,balanceBookingIds:[]})
+ return renderApp(state,workpaperPage,{workpapers,error,workpaperForm})
+}
 export async function cabinResponse(request:Request,original:Bindings):Promise<Response|null>{
  const url=new URL(request.url),path=url.pathname
  if(path.startsWith('/offers/'))return promotionGuestResponse(request,runtimeBindings(original))
@@ -260,7 +271,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  if(path.startsWith('/stay-feedback/'))return stayFeedbackResponse(request,runtimeBindings(original))
  if(path==='/inbound/sms')return smsResponse(request,runtimeBindings(original))
  if(!path.startsWith('/api/cabin/')&&path!=='/app'&&!path.startsWith('/app/'))return null
- const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',returnParams=new URLSearchParams(returnQuery),thread=returnParams.get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,chargebackForm:ChargebackForm|undefined
+ const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',returnParams=new URLSearchParams(returnQuery),thread=returnParams.get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,chargebackForm:ChargebackForm|undefined,workpaperForm:WorkpaperForm|undefined
  try{
   need(url.origin===env.AUTH_ORIGIN&&(!request.headers.has('host')||request.headers.get('host')===url.host),'Wrong application origin',403)
   need(request.method==='GET'||request.method==='POST','Method not allowed',405)
@@ -275,7 +286,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(request.method==='POST'&&!isAgent)need(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Cross-site request refused',403)
   who=await principal(request,env,isAgent)
   if((path==='/app'||path==='/app/rental-owner'||path.startsWith('/app/rental-owner/'))&&who.scope?.pmsRole==='rental_owner')return rentalOwnerResponse(request,env,who)
-  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements'],['reservations:read','reservations'],['listing:read','listing-reviews']].find(([action])=>hasAction(who!,action));if(first)return new Response(null,{status:303,headers:{...headers,location:'/app/'+first[1]}})}
+  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements'],['reservations:read','reservations'],['listing:read','listing-reviews']].find(([action])=>hasAction(who!,action));if(first||canReadWorkpapers(who))return new Response(null,{status:303,headers:{...headers,location:first?'/app/'+first[1]:workpaperPage}})}
   if(path==='/api/cabin/qbo/callback'&&request.method==='GET'){await qboCallback(env,who,url);return new Response(null,{status:303,headers:{...headers,location:'/app/books'}})}
   if(path==='/api/cabin/qbo/state'&&request.method==='GET'){await import('./finance/qbo/store').then(m=>m.requireOwner(env.DB,who!));return json(await qboState(env,who))}
   if(request.method==='GET'){
@@ -291,6 +302,12 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
     const [,propertyId,revision,photoId]=listingImage
     const image=await listingPhoto(env.DB,who,propertyId,revision,photoId)
     return new Response(image.bytes,{headers:{...headers,'content-type':image.mimeType,'content-security-policy':"default-src 'none'; sandbox"}})
+   }
+   if(path===workpaperPage)return await renderWorkpapers(env,who,url.searchParams)
+   const workpaper=path.match(/^\/api\/cabin\/workpapers\/([\w-]+)\.csv$/)
+   if(workpaper){
+    const file=await downloadWorkpaper(env.DB,who,workpaper[1])
+    return new Response(file.csv,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="cabin-1099-${file.year}-${workpaper[1]}.csv"`}})
    }
    await readScope(env.DB,who,url)
    if(who.role==='owner'&&!who.isAgent&&(path==='/app/channels'||path==='/api/cabin/state'))await sweepClosureExceptions(env.DB)
@@ -339,12 +356,15 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    return renderApp(await snapshot(env,who),'/app/questions',{questionAnswer:answer})
   }else if(path==='/app/action'){
    const input=await inputBody(request),name=url.searchParams.get('name')??''
+   if(name.startsWith('tax.workpaper.'))workpaperForm={name,input}
    if(name.startsWith('direct.chargeback.'))chargebackForm={name,input}
    const result=await execute(request,env,who,name,input)
    if(name==='import.provider.columns')return json(result)
+   if(name.startsWith('tax.workpaper.'))return new Response(null,{status:303,headers:{...headers,location:workpaperPage+'?year='+encodeURIComponent((result as {year:string}).year)}})
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
+   if(back===workpaperPage)return await renderWorkpapers(env,who,new URLSearchParams(returnQuery))
    if(back==='/app/listing-reviews'){
     const message=name==='listing.approve'?'Listing preview approved. The channel updates are ready to download.':name==='listing.override'?'Channel description saved.':''
     return await renderListings(env,who,new URLSearchParams(returnQuery).get('home'),{message})
@@ -367,9 +387,11 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  }catch(error){
   const status=Number((error as any)?.status)||500,message=(error as any)?.status?(error as Error).message:'Could not complete this request. Refresh and try again.'
   if(who&&request.method==='POST'){try{await assertLive(env.DB,who);await record(env.DB,who,'command.denied',{result:status===403?'denied':'refused'})}catch{}}
+  if(path==='/app/action'&&status===403&&url.searchParams.get('name')?.startsWith('tax.workpaper.'))return json({error:message},403)
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
   if(path==='/app/action'&&who&&back==='/app/listing-reviews'){try{return await renderListings(env,who,new URLSearchParams(returnQuery).get('home'),{error:message})}catch{/* Recheck authority rather than return a stale form. */}}
   if(path==='/app/action'&&who&&back!=='/app/listing-reviews'&&url.searchParams.get('name')!=='import.provider.columns'){try{
+   if(back===workpaperPage)return await renderWorkpapers(env,who,returnParams,message,status===400?workpaperForm:undefined)
    const reservation=returnParams.get('reservation')
    if(back==='/app/direct'&&reservation)return await reservationPayments(env,who,reservation,{error:message,status:chargebackForm?status:undefined,chargebackForm:status===400||status===409?chargebackForm:undefined})
    return await renderCabinApp(env,await snapshot(env,who,undefined,back==='/app/direct'),back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}

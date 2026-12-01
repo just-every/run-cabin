@@ -395,3 +395,11 @@ Evidence: `src/cabin/listings/review.ts`; `src/cabin/ui/channels.ts`; `tests/lis
 
 Remaining: Managers review property and booking-site content, preserve channel description overrides, and approve current revisions for per-channel JSON downloads using only selected gallery photos. The archive round trip retains the approved update and original photo bytes, and property erasure removes its listing review records. Live OTA publishing, supported fee mapping, provider acceptance and rejections, and approved Google Vacation Rentals connectivity and referrals remain open.
 <!-- contract-status:SYNC-005:end -->
+
+<!-- contract-status:FIN-009:start -->
+FIN-009 · US owner and contractor tax reporting · partial.
+
+Evidence: `src/cabin/taxes/workpapers.ts`; `src/cabin/taxes/workpapers-ui.ts`; `migrations/core/0070_1099_workpapers.sql`; `tests/taxes.test.mjs`; `tests/tax-periods-browser.mjs`. Explicit whole-portfolio grants guard the year-end review and accountant CSV. Paid evidence reconciles to export totals, unpaid invoices stay outside the workpaper, same-year reversals must match the original review, and frozen CSVs retain their exact bytes. The synthetic journey exercises desktop and phone, rejects cleaner and property-limited access, and checks isolation between installations. `docs/portable-records.md` documents workpaper data omitted from ordinary archives.
+
+Remaining: Restricted W-9 and tax ID custody, authorized partner submission, acceptance and rejection, filing corrections, and recipient delivery remain open.
+<!-- contract-status:FIN-009:end -->

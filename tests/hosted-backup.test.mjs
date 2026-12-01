@@ -48,7 +48,11 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
     source.exec(insert('cb_archive_extra', { id: 1, bytes }))
     source.exec(insert('cb_events', { id: 'event', actor_id: 'operator', actor_role: 'owner', action: 'completed', entity_id: 'turnover', at: '2026-01-01' }))
     source.exec(insert('cb_ledger_journals', { id: 'journal', source_key: 'receipt', property_id: 'home', booking_id: 'charge', owner_key: 'owner', legal_entity: 'Host', effective_date: '2026-01-01', posted_at: '2026-01-01', actor_id: 'operator', source_type: 'receipt', source_id: 'receipt', source_revision: 'original', reversal_of: null, data: JSON.stringify({ lines: [{ debitCents: 100, creditCents: 0 }, { debitCents: 0, creditCents: 100 }] }) }))
+    source.exec(insert('cb_1099_payments', { id: 'contractor-payment', paid_on: '2026-01-01', evidence_key: 'private-payment-key', data: JSON.stringify({ payeeName: 'Private contractor' }) }))
+    source.exec(insert('cb_1099_reviews', { source_id: 'contractor-payment', tax_year: '2026', data: JSON.stringify({ reason: 'Private workpaper review' }) }))
+    source.exec(insert('cb_1099_exports', { id: 'workpaper', tax_year: '2026', digest: 'workpaper-digest', frozen_at: '2027-01-01', frozen_by: 'operator', csv: 'Private accountant CSV' }))
     const backup = await sanitizeDump(dump(source))
+    assert.doesNotMatch(backup.text, /Private contractor|Private workpaper review|Private accountant CSV/)
     archive = await openBackup(backup.text)
     assert.equal(readRows(archive, 'oa_sessions').length, 0)
     assert.equal(readRows(archive, 'cb_reservation_api_credentials').length, 0)
@@ -80,6 +84,10 @@ test('hosted SQL format preserves evidence and identities, retires work, and gua
     assert.equal(readRows(target, 'oa_sessions').length, 0)
     assert.equal(readRows(target, 'cb_reservation_api_credentials').length, 0)
     assert.deepEqual(JSON.parse(target.prepare("SELECT data FROM cb_records WHERE kind='reservationApiReceipts'").get().data), receipt)
+    for (const table of ['cb_1099_payments', 'cb_1099_reviews', 'cb_1099_exports']) {
+      assert.deepEqual(readRows(archive, table), [])
+      assert.deepEqual(readRows(target, table), [])
+    }
     assert.throws(() => restorePlan(archive, target, seeded), /empty product data/)
     assert.throws(() => target.exec("DELETE FROM cb_events"), /permanent/)
     await assert.rejects(openBackup(backup.text.replace('PRAGMA', 'PRAGMX')), /checksum/)

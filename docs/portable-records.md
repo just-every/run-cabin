@@ -50,6 +50,12 @@ recreated before further application or reversal. Historical message bodies lose
 signed contractual text is preserved and checked against its original digest.
 Installation environment secrets are never part of the archive.
 
+Local archives and hosted backups omit 1099 contractor payment evidence,
+classification reviews and frozen accountant CSVs. The underlying owner
+distributions still travel with the trust ledger. Download completed workpaper
+CSVs from **1099 workpapers** and keep them with the restricted accounting
+records before moving or resetting an installation.
+
 ## Resume deliberately
 
 A restored copy starts with an installation review fence, all provider sharing
