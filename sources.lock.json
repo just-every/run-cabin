@@ -6432,7 +6432,7 @@
       "executable": false
     },
     "tests/hosted-backup.test.mjs": {
-      "sha256": "6299479e6a230e9aa0ee70f984102e41ac430f61ee4204b6a38f21e9710d2ef0",
+      "sha256": "5c43e5744335d532147970deba783205a1e5991d8e4787303ab948a6f51614b3",
       "executable": false
     },
     "tests/inbox.test.mjs": {
