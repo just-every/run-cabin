@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c7a0975b327a9b2dbcedfcfa1aea55c866135a81c95869e48063469ab1ee7f75",
+      "sha256": "180516d9f3353b6a42d5e7d83d5b603517c6e931bffd477ac609fcc79b1650dd",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "11b8c7b7a54db7fa69b8b0c2cd56e7533a6f054a808ac9cbbe4a973d24af00ef",
+      "sha256": "c0a27fa698f5ba62dcbae5056b9bb5a251245b31143042924b4dd99340c149c6",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "c97fd4fd7a6aaa98d4a99295fa0ccee8e14a251b28bd15f391c5a7fb2febc7f8",
+      "sha256": "91282e8f8c65cacaacf9bf33ba1761edbb88076473c1441d9b3e68b780ef2027",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/day-board.md": {
-      "sha256": "669bad39cd6b43914520b9fa0397fe963afeda8be1636607702c3cfa80f368f3",
+      "sha256": "0b7741afd80e109f63d8c2f0eaa9de37ef9f78f4d78d9b37e6dc32504cbaeb41",
       "executable": false
     },
     "docs/direct-bookings.md": {
@@ -2104,7 +2104,7 @@
       "executable": false
     },
     "src/cabin/calendars.ts": {
-      "sha256": "5de604f620c138b140acc71aeece4474a511c6ee6df4801324042b456a6aaf38",
+      "sha256": "d3634c24aba596910131a3e92f4cf9f8029335af1bf8b41471105a2efb526f96",
       "executable": false
     },
     "src/cabin/capacity.ts": {
@@ -3052,7 +3052,7 @@
       "executable": false
     },
     "src/cabin/portal/stay.ts": {
-      "sha256": "fb5075d8ddae1ce22d531eb34cfd5fb82a4e96000c367231e3c12b15b9a76d1d",
+      "sha256": "b87173b7f8ea5ce9e8e5ff2c1c9e79c7f4813abf282509868fea5be879e100ed",
       "executable": false
     },
     "src/cabin/portal/types.ts": {
@@ -6180,7 +6180,7 @@
       "executable": false
     },
     "tests/archive-records.mjs": {
-      "sha256": "e83c0d3111d10e8e37822c1fd1c62038a3ecde15e801bb9b992ee76f2a2a9533",
+      "sha256": "1ddf68281debd3d68554f80caa921ab4b2a4799b3bb153c1797cb3aa622b0ba9",
       "executable": false
     },
     "tests/archive.test.mjs": {
@@ -6400,7 +6400,7 @@
       "executable": false
     },
     "tests/guest-portal.test.mjs": {
-      "sha256": "5365cc377548b4c367698beb20c67d37ba75acf34d57753cb7ca9ad8ffc72a87",
+      "sha256": "91a3a18d46583fe355de61b019b7fc685df7cb6af4cd66e4fd386c7ad2674e9c",
       "executable": false
     },
     "tests/guests.test.mjs": {
