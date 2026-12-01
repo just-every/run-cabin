@@ -20,6 +20,7 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};delete env.RER_LOCAL_OPERATION;delete env.RER_LOCAL_STATE_PATH
   await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env,maxBuffer:2e6})
   h=await quoteHarness({root:source});const {a,b}=await rooms(h,h.p);const quote=await issueQuote(h,h.input),path=await h.link(quote),identity={auth:h.auth,owner:h.owner}
+  const {guestName,email,expiresAt}=h.input
   const draft=await h.cmd('quote.prepare',{propertyId:h.p.id,start:quoteDay(25),end:quoteDay(28),guests:3})
   const {inquirySource,sourceInquiry}=await import('./inquiries-support.mjs'),inquiryDoor=await inquirySource(h,{cleaner:false,name:'ZZ synthetic lakeside cabin'})
   await inquiryDoor.settings();await inquiryDoor.read([sourceInquiry],'succeeded',null);await inquiryDoor.review((await h.state()).inquiries[0])
@@ -33,7 +34,7 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   const cookie=await h.signIn(h.auth.OWNER_EMAIL),saved=await h.state(cookie)
   assert.deepEqual(saved.propertyProfiles.find(p=>p.propertyId===saved.staffQuotes[0].propertyId).inventoryUnits,[a.id,b.id].sort());assert.equal(saved.staffQuotes.length,1);assert.equal(saved.staffQuotes[0].versions[0].price.totalCents,58300);assert.equal(saved.staffQuotes[0].versions[0].price.cancellationPolicy.retainedBps,5000)
   assert.deepEqual(saved.quoteDrafts,[draft],'every draft field survives the portable archive round trip')
-  await h.cmd('quote.issue',{draftId:draft.id,revision:draft.revision,guestName:h.input.guestName,email:h.input.email,expiresAt:h.input.expiresAt},cookie,409)
+  await h.cmd('quote.issue',{draftId:draft.id,revision:draft.revision,guestName,email,expiresAt},cookie,409)
   assert.equal((await h.send(path)).status,404,'old quote link cannot be accepted after restore');assert.equal(saved.bookings.filter(b=>b.status==='confirmed').length,0,'restored quote holds cannot block new inventory')
   const restoredInquiry=saved.inquiries.find(q=>q.id===inquiryProof.id)
   assert.equal(restoredInquiry.restorePaused,true);assert.equal(restoredInquiry.deadline,inquiryProof.deadline);assert.equal(restoredInquiry.quoteCents,58325)

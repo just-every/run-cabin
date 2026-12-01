@@ -6536,7 +6536,7 @@
       "executable": false
     },
     "tests/quotes-archive.test.mjs": {
-      "sha256": "bf6a80ad5b73fbcf4d29903d98fe2b75bca3456c59800afb470bab8a3f2882fa",
+      "sha256": "721175f40d6457fe36940b6559ebff2a735c4438379d1946b1b1f3bfa093870a",
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
