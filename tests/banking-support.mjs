@@ -63,9 +63,11 @@ export async function bankingJourney({act,screens,recorded=false}={}){
   const cleaner=await h.person('Taylor');assert.deepEqual((await h.state(cleaner.cookie)).trustBank.accounts,[])
   await h.cmd('bank.statement.import',statementInput,cleaner.cookie,403)
   if(recorded){
-   await distributionJourney(h,action,screens,{home,account,statement,otherStatement,reconciliation,plan,planInput,bobCash,bob,cookie})
+   await distributionJourney(h,action,screens,{home,account,statement,otherStatement,reconciliation,plan,planInput,bobCash,alice,bob,cookie})
    return
   }
+  await h.cmd('ledger.post',{propertyId:home.id,bookingId:alice,operation:'expense',amountCents:1000,sourceId:'synthetic-nov-unassigned',sourceRevision:'1',effectiveDate:'2026-11-01'})
+  await h.cmd('bank.distribution.approve',planInput,h.owner,409)
   const late=await post(home.id,alice,'expense',1000,12)
   await h.cmd('bank.assign',{id:account.id,journalId:late.id,evidence:'Later bank withdrawal evidence'})
   await h.cmd('bank.distribution.approve',planInput,h.owner,409)
@@ -75,7 +77,7 @@ export async function bankingJourney({act,screens,recorded=false}={}){
  }finally{await h.close()}
 }
 
-async function distributionJourney(h,action,screens,{home,account,statement,otherStatement,reconciliation,plan,planInput,bobCash,bob,cookie}){
+async function distributionJourney(h,action,screens,{home,account,statement,otherStatement,reconciliation,plan,planInput,bobCash,alice,bob,cookie}){
  const prepare=month=>h.cmd('statement.close.prepare',{propertyId:home.id,statementOwnerEmail:'alice@stay.example',month})
  const approve=draft=>h.cmd('statement.approve',{id:draft.id,revision:draft.revision})
  const files=async id=>{
@@ -94,6 +96,7 @@ async function distributionJourney(h,action,screens,{home,account,statement,othe
  })
  const review=id=>h.cmd('bank.reconcile',{id,confirm:'yes',evidence:'Reviewed distribution bank and payable controls'})
  const novemberBank=await importBank('2026-11','1100.00','1025.00','alice-paid,2026-11-04,-50.00,Alice owner payment\nbob-expense,2026-11-04,-25.00,Bob owner expense\n')
+ await h.cmd('bank.distribution.approve',{...planInput,ownerKey:bobCash.ownerKey},h.owner,409)
  const debitInput={id:plan.id,statementId:novemberBank.id,transactionId:'alice-paid',evidence:'Alice payment reference verified',confirm:'yes'}
  await h.cmd('bank.distribution.return',debitInput,h.owner,409)
  await h.cmd('bank.distribution.match',debitInput,cookie,403)
@@ -103,6 +106,7 @@ async function distributionJourney(h,action,screens,{home,account,statement,othe
  await h.cmd('bank.distribution.match',{...debitInput,confirm:''},h.owner,400)
  const debit=await action('bank.distribution.match',debitInput)
  assert.deepEqual(await h.cmd('bank.distribution.match',debitInput),debit)
+ await h.cmd('ledger.post',{propertyId:home.id,bookingId:alice,operation:'distribution',amountCents:5000,sourceId:debitInput.transactionId,sourceRevision:'1',effectiveDate:'2026-11-04'},h.owner,409)
  await h.cmd('bank.distribution.match',{...debitInput,evidence:'Other review evidence'},h.owner,409)
  await h.cmd('bank.distribution.match',{...debitInput,id:bobPlan.id},h.owner,409)
  await h.cmd('bank.distribution.cancel',{cancelPlanId:plan.id,evidence:'Already paid',confirm:'yes'},h.owner,409)
@@ -155,4 +159,16 @@ async function distributionJourney(h,action,screens,{home,account,statement,othe
  assert.equal(ledger.status,200)
  assert.match(ledger.text,/Returned · bank credit matched/)
  assert.ok(ledger.text.includes(`#journal-${debit.journalId}`)&&ledger.text.includes(`#journal-${returned.journalId}`))
+
+ const importLater=(reference,from,until,closing,rows,status=200)=>h.cmd('bank.statement.import',{
+  id:account.id,reference,from,until,opening:'1075.00',closing,evidence:'Synthetic bank statement custody',confirm:'yes',
+  csv:'Transaction ID,Date,Amount,Reference\n'+rows,
+ },h.owner,status)
+ await importLater('January activity','2027-01-01','2027-01-31','1075.00','deposit-1,2027-01-04,10.00,Unreviewed deposit\nwithdrawal-1,2027-01-10,-10.00,Unreviewed withdrawal\n')
+ await importLater('February no activity','2027-02-01','2027-02-28','1076.00','',409)
+ const inactive=await importLater('February no activity','2027-02-01','2027-02-28','1075.00','')
+ assert.deepEqual(inactive.transactions,[])
+ assert.equal(inactive.openingCents,inactive.closingCents)
+ const inactiveControl=await review(inactive.id)
+ await h.cmd('bank.distribution.approve',{...planInput,id:inactiveControl.id,amountCents:1000},h.owner,409)
 }

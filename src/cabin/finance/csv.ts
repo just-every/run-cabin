@@ -1,7 +1,7 @@
 import { need } from '../model'
 
 /** Strict RFC 4180 reader: quoted commas, escaped quotes, embedded newlines, BOM and CRLF. */
-export function csvRecords(input: string): string[][] {
+export function csvRecords(input: string, { allowEmpty = false } = {}): string[][] {
  need(typeof input === 'string' && input.trim().length > 0, 'Upload a nonempty payout CSV.')
  const records: string[][] = [], row: string[] = []
  let cell = '', quoted = false, closed = false
@@ -20,7 +20,7 @@ export function csvRecords(input: string): string[][] {
  }
  need(!quoted, 'Malformed payout CSV: an unclosed quoted cell.')
  if (cell || row.length || closed) pushRow()
- need(records.length > 1, 'The payout CSV needs a header and at least one transaction row.')
+ need(records.length > 1 || allowEmpty && records.length === 1, 'The payout CSV needs a header and at least one transaction row.')
  return records
 }
 
