@@ -6676,7 +6676,7 @@
       "executable": false
     },
     "tests/work-orders.test.mjs": {
-      "sha256": "e9a1c3319de61486a52c741ce5bd88b93ad5dbb3dc77237eefcfde02ecf24551",
+      "sha256": "f2dc9f9494ac67107206ce2260f345c7972936df99224c0dc38c4494bea7fbfd",
       "executable": false
     },
     "tests/worker.ts": {

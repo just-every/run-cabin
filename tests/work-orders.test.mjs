@@ -7,7 +7,7 @@ import {harness} from './harness.mjs'
 // OPS-004: reports, spend authority, inventory, inspected evidence, owner cost and recurrence.
 test('OPS-004: a guest appliance report becomes accepted, approved, inspected work with one owner expense and next visit',async()=>{
  // Keep the fixed November stay current regardless of the host date or DST.
- const h=await harness({now:'2026-10-31T12:00:00Z'})
+ const h=await harness({now:'2026-10-31T12:00:00Z',workOrderDefaults:{}})
  try{
   const vendor=await h.person('Dale'),inspector=await h.person('Ana'),manager=await h.person('Morgan','manager'),other=await h.person('Luis')
   const home=await h.cmd('property.save',{name:'Lake Loft',ownerName:'Karen Ortiz',ownerEmail:'karen@stay.example',commissionBps:2000})
@@ -21,6 +21,8 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
   assert.equal(response.status,303,await response.text())
   let task=(await h.accessState()).tasks.find(t=>t.title==='Dishwasher leaking')
   assert.equal(task.assigneeId,vendor.id);assert.equal(task.photos.length,1)
+  assert.deepEqual(task.work.checklist,['Verify repair'])
+  assert.equal((await h.send('/app/maintenance?format=csv',undefined,vendor.cookie)).status,404)
   assert.ok((await h.accessState()).notices.some(n=>n.recordId===task.id&&n.status==='sent'))
   const act=async(name,input={},cookie=h.owner,status=200)=>{const result=await h.cmd(name,{id:task.id,revision:task.revision,...input},cookie,status);if(status===200)task=result;return result}
   await act('work.configure',{asset:'Kitchen dishwasher DW-04',priority:'urgent',dueDate:'2026-11-05',checklist:['Replace inlet seal','Run a leak test'],requiresInspection:true,inspectorId:inspector.id,recurrenceDays:30,spendLimitCents:10000,unavailableStart:'2026-11-05',unavailableEnd:'2026-11-07'})
@@ -56,7 +58,8 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
   assert.equal((await h.send('/api/cabin/photos/'+task.photos[0].id,undefined,other.cookie)).status,404)
   assert.equal((await h.accessState(inspector.cookie)).workExpenses.length,0)
   assert.equal((await h.accessState(inspector.cookie)).tasks.find(t=>t.id===task.id).work.ownerTerms,undefined)
-  const follow=await h.cmd('task.raise',{sourceTaskId:task.id,title:'Cabinet hinge loose',photos:[photo]},inspector.cookie);assert.equal(follow.assigneeId,vendor.id)
+  const follow=await h.cmd('task.raise',{sourceTaskId:task.id,title:'Cabinet hinge loose',serviceReference:'DISABLED',photos:[photo]},inspector.cookie);assert.equal(follow.assigneeId,vendor.id)
+  assert.equal(follow.serviceReference,undefined)
  }finally{await h.close()}
 })
 
