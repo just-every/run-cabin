@@ -97,6 +97,46 @@ test('MESSAGE-001: reservation email attachments download once with exact bytes 
   } finally { await h.close() }
 })
 
+test('property erasure removes files from a reservation’s earlier home', async () => {
+  const h = await harness({ now: '2026-10-24T16:00:00Z' })
+  try {
+    const saveHome = name => h.cmd('property.save', { name, ownerName: 'Morgan', ownerEmail: 'morgan@stay.example', commissionBps: 1500 })
+    const original = await saveHome('Fernwood Cabin'), destination = await saveHome('Spruce Cabin')
+    const guest = { guestName: 'Ana Ruiz', guestEmail: 'ana@guest.example', start: '2026-11-08', end: '2026-11-10' }
+    const stay = await h.cmd('reservation.create', {
+      ...guest, propertyId: original.id, method: 'phone', channel: 'direct', sourceId: 'PHONE-174',
+      rentCents: 30000, policyName: 'Standard',
+    })
+    await h.cmd('inbox.address', { address: INBOX, revision: '' })
+    const photo = await readFile('tests/fixtures/checklist.png')
+    const source = [
+      `From: ${guest.guestEmail}`, `To: ${INBOX}`, 'Subject: A photo for my booking',
+      'Content-Type: image/png', 'Content-Disposition: attachment; filename="porch.png"',
+      'Content-Transfer-Encoding: base64', '', photo.toString('base64'),
+    ].join('\r\n')
+    const { message } = await h.cmd('inbox.try', { source })
+    const replay = await h.cmd('inbox.try', { source })
+    assert.equal(replay.message.id, message.id, 'exact replay without a Message-ID')
+    assert.equal(message.propertyId, original.id)
+    assert.equal(message.bookingId, stay.id)
+    const id = message.attachments[0].id
+    const path = '/api/cabin/inbox/attachments/' + id
+    assert.equal((await h.send(path, undefined, h.owner)).status, 200)
+
+    await h.cmd('reservation.amend', {
+      ...guest, id: stay.id, revision: stay.revision, propertyId: destination.id, reason: 'Guest accepted another home',
+    })
+    assert.equal((await h.state()).bookings.find(b => b.id === stay.id).propertyId, destination.id)
+    const erasure = { entity: 'property', id: destination.id, revision: destination.revision }
+    const review = await h.cmd('privacy.review', erasure)
+    assert.deepEqual(review.inventory.attachments.map(f => f.id), [id])
+    await h.cmd('privacy.erase', { ...erasure, reviewId: review.reviewId })
+    assert.equal((await h.send(path, undefined, h.owner)).status, 404)
+    assert.equal(await h.db.prepare('SELECT id FROM cb_message_attachments WHERE id=?').bind(id).first(), null)
+    assert.equal((await h.state()).messages.find(m => m.id === message.id).attachments, undefined)
+  } finally { await h.close() }
+})
+
 test('a stay’s check-in message withholds unverified access and goes out on time, the guest’s replies by email and text join one thread, and drafted replies wait for the host', async () => {
   // This journey asserts four elapsed 24-hour days, so keep its home dates
   // within one UTC offset. DST-crossing moves have exact-instant coverage below.

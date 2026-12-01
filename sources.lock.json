@@ -2076,7 +2076,7 @@
       "executable": false
     },
     "src/cabin/archive/validate.mjs": {
-      "sha256": "ff536ecf8d8d59004ea5383da51eeef2350007b4d8a0077870bcad6335a9fc1a",
+      "sha256": "3f706ac5cf38757705b5542199de81de9755ec78352b72d8be7be0cc8d301b0d",
       "executable": false
     },
     "src/cabin/audit/imports.ts": {
@@ -3116,7 +3116,7 @@
       "executable": false
     },
     "src/cabin/privacy/scope.ts": {
-      "sha256": "37113fd49a49b7dbf00823f6bd02c047a36ebd1dcc304091b5b29d42324a3f8a",
+      "sha256": "dc22e7c5ccbf0b0f89dc60c0f362fd94793e94afec29ad1c4150ff67c7196a83",
       "executable": false
     },
     "src/cabin/privacy/sources.ts": {
@@ -6420,11 +6420,11 @@
       "executable": false
     },
     "tests/hosted-backup.test.mjs": {
-      "sha256": "6299479e6a230e9aa0ee70f984102e41ac430f61ee4204b6a38f21e9710d2ef0",
+      "sha256": "baedc40da6361e4fe066bd75f84da86ea90b4e53a2d61202e392c08269d24dbd",
       "executable": false
     },
     "tests/inbox.test.mjs": {
-      "sha256": "28217f6e16a437f6c3c4a161854c4177469538af11ddd3cc4b911ee1cdc400be",
+      "sha256": "790b9c0df3d7f8f7ca9a4a27036c0fb2c6de89426a030ab05a3c1f0b9c648339",
       "executable": false
     },
     "tests/initialize-agent-owner.mjs": {

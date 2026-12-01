@@ -23,6 +23,10 @@ export async function erasureScope(c:Context,p:Record<string,unknown>):Promise<E
 function collectOwners(row:any,values:any[]){if(!row||typeof row!=='object')return;for(const [key,value] of Object.entries(row)){if(['ownerName','ownerEmail'].includes(key)&&typeof value==='string')values.push(value);if(key==='owners'&&Array.isArray(value))for(const owner of value)values.push(owner.name,owner.email);else if(value&&typeof value==='object')collectOwners(value,values)}}
 export function inScope(s:ErasureScope,row:any){return s.entity==='property'?row.propertyId===s.id:s.entity==='guest'?s.bookings.has(row.bookingId)||s.bookings.has(row.nextBookingId):[row.actorId,row.preparedBy,row.approvedBy,row.memberId,row.cleanerId,row.assigneeId,row.raisedBy,row.closedBy,row.createdBy,row.recordedBy].includes(s.id)}
 export function scopedMessages(c: Context, s: ErasureScope): GuestMessage[] {
+ if (s.entity === 'property') {
+  // A moved reservation and its historical messages can belong to different homes.
+  return c.data.messages.filter(m => m.propertyId === s.id || m.bookingId && s.bookings.has(m.bookingId))
+ }
  const guest = s.entity === 'guest' ? c.data.bookings.find(b => b.id === s.id) : undefined
  const email = guest?.guestEmail?.toLowerCase(), phone = guest?.guestPhone
  return c.data.messages.filter(m => inScope(s, m) || email && m.email?.toLowerCase() === email || phone && m.phone === phone)
