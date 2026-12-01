@@ -1,3 +1,9 @@
+import type { PublishedRatePlan } from './planner'
+
+export interface QuoteRate {
+ date:string; amountCents:number; rateId:string|null; plan?:PublishedRatePlan
+}
+
 export const pricingChannels = ['direct','airbnb','vrbo','booking-com'] as const
 export type PricingChannel = typeof pricingChannels[number]
 export interface ChannelAdjustment {
@@ -8,11 +14,11 @@ export interface PricingPolicy {
  channels:Partial<Record<PricingChannel,ChannelAdjustment>>
 }
 export interface PriceNight {
- couponDiscountCents?:number; date:string; rateId:string|null; baseCents:number; adjustmentCents:number; lengthDiscountCents:number;
+ planRevision?:string; couponDiscountCents?:number; date:string; rateId:string|null; baseCents:number; adjustmentCents:number; lengthDiscountCents:number;
  returningDiscountCents:number; requestedCents:number; amountCents:number; floorCents:number; floorApplied:boolean
 }
 export interface PriceSnapshot {
- source:'native-saved-rates'; homeRevision:string; policyRevision:string; savedAt:string; channel:PricingChannel;
+ source:'native-saved-rates'|'nightly-rate-plan'; homeRevision:string; policyRevision:string; savedAt:string; channel:PricingChannel;
  adjustment:ChannelAdjustment; weeklyBps:number; monthlyBps:number; discountKind:'weekly'|'monthly'|null;
  discountBps:number; nights:PriceNight[]; baseCleaningCents:number; baseExtraGuestCents:number;
  cleaningCents:number; extraGuestCents:number; lengthDiscountCents:number; returningDiscountCents:number;

@@ -57,6 +57,7 @@ import { fail,need,type Actor } from './model'
 import { renderApp } from './ui'
 import { readyMessage } from './ui/turnovers'
 import { bookingResponse } from './direct/http'
+import { rateFileLimit } from './pricing/planner'
 import { directCommand } from './direct/admin'
 import { stay } from './direct/store'
 import { signedAgreement } from './direct/public-ui'
@@ -89,6 +90,8 @@ function savedMessage(name:string|null,who:Actor,state:any,record:string|null){
 function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name.startsWith('financeCase.'))return 'Financial case updated. Review its source records, missing evidence and exact correction below; no funds were sent.'
  if(name==='question.investigate')return 'Investigation approved and assigned. Open the task below to follow its outcome.'
+ if(name==='direct.planner.upload')return 'Rate draft saved. Review the source and nightly rates before publishing.'
+ if(name==='direct.planner.publish')return 'Nightly rates published for new direct quotes.'
  if(name==='privacy.review')return 'Erasure review saved. Read the exact retention holds and external deletion steps before confirming below.'
  if(name==='privacy.erase')return `Local erasure completed. Receipt ${result.receiptId} lists retained records and external deletion steps under Properties & people.`
  if(name==='restore.review')return 'Restored records reviewed. Reconnect each provider separately; historical effects stay retired.'
@@ -174,6 +177,7 @@ async function inputBody(request:Request):Promise<Record<string,unknown>>{
   const form=await new Response(bytes,{headers:{'content-type':type}}).formData();input={}
   for(const key of new Set(form.keys())){const value=form.get(key)
    if(key==='sourceFiles'){const files=[];for(const file of form.getAll(key)){if(file===''||(file instanceof File&&!file.name&&!file.size))continue;need(file instanceof File&&file.size>0&&file.size<=2_000_000,'Choose export files up to 2 MB');files.push({name:file.name,text:await file.text()})}input.files=files}
+   else if(key==='rateFile'){need(value instanceof File&&value.size>0&&value.size<=rateFileLimit,'Choose a rate CSV up to 64 KB');input.fileName=value.name;input.csv=await value.text()}
    else if(key==='payoutFile'){need(value instanceof File&&value.size>0&&value.size<=2_000_000,'Choose a payout CSV up to 2 MB');input.csv=await value.text()}
    else if(key==='guideFile'){need(value instanceof File&&value.size>0&&value.size<=1_000_000,'Choose a guide file up to 1 MB');const bytes=new Uint8Array(await value.arrayBuffer());let binary='';for(const b of bytes)binary+=String.fromCharCode(b);input.guideFile={name:value.name,mimeType:value.type,base64:btoa(binary)}}
    else if(key==='photoFiles'){const photos=[];for(const file of form.getAll(key)){if(!(file instanceof File)||!file.size)continue;need(file.size<=256_000,'Use photos up to 256 KB each');const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(const b of bytes)binary+=String.fromCharCode(b);photos.push({photo:btoa(binary),mimeType:file.type})}input.photos=photos}

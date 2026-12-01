@@ -1,3 +1,4 @@
+import { nightlyRatePlanner } from '../pricing/planner-ui'
 import { pricingSettings,pricingPreview,priceDetails } from '../pricing/ui'
 import { collectionPanel,manualReceiptPanel } from '../direct/collection-ui'
 import { promotionPanel } from '../promotions/ui'
@@ -39,7 +40,7 @@ function datedRates(home:any){
  return `<details><summary>Seasonal and weekday rates</summary><p>Each rate starts on its first date and ends before its end date. Nights outside these rules use the normal nightly rate. Overlapping rules for the same weekday are refused. Rates affect new quotes; existing stays retain their agreed price.</p>${(home.rates??[]).map((r:any)=>`<article><p>${h(r.start)} to ${h(r.end)} (end excluded) · ${h(r.weekday===null?'Every day':days[r.weekday])} · ${h(money(r.nightlyCents))} per night</p>${form('direct.rate.remove','direct',reference+hidden('rateId',r.id),'Remove dated rate','class="quiet"')}</article>`).join('')}${form('direct.rate.save','direct',reference+`<div class="pair">${field('start','Rate start','date')}${field('end','Rate end (excluded)','date')}</div><label>Rate weekday<select name="weekday" aria-label="Rate weekday"><option value="all">Every day</option>${days.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>`+dollars('nightlyCents','Dated nightly rate','',1),'Add dated rate')}<p>OTA rate and restriction publication is not available. These rules govern native quotes and direct checkout.</p></details>`
 }
 
-function homeSettings(state: any, property: any) {
+function homeSettings(state: any, property: any, plannerSaved: boolean) {
   const saved = state.direct.homes.find((home: any) => home.propertyId === property.id)
   const home = saved ?? {
     enabled: false, slug: '', description: '', nightlyCents: '', cleaningCents: 0,
@@ -71,7 +72,7 @@ function homeSettings(state: any, property: any) {
     + `<div class="pair">${optional('countyTaxLabel', 'County tax label', home.countyTaxLabel)}${percent('countyTaxBps', 'County tax rate', home.countyTaxBps)}</div>`
     + '<h3>Guest agreement and identity</h3>' + area('agreement', 'Agreement guests must sign', home.agreement, 'maxlength="20000"')
     + verificationPolicyFields(state,home)
-  return `<article class="record"><div class="record-title"><h3>${h(property.name)}</h3>${badge(saved?.enabled ? 'Published' : 'Unpublished')}</div>${publicUrl ? `<p>Public booking URL: <a href="${h(publicUrl)}">${h(publicUrl)}</a>${saved.enabled ? '' : ' · currently unpublished'}</p>` : '<p class="muted">Save an address to create this home’s public booking URL.</p>'}${saved ? `<p class="home-line">${h(money(saved.nightlyCents).replace(/\.00$/, ''))} a night · ${h(saved.minNights)}-night minimum · up to ${h(saved.maxGuests)} guests${saved.depositCents ? ` · ${h(money(saved.depositCents))} deposit` : ''}</p>${savedRules(saved)}${datedRates(saved)}${pricingSettings(saved)}` : ''}<details><summary>${saved ? 'Edit booking settings' : 'Set up direct bookings'}</summary>${form('direct.configure', 'direct', fields, 'Save booking settings')}</details></article>`
+  return `<article class="record"><div class="record-title"><h3>${h(property.name)}</h3>${badge(saved?.enabled ? 'Published' : 'Unpublished')}</div>${publicUrl ? `<p>Public booking URL: <a href="${h(publicUrl)}">${h(publicUrl)}</a>${saved.enabled ? '' : ' · currently unpublished'}</p>` : '<p class="muted">Save an address to create this home’s public booking URL.</p>'}${saved ? `<p class="home-line">${h(money(saved.nightlyCents).replace(/\.00$/, ''))} a night · ${h(saved.minNights)}-night minimum · up to ${h(saved.maxGuests)} guests${saved.depositCents ? ` · ${h(money(saved.depositCents))} deposit` : ''}</p>${savedRules(saved)}${datedRates(saved)}${nightlyRatePlanner(saved,plannerSaved)}${pricingSettings(saved)}` : ''}<details><summary>${saved ? 'Edit booking settings' : 'Set up direct bookings'}</summary>${form('direct.configure', 'direct', fields, 'Save booking settings')}</details></article>`
 }
 
 function quote(stay: any) {
@@ -127,7 +128,7 @@ export function direct(state: any,result?:any) {
     + stripeSetup(state)
     + collectionPanel(state)
     + manualReceiptPanel(state)
-    + panel('Home booking settings', state.properties.map((property: any) => homeSettings(state, property)).join('') || empty('Add a property in Properties & people before setting up direct bookings.'))
+    + panel('Home booking settings', state.properties.map((property: any) => homeSettings(state, property, result?.ratePlanner && result.propertyId===property.id)).join('') || empty('Add a property in Properties & people before setting up direct bookings.'))
     + pricingPreview(state,result)
     + agreementPanel(state)
     + verificationQueue(state)
