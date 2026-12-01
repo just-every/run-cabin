@@ -6,8 +6,9 @@ async function digest(bytes) {
 
 async function validateMessageAttachments(db, records, attachmentTable) {
  const hasAttachments = `SELECT 1 FROM ${records} m JOIN json_each(m.data,'$.attachments') part`
+ const incoming = "m.kind='messages' AND json_extract(m.data,'$.direction')='in'"
  if (!attachmentTable) {
-  if (await db.prepare(`${hasAttachments} WHERE m.kind='messages' LIMIT 1`).first()) {
+  if (await db.prepare(`${hasAttachments} WHERE ${incoming} LIMIT 1`).first()) {
    throw Error('Archive is missing inbox attachment bytes.')
   }
   return // Archives from before the inbox attachment migration have no file table.
@@ -16,7 +17,7 @@ async function validateMessageAttachments(db, records, attachmentTable) {
  if (await db.prepare(`
   ${hasAttachments}
   LEFT JOIN ${files} f ON f.id=json_extract(part.value,'$.id') AND f.message_id=m.id
-  WHERE m.kind='messages' AND f.id IS NULL LIMIT 1
+  WHERE ${incoming} AND f.id IS NULL LIMIT 1
  `).first()) throw Error('Archive is missing inbox attachment bytes.')
  if (await db.prepare(`
   SELECT 1 FROM ${files} f

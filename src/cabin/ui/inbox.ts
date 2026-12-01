@@ -38,7 +38,7 @@ function status(s: any, m: any, t: Thread) {
 function browserRead(s:any,m:any){return !!m?.providerId?.startsWith('channel-read:')||!!(m?.replyTo&&s.messages.find((row:any)=>row.id===m.replyTo)?.providerId?.startsWith('channel-read:'))}
 function channelReply(m:any){return `<p class="notice">Open this conversation in ${h(CHANNEL[m.channel])} to reply. Cabin’s browser reader has not sent anything. You can copy the draft below.</p>`}
 function attachmentLinks(m: GuestMessage) {
- if (!m.attachments?.length) return ''
+ if (m.direction !== 'in' || !m.attachments?.length) return ''
  return `<ul aria-label="Attachments">${m.attachments.map(file => `<li><a href="/api/cabin/inbox/attachments/${h(file.id)}" download>Download ${h(file.name)}</a></li>`).join('')}</ul>`
 }
 function draft(s: any, t: Thread, m: any) {
