@@ -12,6 +12,7 @@ export interface Leg { account:Account; debitCents:number; creditCents:number }
 export interface Journal {
  settlement?:{grossCents:number;feeCents:number;netCents:number};
  manualReceipt?:{method:'cash'|'check';reference:string;note:string;receivedAt:string};
+ bankDistribution?:{planId:string;statementId:string;transactionId:string};
  id:string; sourceKey:string; propertyId:string; bookingId:string; ownerKey:string; legalEntity:string;
  effectiveDate:string; postedAt:string; actorId:string; sourceType:string; sourceId:string; sourceRevision:string;
  reversalOf?:string; correctionOf?:string; lines:Leg[];

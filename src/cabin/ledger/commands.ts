@@ -28,6 +28,7 @@ export async function ledgerCommand(c:Context,name:string,p:Record<string,unknow
  }
  if(name==='ledger.reverse'){
   const original=(await journals(c.db)).find(j=>j.id===text(p.id,'journal'));need(original,'Journal not found',404)
+  need(!original.bankDistribution,'Use the bank reconciliation workflow to link a returned distribution',409)
   need(!original.reversalOf,'Reverse the original entry rather than a reversal',409)
   need(!(await journals(c.db)).some(j=>j.reversalOf===original.id),'This journal is already reversed',409)
   const row=await post(c,{...original,sourceKey:'reversal:'+original.id,sourceType:'correction',sourceId:original.id,sourceRevision:original.id,effectiveDate:text(p.effectiveDate,'correction date',10),reversalOf:original.id,lines:original.lines.map(l=>({...l,debitCents:l.creditCents,creditCents:l.debitCents}))});c.entityId=row.id;return row

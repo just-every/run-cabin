@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { bankingJourney } from './banking-support.mjs'
 const directory=process.env.CABIN_BANK_SHOTS??'test-results/banking';await mkdir(directory,{recursive:true})
-const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
+const browser=await chromium.launch({headless:true,executablePath:process.env.CABIN_CHROMIUM,args:['--use-mock-keychain','--password-store=basic']})
 try{
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:1000}});let page,origin
@@ -13,10 +13,10 @@ try{
    await page.goto(origin+'/app/ledger');await expect(page.getByRole('heading',{name:'Trust-bank reconciliation',exact:true})).toBeVisible()
   }
   try{
-   await bankingJourney({act:async(h,name,input)=>{
+   await bankingJourney({recorded:true,act:async(h,name,input)=>{
     await visit(h)
     let form=page.locator(`form[action*="name=${name}"]`)
-    for(const key of ['id','ownerKey','propertyId'])if(input[key]&&await form.locator(`input[type="hidden"][name="${key}"]`).count())form=form.filter({has:page.locator(`input[type="hidden"][name="${key}"][value="${input[key]}"]`)})
+    for(const key of ['id','ownerKey','propertyId','statementId'])if(input[key]&&await form.locator(`input[type="hidden"][name="${key}"]`).count())form=form.filter({has:page.locator(`input[type="hidden"][name="${key}"][value="${input[key]}"]`)})
     assert.equal(await form.count(),1,'One exact native form for '+name)
     const details=form.locator('xpath=ancestor::details[1]')
     if(await details.count()&&await details.getAttribute('open')===null)await details.locator(':scope > summary').click()
@@ -33,6 +33,8 @@ try{
    },screens:async(h,stage)=>{
     await visit(h)
     if(stage==='planned')await expect(page.getByText('Approved plan — awaiting banking partner',{exact:false})).toBeVisible()
+    if(stage==='paid')await expect(page.getByText('Paid · bank debit matched',{exact:false})).toBeVisible()
+    if(stage==='returned')await expect(page.getByText('Returned · bank credit matched',{exact:false})).toBeVisible()
     // Native forms and the shared shell use visible words beside every icon.
     const icons=page.locator('button:has(svg),a:has(svg)')
     for(const control of await icons.all())assert.ok((await control.innerText()).trim()||await control.getAttribute('data-tooltip'),'Icon-only controls require a tooltip')
@@ -47,4 +49,4 @@ try{
   }finally{await context.close()}
  }
 }finally{await browser.close()}
-console.log('Trust-bank account, CSV import, journal assignment/matching, reconciliation and approved unexecuted-plan browser journey PASS at 1440 and 390')
+console.log('Trust-bank account, reconciliation, distribution debit and return browser journey PASS at 1440 and 390')

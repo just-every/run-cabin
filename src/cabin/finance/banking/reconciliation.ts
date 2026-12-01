@@ -12,6 +12,13 @@ export async function control(data:BankData,statement:BankStatement,all:Journal[
  const unmatchedTransactionIds=statement.transactions.filter(t=>!matches.some(m=>m.statementId===statement.id&&m.transactionId===t.id)).map(t=>t.id)
  const outstanding=journals.filter(j=>net(j,'cash')!==0&&!matched.has(j.id))
  const unassignedJournalIds=all.filter(j=>j.propertyId===account.propertyId&&j.legalEntity===account.legalEntity&&j.effectiveDate<=statement.until&&!data.assignments.some(a=>a.journalId===j.id)).map(j=>j.id)
+ const owners=ownerControls(journals)
+ const ledgerCashCents=sumCents(journals.map(j=>net(j,'cash'))),outstandingCents=sumCents(outstanding.map(j=>net(j,'cash')))
+ // Freeze immutable identities as well as amounts. Later assignments/matches/journals invalidate an approval.
+ const baseline=await sha(JSON.stringify({statement,assigned,matches,journals,unassignedJournalIds}))
+ return {openingLedgerCents:sumCents(journals.filter(j=>j.effectiveDate<statement.from).map(j=>net(j,'cash'))),ledgerCashCents,bankClosingCents:statement.closingCents,outstandingCents,differenceCents:sumCents([ledgerCashCents,-statement.closingCents,-outstandingCents]),unmatchedTransactionIds,outstandingJournalIds:outstanding.map(j=>j.id),unassignedJournalIds,owners,baseline,journals}
+}
+export function ownerControls(journals:Journal[]){
  const owners=new Map<string,OwnerControl>()
  for(const j of journals){
   let o=owners.get(j.ownerKey)
@@ -20,8 +27,5 @@ export async function control(data:BankData,statement:BankStatement,all:Journal[
   o.otherDebitsCents=sumCents([o.otherDebitsCents,...j.lines.filter(l=>['expenses','channelFees','managerExpenses','damageAuthorization','damageHolds'].includes(l.account)).map(l=>l.debitCents-l.creditCents)])
  }
  for(const o of owners.values())o.controlDifferenceCents=sumCents([o.cashCents,o.receivableCents,o.processorCents,o.clearingCents,o.otherDebitsCents,-o.payableCents,-o.reservesCents,-o.advancesCents,-o.taxCents,-o.vendorCents,-o.managerCents,-o.guestCreditsCents])
- const ledgerCashCents=sumCents(journals.map(j=>net(j,'cash'))),outstandingCents=sumCents(outstanding.map(j=>net(j,'cash')))
- // Freeze immutable identities as well as amounts. Later assignments/matches/journals invalidate an approval.
- const baseline=await sha(JSON.stringify({statement,assigned,matches,journals,unassignedJournalIds}))
- return {openingLedgerCents:sumCents(journals.filter(j=>j.effectiveDate<statement.from).map(j=>net(j,'cash'))),ledgerCashCents,bankClosingCents:statement.closingCents,outstandingCents,differenceCents:sumCents([ledgerCashCents,-statement.closingCents,-outstandingCents]),unmatchedTransactionIds,outstandingJournalIds:outstanding.map(j=>j.id),unassignedJournalIds,owners:[...owners.values()],baseline,journals}
+ return [...owners.values()]
 }

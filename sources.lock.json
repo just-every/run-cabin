@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "23276ca52aa5eb65774e999a2c88ffd6ba704eda6d5321d154b415591bed186e",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "1757b04ba6da301e240b9ce12a00dcaed8d9b862952f5bc392c31287f0f362bb",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "8de9a02fda262ec84fc297c934b5665221cd75eadc96b881430d9371042a8a93",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -388,11 +388,11 @@
       "executable": false
     },
     "docs/trust-banking.md": {
-      "sha256": "54b81824a53267ce7a1d4bf2445deba5aebda9c48f3f5e591f162b020100cca3",
+      "sha256": "ec785242b02e90436dc59fe6074f0c6d326794ea135361de3587a1e6f221c791",
       "executable": false
     },
     "docs/trust-ledger.md": {
-      "sha256": "a347e85e22a3b33011b201dc831ba5d8892fb6781b7a8d190d153da2cfd5d9f2",
+      "sha256": "a98af26a28783b7814bc3d6be9ea6b9db4a91a76235879a12d4c4433e69ed39d",
       "executable": false
     },
     "docs/turnover-dispatch.md": {
@@ -2400,15 +2400,15 @@
       "executable": false
     },
     "src/cabin/finance/banking/commands.ts": {
-      "sha256": "5a03ca151733c5d5ec10af0e896559555d6137ff75d1b3ce832c041526514491",
+      "sha256": "c8c16f0f658376576519e86fd590b96666530d4d9bc14fa7c51d0f9287a17cda",
       "executable": false
     },
     "src/cabin/finance/banking/distributions.ts": {
-      "sha256": "22bab6cac4f310318e1ded28650650c22bf8bdd7093724e2b2529e34f7939841",
+      "sha256": "8994705171d083d40de922588a0e33374c40c332b2a184c2dfe27da2ac6749d1",
       "executable": false
     },
     "src/cabin/finance/banking/reconciliation.ts": {
-      "sha256": "4b124b27a7ac46e0742bf03daf383d93ae305b674be707669bf6fb7e68bd7b31",
+      "sha256": "1b8add058ef8dfa497c96d84b2b1a2859b0a13379ae911e6f009c2ee1931c10f",
       "executable": false
     },
     "src/cabin/finance/banking/statements.ts": {
@@ -2420,11 +2420,11 @@
       "executable": false
     },
     "src/cabin/finance/banking/types.ts": {
-      "sha256": "25aff796124f50c0420fb6d08ef504d959c78349d4d0d782287c2af8c655dc94",
+      "sha256": "b56e8f9668b9ab4c03ee5f276beee5fcfa63fbad01b4350e8837fc5b515dd393",
       "executable": false
     },
     "src/cabin/finance/banking/ui.ts": {
-      "sha256": "d775b69e4a2114a6c51588d26615eaba66243b032ec96f56b0cc07a944412079",
+      "sha256": "a7c3ec45fd8e2aa67fe21f6ae35999c4788fbd8934d1c7132664f6bbc07ec8b9",
       "executable": false
     },
     "src/cabin/finance/books.ts": {
@@ -2772,15 +2772,15 @@
       "executable": false
     },
     "src/cabin/ledger/commands.ts": {
-      "sha256": "0f1fc9c0a90929a972ce297294f1477fd37f1789eb872810d6c0d59643a1e927",
+      "sha256": "9524769c35a7720cc422d0ade2c0ba5545ac8a0f1bce2fc38cc914f7c409f1ad",
       "executable": false
     },
     "src/cabin/ledger/store.ts": {
-      "sha256": "588d79fe8caf007902cbc05968a63074f63182ae5cdfaa62a69932b98157b6f6",
+      "sha256": "64b7d3764b9645fd02b0a288450b3a88febcfa444beac7e1501430cafd10613f",
       "executable": false
     },
     "src/cabin/ledger/types.ts": {
-      "sha256": "7423e41d84456934d70a8131a2940200597dd9b77db5b47e2fc3fa9983ad89ad",
+      "sha256": "11a92cc6f156d60c8da22df5209184ec25882edf8efcd0f8ead1f3f5056b56f8",
       "executable": false
     },
     "src/cabin/locks.ts": {
@@ -2916,7 +2916,7 @@
       "executable": false
     },
     "src/cabin/owners/sections.ts": {
-      "sha256": "a6a47f0a58bed66271f513a7a8ed1e00f5599cc6fe0862d4bffba8521a87df3b",
+      "sha256": "ddc61ae34d3247a3e72c99146cb1e048fcfe0e336cb0fb1cd61d76d8492fa68f",
       "executable": false
     },
     "src/cabin/owners/state.ts": {
@@ -3524,7 +3524,7 @@
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {
-      "sha256": "0fa451e9fdfd812f7a90ec76360942256b4e0ef08e52ba4b5b53e71f64c36acb",
+      "sha256": "6b0ea640ae8bc342ce58d9149b0d4ff4eed12f9706fd108e9ff95525c07787fd",
       "executable": false
     },
     "src/cabin/ui/maintenance.ts": {
@@ -6192,11 +6192,11 @@
       "executable": false
     },
     "tests/banking-browser.mjs": {
-      "sha256": "134e5b3183a5f1ef8bb8f23f0bc4cc4f769bda14e82cca1b608e66e006ee8162",
+      "sha256": "0cd569b23e96e6f2a6521168b3c4d8239298e434ebc57d96f59abcd087442471",
       "executable": false
     },
     "tests/banking-support.mjs": {
-      "sha256": "19a0ef523795646141639e2afdc44e5acf508fe6b289531c6a74ccb07f1e3850",
+      "sha256": "fce022b985cfb4684aade62b7aea50d3380a74ef87012c6a0ab16b0497110e1d",
       "executable": false
     },
     "tests/cabin.test.mjs": {
@@ -6448,7 +6448,7 @@
       "executable": false
     },
     "tests/ledger.test.mjs": {
-      "sha256": "61918c68f05541d81c7d621858d1301c3861adf8563e8e889b44ad1996e6d647",
+      "sha256": "37fe46754271056fe0b0406e799978d86dad39e9c5fc1e71c7ff49e2eb2f92ab",
       "executable": false
     },
     "tests/lifecycle.test.mjs": {

@@ -52,6 +52,10 @@ test('trust accounts reconcile bank, ledger and owner controls and reserve only 
  const {bankingJourney}=await import('./banking-support.mjs');await bankingJourney()
 })
 
+test('FIN-006: bank-backed owner distributions and returns post once and preserve frozen statements',{timeout:120000},async()=>{
+ const {bankingJourney}=await import('./banking-support.mjs');await bankingJourney({recorded:true})
+})
+
 test('financial exception cases pursue split-payment fee and refund sources, reject and exactly approve a linked frozen-statement correction without inventing a distribution',{timeout:120000},async()=>{
  const {exceptionJourney}=await import('./financial-exceptions-support.mjs');for(const legacy of [false,true])await exceptionJourney({legacy})
 })

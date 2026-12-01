@@ -1,10 +1,10 @@
-import { type Context,manager,need,text,property } from '../../model'
+import { type Context,manager,need,owner,text,property } from '../../model'
 import { journals } from '../../ledger/store'
 import { hasAction,requireProperty } from '../../permissions/policy'
 import { accountIn,bankData,base,retain } from './store'
 import { control,net } from './reconciliation'
 import { importStatement } from './statements'
-import { distributionPlan } from './distributions'
+import { distributionPlan,recordDistribution } from './distributions'
 import type { TrustAccount } from './types'
 export async function bankCommand(c:Context,name:string,p:Record<string,unknown>){
  if(!name.startsWith('bank.'))return undefined
@@ -27,6 +27,11 @@ export async function bankCommand(c:Context,name:string,p:Record<string,unknown>
   need(target,'Distribution source not found',404);requireProperty(c.actor,target.propertyId)
   need(name==='bank.distribution.cancel'?!!p.cancelPlanId:!p.cancelPlanId,'Use the explicit distribution approval or cancellation command')
   return distributionPlan(c,data,p)
+ }
+ if(name==='bank.distribution.match'||name==='bank.distribution.return'){
+  owner(c.actor)
+  const plan=data.plans.find(d=>d.id===p.id);need(plan,'Distribution plan not found',404);requireProperty(c.actor,plan.propertyId)
+  return recordDistribution(c,data,plan,name==='bank.distribution.match'?'debit':'return',p)
  }
  if(name==='bank.reconcile'||name==='bank.match'){
   const statement=data.statements.find(s=>s.id===p.id);need(statement,'Bank statement not found',404);requireProperty(c.actor,statement.propertyId)

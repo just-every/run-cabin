@@ -1,6 +1,6 @@
 # Trust-bank reconciliation
 
-Open **Trust ledger → Trust-bank reconciliation**. A scoped accountant needs explicit `bank.account.create`, `bank.statement.import`, `bank.assign`, `bank.match` and `bank.reconcile` actions for the home's property. The existing finance read grant scopes every bank read. Only the installation owner can approve or cancel unexecuted distribution plans.
+Open **Trust ledger → Trust-bank reconciliation**. A scoped accountant needs explicit `bank.account.create`, `bank.statement.import`, `bank.assign`, `bank.match` and `bank.reconcile` actions for the home's property. The existing finance read grant scopes every bank read. The installation owner approves or cancels unexecuted plans and records distribution debits and returns.
 
 Configure the home's legal entity, then designate each USD trust/operating account with its institution, label and last four digits. Full account/routing details and provider credentials are not collected. Designations are immutable. One designation belongs to one home and its saved legal entity; existing journal ownership never follows a later property-owner change.
 
@@ -16,4 +16,10 @@ Assign every home journal explicitly to its bank account. Match each bank row to
 
 The native owner may approve an **unexecuted distribution plan** against a reconciled account and owner. Plans deduct other open plans, retained reserves and protected obligations, refuse another owner's cash and require all outstanding bank items to clear. An exact repeated approval returns the original plan; changed amounts/evidence require cancellation before replacement. Later journals, assignments or matches require reconciliation again. Cancellation releases only the internal plan reservation.
 
-No ACH is submitted and no cash/liability distribution posting is invented. Actual movement still needs selected licensed-partner approval, authorized funded trust accounts, verified payees and fresh execution authority. Pending, settled, failed and returned ACH, actual return evidence and corrected owner statements remain FIN-006 gaps. Ct approval is pending for this conservative planning boundary. Restores retain source bank history and frozen reconciliations with distribution plans paused; historical approvals confer no execution authority.
+After a payment is made outside Cabin, import the bank statement containing its debit. Open **Owner distribution plans**, select **Match distribution debit** on the approved plan, and confirm the exact row and supporting evidence. The debit must be after the approved reconciliation period and for the exact approved amount on the same trust account. Cabin rechecks the owner's available funds, posts the reduction in trust cash and owner payable, and consumes the plan's reservation.
+
+If the payment is returned, import the bank statement containing the full credit and select **Link return credit** on the paid plan. The credit must be dated after the matched debit and belong to the same account. It posts an exact reversal for the original owner, even after a property transfer. Each bank row can only be matched once. Repeating the same match returns the saved record.
+
+The journals use the bank dates. A closed accounting period, an earlier month superseded by a frozen owner balance, or a legacy frozen month requires separate review. A same-month ledger close can use its existing supplement workflow. A subsequent close includes the new movement and links a return to the statement containing the debit. Previously approved CSV and PDF files remain frozen.
+
+Cabin records bank evidence for payments made externally. Initiating ACH still requires selected licensed-partner approval, authorized funded trust accounts, verified payees and fresh execution authority. Ct approval is pending for the conservative boundary. Restores retain matched payments, bank evidence and frozen reconciliations. An inactive restored approval cannot be used to add a debit.

@@ -1,6 +1,6 @@
 # Trust ledger
 
-Open **Trust ledger** as the installation owner or a manager. The owner first saves the legal entity for each home. Every journal belongs to one legal entity, home, owner reference and reservation; balances never offset an unrelated owner. Changing home ownership or the legal entity applies to future entries. Reversing an entry keeps its original ownership and entity.
+Open **Trust ledger** as the installation owner or a manager. The owner first saves the legal entity for each home. Every journal belongs to one legal entity, home and owner reference. Reservation activity also retains the reservation. Balances never offset an unrelated owner. Changing home ownership or the legal entity applies to future entries. Reversing an entry keeps its original ownership and entity.
 
 Record actual USD source transactions with the reservation, effective date, document reference and source revision. Supported transactions separate advance deposits, guest receivables, earned owner funds, taxes, management commission, owner expenses, channel/processor fees, refunds and distributions. Damage authorizations use separate non-cash asset and liability accounts: they never increase cash. A paid expense or fee clears its cost account against the same owner's funds. Recording a transaction does not move money or make a bank receipt real.
 
@@ -8,4 +8,4 @@ Newly imported or newly matched Airbnb/Vrbo payout reports post their actual net
 
 Each journal displays its source ID/revision, actor, effective date and posting time. Balances are grouped by reservation and owner; follow a reservation link to its journals or download all journal lines as CSV. Journal rows are immutable. Close a month after reconciliation; a later correction posts an exact reversal in an open period followed by a replacement entry with a new source reference or revision. Late channel reports retain their original date on the payout record and post in the current open period.
 
-This is a reservation trust subledger. Bank reconciliation, payment execution, ACH distributions and automated statement generation remain separate target clauses.
+Use Trust-bank reconciliation to match an approved owner distribution to a bank debit and link a later return credit. These property-level journals retain the owner and entity from the approved account. The monthly close includes the resulting payable movements.

@@ -1,7 +1,34 @@
 import { h,panel,form,field,hidden,select,area,empty,money } from '../../ui/shared'
-import type { BankData } from './types'
+import { distributionMatch,unexecutedPlan,type BankData,type BankMatch,type DistributionPlan } from './types'
 const confirm=(label:string)=>`<label class="check"><input type="checkbox" name="confirm" value="yes" required>${h(label)}</label>`
 const evidence=()=>field('evidence','Source and review evidence')
+function distributionCard(b:BankData,p:DistributionPlan,owner:boolean){
+ const paid=distributionMatch(b,p.id,'debit'),returned=distributionMatch(b,p.id,'return')
+ const open=unexecutedPlan(b,p),cancelled=b.cancellations.some(c=>c.planId===p.id)
+ const status=returned?'Returned · bank credit matched':paid?'Paid · bank debit matched':cancelled?'Cancelled before payment':p.restorePaused?'Restored approval · inactive':'Approved plan — awaiting banking partner'
+ const account=b.accounts.find(a=>a.id===p.accountId)
+ const describe=(match:BankMatch|undefined,label:string)=>{
+  if(!match)return ''
+  const statement=b.statements.find(s=>s.id===match.statementId),row=statement?.transactions.find(t=>t.id===match.transactionId)
+  return `<p><a href="#journal-${h(match.journalId)}">${label}</a> · ${h(row?.date)} · ${h(row?.reference)} · ${h(match.distribution?.evidence)}</p>`
+ }
+ let record=''
+ if(owner&&(open||paid&&!returned)){
+  const approved=b.reconciliations.find(r=>r.id===p.reconciliationId)
+  const source=b.statements.find(s=>s.id===(paid?paid.statementId:approved?.statementId))
+  const after=paid?source?.transactions.find(t=>t.id===paid.transactionId)?.date:source?.until
+  const amount=paid?p.amountCents:-p.amountCents
+  const label=paid?'Link return credit':'Match distribution debit'
+  const forms=b.statements.filter(s=>s.accountId===p.accountId).map(s=>{
+   const rows=s.transactions.filter(t=>after&&t.date>after&&t.amountCents===amount&&!b.matches.some(m=>m.statementId===s.id&&m.transactionId===t.id))
+   if(!rows.length)return ''
+   return `<details><summary>${label} · ${h(s.reference)}</summary>${form(paid?'bank.distribution.return':'bank.distribution.match','ledger',hidden('id',p.id)+hidden('statementId',s.id)+select('transactionId',paid?'Bank return credit':'Bank distribution debit',rows.map(t=>[t.id,t.date+' · '+money(t.amountCents)+' · '+t.reference+' · '+t.id]))+evidence()+confirm(paid?'This bank credit returned the full recorded distribution.':'This bank debit paid the approved owner and amount.'),label)}</details>`
+  }).join('')
+  record=forms||`<p>${paid?'Import the bank statement containing the return credit to link it here.':'Import the bank statement containing the distribution debit to match it here.'}</p>`
+ }
+ const cancel=owner&&!paid&&!cancelled?form('bank.distribution.cancel','ledger',hidden('cancelPlanId',p.id)+evidence()+confirm('Cancel this unexecuted plan and release its internal reservation.'),'Cancel unexecuted plan'):''
+ return `<article class="record"><h3>${h(account?.label)} · ${money(p.amountCents)}</h3><p>Owner reference ${h(p.ownerKey.slice(0,12))} · ${status}</p><p>${h(p.evidence)} · ${h(p.createdAt)} · ${h(p.createdBy)}</p>${describe(paid,'Distribution debit journal')}${describe(returned,'Return credit journal')}${record}${cancel}</article>`
+}
 export function bankPanels(s:any){
  const b:BankData&{unassigned:any[]}=s.trustBank,can=(name:string)=>!s.actor.scope||s.actor.scope.actions.includes('*')||s.actor.scope.actions.includes(name)
  if(!b)return ''
@@ -20,6 +47,6 @@ export function bankPanels(s:any){
   const importForm=can('bank.statement.import')?`<details><summary>Import an actual bank statement</summary><p>Use Transaction ID,Date,Amount,Reference. Amounts are signed USD: deposits positive, withdrawals negative. Include only statement evidence; omit full bank/routing details.</p>${form('bank.statement.import','ledger',hidden('id',a.id)+field('reference','Bank statement reference')+field('from','Statement period start','date')+field('until','Statement period end','date')+field('opening','Opening balance (USD)','text')+field('closing','Closing balance (USD)','text')+evidence()+area('csv','Bank transactions CSV')+confirm('This is an actual bank statement, not a forecast or processor payout.'),'Import bank statement')}</details>`:''
   return `<section class="panel" id="bank-${h(a.id)}"><h2>${h(a.label)}</h2><p>${h(a.institution)} · ending ${h(a.lastFour)} · ${h(a.purpose)} · ${h(a.legalEntity)}</p><p>${h(s.properties.find((p:any)=>p.id===a.propertyId)?.name)} · ${assignments.length} attributed journals.</p>${assignment}${importForm}${imported||empty('No bank statements imported.')}</section>`
  }).join('')
- const plans=b.plans.map(p=>`<article class="record"><h3>${h(b.accounts.find(a=>a.id===p.accountId)?.label)} · ${money(p.amountCents)}</h3><p>Owner reference ${h(p.ownerKey.slice(0,12))} · ${b.cancellations.some(c=>c.planId===p.id)?'Cancelled before execution':p.restorePaused?'Restored history — execution paused':'Approved plan — awaiting banking partner'}</p><p>${h(p.evidence)} · ${h(p.createdAt)} · ${h(p.createdBy)}</p><p>No ACH submitted; no cash or owner liability posting created.</p>${s.actor.role==='owner'&&!b.cancellations.some(c=>c.planId===p.id)?form('bank.distribution.cancel','ledger',hidden('cancelPlanId',p.id)+evidence()+confirm('Cancel this unexecuted plan and release its internal reservation.'),'Cancel unexecuted plan'):''}</article>`).join('')
+ const plans=b.plans.map(p=>distributionCard(b,p,s.actor.role==='owner')).join('')
  return panel('Trust-bank reconciliation','<p>Designated USD accounts retain source-backed bank statements, exact journal attribution and owner liability controls. Bank matching does not post a second payment. Reconciliation snapshots preserve their original sources.</p>'+create)+accounts+(plans?panel('Owner distribution plans',plans):'')
 }
