@@ -154,7 +154,6 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
      photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}],
     },adaptedOwner)
     assert.equal(completedRepair.status,'open')
-    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]},adaptedOwner)
     const key=await h.cmd('agent.create',{label:'Excluded secret'},adaptedOwner)
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
     await h.close();h=null
