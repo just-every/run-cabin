@@ -47,21 +47,22 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
     h=await harness({root:source,...identity,outbound:archiveEdge,installation:'examples/brightpath-physio'})
+    const adaptedOwner=await h.signIn(h.auth.OWNER_EMAIL)
     const clinic=await h.cmd('property.save',{
      name:'Temporary Leeds clinic',ownerName:'Clinic Facilities',ownerEmail:'facilities@brightpath.example',commissionBps:0,
-    })
-    await h.cmd('home.settings',{propertyId:clinic.id,address:'Leeds',checklist:['Check equipment']})
+    },adaptedOwner)
+    await h.cmd('home.settings',{propertyId:clinic.id,address:'Leeds',checklist:['Check equipment']},adaptedOwner)
     const repair=await h.cmd('task.raise',{
      propertyId:p.id,title:'Replace the plinth switch',category:'treatment-equipment',blocking:true,
-    })
-    const accepted=await h.cmd('work.accept',{id:repair.id,revision:repair.revision})
+    },adaptedOwner)
+    const accepted=await h.cmd('work.accept',{id:repair.id,revision:repair.revision},adaptedOwner)
     const completedRepair=await h.cmd('work.complete',{
      id:repair.id,revision:accepted.revision,checks:['Verify repair'],note:'Switch replaced, awaiting inspection',
      photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}],
-    })
+    },adaptedOwner)
     assert.equal(completedRepair.status,'open')
-    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
-    const key=await h.cmd('agent.create',{label:'Excluded secret'})
+    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]},adaptedOwner)
+    const key=await h.cmd('agent.create',{label:'Excluded secret'},adaptedOwner)
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
     await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
@@ -76,7 +77,14 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const register=await h.send('/api/cabin/maintenance.csv?category=treatment-equipment',undefined,signed)
     assert.equal(register.status,200)
     assert.match(register.text,/"Replace the plinth switch","treatment-equipment","open","Yes"/)
+    assert.equal(saved.homeSettings.find(row=>row.propertyId===clinic.id).timeZone,'Europe/London')
+    const finish=await h.mf.dispatchFetch(h.origin+'/setup',{
+     method:'POST',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},
+     body:'confirm=yes',redirect:'manual',
+    })
+    assert.equal(finish.status,303)
     const settingsPage=await h.send('/app/turnovers',undefined,signed)
+    assert.equal(settingsPage.status,200)
     assert.match(settingsPage.text,/<option value="Europe\/London" selected>/)
     assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
