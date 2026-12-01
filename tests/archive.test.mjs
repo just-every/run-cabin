@@ -63,7 +63,12 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await command(restored,['export','--output',again])
     let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
     assert.equal(saved.bookings.find(row=>row.id===booking.id).restorePaused,true)
+    const finishSetup=await h.mf.dispatchFetch(h.origin+'/setup',{
+      method:'POST',redirect:'manual',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes'
+    })
+    assert.equal(finishSetup.status,303)
     const restoredPayments=await h.send('/app/direct?reservation='+booking.id,undefined,signed)
+    assert.equal(restoredPayments.status,200)
     assert.match(restoredPayments.text,/ARCHIVE-DISPUTE/)
     assert.ok(restoredPayments.text.includes(packetPath))
     const restoredPacket=await h.send(packetPath,undefined,signed)
