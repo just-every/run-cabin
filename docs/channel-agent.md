@@ -28,7 +28,7 @@ These are human navigation maps, not proof of current authenticated selectors. T
 
 ## Proof and remaining claims
 
-`tests/channel-agent.test.mjs` exercises public Cabin doors and real Playwright browsers against clearly labeled synthetic local channel HTML replays. No synthetic channel implementation is used at runtime. Local fixtures prove core behavior, not a current OTA DOM, actual channel acceptance, external guest availability or closure latency. Five channel integration tests keep the suite below its 200-test cap.
+`tests/channel-agent.test.mjs` exercises public Cabin doors and real Playwright browsers against clearly labeled synthetic local channel HTML replays. No synthetic channel implementation is used at runtime. Local fixtures prove core behavior, not a current OTA DOM, actual channel acceptance, external guest availability or closure latency. The channel integration tests count toward the cap in `test-budget.json`.
 
 The next live proof needs **Airbnb host, Vrbo Owner Dashboard and Booking.com Extranet accounts**, one authorized listing each for the same real property, listing IDs/time zone/currency and Booking.com unit/rate-plan IDs. The owner signs in locally and supplies narrow authorized future nights. Close, reload, independently check traveler availability, release the Cabin hold and safely reopen. Later reservation/message/payout proofs need a permitted genuine reservation, consenting guest participants, exact-approved replies with guest-side receipt, actual payout reports and bank evidence. Empty listings cannot prove these flows. No partner API credentials are requested.
 

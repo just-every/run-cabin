@@ -50,7 +50,16 @@
       },
       "originFiles": [
         "export/verify.yml"
-      ]
+      ],
+      "adapted": {
+        ".github/workflows/verify.yml": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        ".github/workflows/verify.yml": {
+          "sha256": "dc020eedf4cfd40ec981b2407299ae775244602fcdcca05df4ccf77921004d6a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": ".node-version",
@@ -4026,7 +4035,16 @@
       },
       "originFiles": [
         "export/VERIFY-WORKFLOW.md"
-      ]
+      ],
+      "adapted": {
+        "VERIFY-WORKFLOW.md": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "VERIFY-WORKFLOW.md": {
+          "sha256": "6c7bd43c1e8456efb26e49db90b05ed4ecd5b30ed835598402718191f3995234",
+          "mode": "100644"
+        }
+      }
     }
   ]
 }

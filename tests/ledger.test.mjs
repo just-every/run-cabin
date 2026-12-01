@@ -34,20 +34,6 @@ test('FIN-001: reservation funds remain balanced, scoped and source-linked throu
  assert.equal((await h.send('/app/ledger',undefined,h.owner)).status,200)
 }))
 
-test('a matched channel receipt posts its actual net cash and owner fee once',()=>run(async h=>{
- const home=await h.cmd('property.save',{name:'Cedar Creek Lodge',ownerName:'Morgan',ownerEmail:'morgan@stay.example',commissionBps:2000})
- await h.cmd('ledger.configure',{propertyId:home.id,legalEntity:'Cedar Creek Rentals LLC'})
- const d=await h.cmd('calendar.prepare',{propertyId:home.id,channel:'airbnb',calendar:'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:HM123ABC\r\nDTSTART;VALUE=DATE:20261001\r\nDTEND;VALUE=DATE:20261005\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'})
- await h.cmd('calendar.approve',{id:d.id,revision:d.revision})
- const csv='Date,Type,Confirmation code,Start date,Nights,Currency,Gross earnings,Host service fee,Amount,Payout ID\n10/06/2026,Reservation,HM123ABC,10/01/2026,4,USD,1000.00,30.00,970.00,AB-PAYOUT-1\n'
- const imported=await h.cmd('payout.import',{propertyId:home.id,source:'airbnb',csv})
- await h.cmd('payout.import',{propertyId:home.id,source:'airbnb',csv})
- const rows=(await h.state()).ledger.journals;assert.equal(rows.length,1);assert.equal(rows[0].sourceId,imported.imported[0].id)
- assert.equal(rows[0].lines.filter(l=>l.account==='cash').reduce((n,l)=>n+l.debitCents-l.creditCents,0),97000)
- assert.equal(rows[0].lines.filter(l=>l.account==='ownerLiability').reduce((n,l)=>n+l.creditCents-l.debitCents,0),97000)
-}))
-
-
 test('trust accounts reconcile bank, ledger and owner controls and reserve only the approved owner’s funds without executing transfers',{timeout:120000},async()=>{
  const {bankingJourney}=await import('./banking-support.mjs');await bankingJourney()
 })

@@ -10,4 +10,4 @@ export interface Normalized { provider: Provider; homes: SourceHome[]; guests: S
 export interface Row { values: Record<string, string>; location: Location; error?: string }
 export interface Table { name: string; columns: string[]; rows: Row[] }
 export interface NativeStay { id: string; listingId: string; listingName: string; guestId: string; guestName: string; email: string; phone: string; start: string; end: string; channel: string; status: string; channelRef: string; location: Location; error?: string }
-export interface NativeHome { id: string; name: string; location: Location }
+export interface NativeHome { id: string; name: string; location: Location; error?: string }
