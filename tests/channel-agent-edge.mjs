@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 import { executeRead } from '../scripts/channel-agent/read-page.mjs'
 import { executeJob } from '../scripts/channel-agent/executor.mjs'
 import { startSigninViewer } from '../scripts/channel-agent/viewer.mjs'
@@ -59,6 +59,7 @@ export async function channelEdge(){
      }
      if(onViewer)await onViewer(screen)
      await screen.getByRole('button',{name:'Finished',exact:true}).click()
+     await expect(screen.getByRole('status')).toHaveText('Connected. Return to Cabin.',{timeout:15000})
      return await viewer.result
     }finally{await host.close();await viewer.close()}
    }:undefined})

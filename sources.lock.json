@@ -1148,7 +1148,7 @@
       "executable": false
     },
     "scripts/channel-agent/viewer-page.mjs": {
-      "sha256": "06e3ea9e30ba35577a3d56cd0490e430c2b4be0561a429638ea40394281613b0",
+      "sha256": "20b4b00e6374c4b6e0d654a6dd472b5ddb5c28ced4897c2eda0186890171a8df",
       "executable": false
     },
     "scripts/channel-agent/viewer.mjs": {
@@ -6436,7 +6436,7 @@
       "executable": false
     },
     "tests/channel-agent-edge.mjs": {
-      "sha256": "efa8693d83b5514442ac500bc527ff657d8dcadc662886ca3e941900ffe2e62a",
+      "sha256": "5a9c2fc9042e68c7133d3da0510c37054f1e5994cbfb3d004a738c5930a8c902",
       "executable": false
     },
     "tests/channel-agent.test.mjs": {
