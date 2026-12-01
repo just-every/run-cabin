@@ -27,7 +27,8 @@ export async function feedbackLink(env: Bindings, booking: Booking, message: Gue
 }
 
 export function feedbackExpired(message: GuestMessage, now: number) {
- return now >= Date.parse(message.createdAt) + FEEDBACK_DAYS * 86_400_000
+ const sentAt = Date.parse(message.sentAt ?? '')
+ return !Number.isFinite(sentAt) || now >= sentAt + FEEDBACK_DAYS * 86_400_000
 }
 
 export async function verifyFeedbackLink(env: Bindings, booking: Booking, message: GuestMessage, signature: Uint8Array<ArrayBuffer>) {

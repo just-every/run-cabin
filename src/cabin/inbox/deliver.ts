@@ -53,7 +53,7 @@ function claimDue(env: Bindings, id: string) {
   c.data.messages.push(m); c.entityId = row.id; const canonical = await lifecycleContent(c,b,row.rule,null); row.content = canonical.subject + '\n' + canonical.text; row.sourceRevision = b.revision; row.attemptedAt = c.now
   if ('unavailable' in r) { Object.assign(m, { status: 'unavailable', detail: r.unavailable }); Object.assign(row, { status: 'unavailable', reason: r.unavailable, messageId: m.id, revision: newId() }); lifecycleEscalation(c,b,row.id,r.unavailable,env.OWNER_EMAIL); return null }
   startSend(m,c.now,row.dueAt,lifecycleHome(c.data,b.propertyId).managerEmail||env.OWNER_EMAIL)
- if (row.rule === 'review') delete row.feedbackLinkRevoked
+  if (row.rule === 'review') m.feedbackLinkIssued = true
   Object.assign(row, { status: 'sending', messageId: m.id, revision: newId() }); return structuredClone(m)
  }, () => false).catch(() => null)
 }

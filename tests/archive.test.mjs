@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
+import { homeDay } from './home-calendar.mjs'
+import { exportRow } from '../src/cabin/archive/transform.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/.bin/rer')
 const command = async (cwd, args, expected = 0) => {
@@ -26,6 +28,12 @@ async function checkout(root) {
   for (const name of ['package.json','pnpm-lock.yaml','OPERATIONS.json','RUN-LOCALLY.md','ACCEPTANCE.md','SEED-COMMAND-CONTRACT.md','OPERATIONS.md','.node-version','wrangler.jsonc','deploy.json','rer-setup.json','scripts','src','migrations']) await cp(name, join(root,name), { recursive: true })
   await symlink(resolve('node_modules'), join(root,'node_modules'), 'dir')
 }
+test('DATA-001: archived review rows from before private feedback still validate unchanged', () => {
+  const legacy = { kind: 'scheduled', id: 'legacy-review', revision: '1', data: JSON.stringify({
+    id: 'legacy-review', revision: '1', rule: 'review', status: 'sent', content: 'Thank you for staying.'
+  }) }
+  assert.deepEqual(exportRow('cb_records', legacy), legacy)
+})
 test('DATA-001: public CLI archive round trip refuses damaged or populated stores and respects erasure', { timeout: 240_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'cabin-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased')
   let h
@@ -44,6 +52,19 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
+    const reviewAddress = 'review-guest@stay.example', day = n => homeDay(n, 'America/New_York')
+    const feedbackStay = await h.cmd('reservation.request', { propertyId: p.id, channel: 'direct', guestName: 'Review Guest', guestEmail: reviewAddress, start: day(-3), end: day(-2) })
+    const mails = (await h.db.prepare('SELECT message FROM rer_mail_development_outbox').all()).results.map(row => JSON.parse(row.message))
+    const mailed = mails.find(message => message.to.includes(reviewAddress) && message.subject.startsWith('Thank you for staying'))
+    assert.ok(mailed)
+    const feedbackUrl = new URL(mailed.text.match(/https?:\/\/\S+\/stay-feedback\/\S+/)[0])
+    const feedbackResponse = await h.mf.dispatchFetch(feedbackUrl.href, { method: 'POST', headers: { origin: h.origin, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ rating: 2, comment: 'One lamp was broken.' }) })
+    assert.equal(feedbackResponse.status, 200)
+    const feedbackState = await h.state()
+    const review = feedbackState.scheduled.find(row => row.bookingId === feedbackStay.bookingId && row.rule === 'review')
+    const feedbackCase = feedbackState.recoveries.find(row => row.bookingId === feedbackStay.bookingId && row.issue?.source === 'feedback')
+    assert.equal(review.feedback.comment, 'One lamp was broken.')
+    assert.ok(feedbackCase)
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
@@ -54,7 +75,15 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0)
+    assert.deepEqual(saved.scheduled.find(row => row.id === review.id).feedback, review.feedback)
+    assert.deepEqual(saved.recoveries.find(row => row.id === feedbackCase.id).issue, feedbackCase.issue)
+    assert.equal(saved.recoveries.find(row => row.id === feedbackCase.id).reason, feedbackCase.reason)
+    const restoredMessage = saved.messages.find(message => message.id === review.messageId)
+    assert.equal(restoredMessage.status, 'sent')
+    assert.equal(restoredMessage.feedbackLinkIssued, undefined)
+    assert.equal((await h.send(feedbackUrl.pathname)).status, 404)
+    await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)

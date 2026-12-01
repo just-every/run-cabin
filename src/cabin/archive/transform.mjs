@@ -4,6 +4,7 @@ const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|stay-feedback\/|offers\/|i
 function text(value) {
  return value.replace(privateLink, '[private link removed on export]')
   .replace(/\/stay\/[a-f0-9]{48}\b/g, '[private link removed on export]')
+  .replace(/\/stay-feedback\/[a-f0-9-]{36}\/[a-f0-9]{64}\b/gi, '[private link removed on export]')
   .replace(/((?:door|guest|cleaner|entry|access)\s*code\s*[:#]?\s*)\d{4}\b/gi, '$1[removed on export]')
 }
 function redact(value) {
@@ -67,8 +68,10 @@ export function exportRow(table, row) {
   return {...row,plan:JSON.stringify(plan),inventory:inventory?JSON.stringify(inventory):null}
  }
  if (table !== 'cb_records') return row
- const kind = row.kind, stripped = scrub(JSON.parse(row.data)), data = ['messages','notices','scheduled','threadCases'].includes(kind) ? redact(stripped) : stripped
+ const kind = row.kind, stripped = scrub(JSON.parse(row.data))
+ const data = ['messages','notices','scheduled','threadCases'].includes(kind) || kind === 'recoveries' && stripped.issue?.source === 'feedback' ? redact(stripped) : stripped
  if (['messages','notices'].includes(kind) && typeof data.text === 'string') data.text = text(data.text)
+ if (kind === 'messages') delete data.feedbackLinkIssued
  if(kind==='messages'&&data.control)delete data.control.baseline
  if(kind==='inquiries')data.restorePaused=true
  if(kind==='messages'&&data.providerId?.startsWith('channel-read:inquiry:')){data.status='discarded';data.detail=pause}
@@ -97,7 +100,6 @@ export function exportRow(table, row) {
  if (kind === 'guestOffers') { data.status = 'revoked'; data.tokenHash = 'restored:'+data.id }
  if (kind === 'recoveries') { data.restorePaused = true; data.offerUrl = undefined; data.proposal = undefined }
  if (kind === 'scheduled' && typeof data.content === 'string') data.content = text(data.content)
- if (kind === 'scheduled' && data.rule === 'review') data.feedbackLinkRevoked = true
  if (kind === 'scheduled' && ['scheduled','sending','cancelled'].includes(data.status)) { data.status = 'skipped'; data.reason = pause }
  if (kind === 'messages' && ['pending','sending','drafting'].includes(data.status)) { data.status = 'discarded'; data.detail = pause }
  if (['notices','deliveries'].includes(kind) && ['pending','sending'].includes(data.status)) { data.status = 'unavailable'; data.detail = pause }

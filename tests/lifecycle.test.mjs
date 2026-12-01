@@ -2,6 +2,7 @@ import { homeDay } from './home-calendar.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
+import { erase } from './privacy-flow.mjs'
 const day=n=>homeDay(n, 'America/New_York')
 const rules=['confirmation','payment','signature','identity','checkin','arrival','checkout','review','repeat']
 const state=h=>h.accessState()
@@ -149,13 +150,18 @@ test('GUEST-003: one post-checkout review email opens private feedback, assigns 
  try {
   const p = await home(h), other = await home(h, 'Pine Loft')
   const host = await h.person('Riley', 'manager'), cleaner = await h.person('Ana')
+  const outside = await h.cmd('member.save', { name: 'Morgan', email: 'morgan@stay.example', pmsRole: 'manager', propertyIds: [other.id], actions: ['operations:read', 'issue.accept', 'inbox:read'], active: true })
+  await h.cmd('member.invite', { id: outside.id })
+  const outsideCookie = await h.signIn(outside.email)
   await h.cmd('issue.settings', { propertyId: p.id, responsibleId: host.id, inspectorId: 'installation-owner', vendorIds: [cleaner.id], spendLimitCents: 1000, recurrenceMinutes: 60 })
+  await h.cmd('issue.settings', { propertyId: other.id, responsibleId: host.id, inspectorId: 'installation-owner', vendorIds: [cleaner.id], spendLimitCents: 1000, recurrenceMinutes: 60 })
   await configure(h, p, ['review'])
   await configure(h, other, ['review'])
   const book = (property, guest, start, end) => h.cmd('reservation.request', { propertyId: property.id, channel: 'direct', guestName: guest, guestEmail: `${guest}@guest.example`, start, end })
   const low = await book(p, 'Megan', '2026-12-01', '2026-12-02')
   const positive = await book(p, 'Sam', '2026-11-29', '2026-12-01')
   const expiring = await book(other, 'Jo', '2026-12-01', '2026-12-02')
+  await book(other, 'Lee', '2026-11-27', '2026-11-29')
   const requests = async guest => (await mail(h, `${guest}@guest.example`)).filter(m => m.subject.startsWith('Thank you for staying'))
   const runCron = async () => (await h.mf.getWorker()).scheduled({ cron: '*/5 * * * *' })
   assert.equal((await requests('megan')).length, 0, 'review waits for property-local checkout')
@@ -167,6 +173,7 @@ test('GUEST-003: one post-checkout review email opens private feedback, assigns 
   assert.equal(delivered.length, 1)
   const link = message => new URL(message.text.match(/https?:\/\/\S+\/stay-feedback\/\S+/)[0])
   const feedback = link(delivered[0]), good = link((await requests('sam'))[0]), expired = link((await requests('jo'))[0])
+  const fallback = link((await requests('lee'))[0])
   assert.ok(delivered[0].html.includes(`href="${feedback.href}"`), 'the HTML email has a clickable link')
   assert.equal(feedback.origin, h.origin)
   const get = url => h.send(url.pathname)
@@ -184,7 +191,9 @@ test('GUEST-003: one post-checkout review email opens private feedback, assigns 
   const swapped = new URL(feedback.href.replace(/[^/]+$/, expired.pathname.split('/').at(-1)))
   assert.equal((await get(swapped)).status, 404, 'another stay’s signature cannot be substituted')
   assert.equal((await submit(feedback, { rating: 1 }, 'https://elsewhere.example')).status, 403)
-  assert.equal((await submit(feedback, { rating: 0 })).status, 400)
+  const invalid = await submit(feedback, { rating: 0, comment: 'Keep this <comment>' })
+  assert.equal(invalid.status, 400)
+  assert.match(invalid.text, /Keep this &lt;comment&gt;/)
 
   const comment = 'The bed was broken. <script>private</script>'
   const responses = await Promise.all([submit(feedback, { rating: 2, comment }), submit(feedback, { rating: 2, comment })])
@@ -215,11 +224,26 @@ test('GUEST-003: one post-checkout review email opens private feedback, assigns 
   assert.match(recovery.text, /Private post-stay feedback · 2\/5/)
   assert.match(recovery.text, /The bed was broken\. &lt;script&gt;private&lt;\/script&gt;/)
   assert.ok(!JSON.stringify(await h.state(cleaner.cookie)).includes('The bed was broken'))
+  assert.doesNotMatch(JSON.stringify(await h.state(outsideCookie)), /The bed was broken|Loved the view/)
+  await h.cmd('issue.accept', { id: cases[0].id, revision: cases[0].revision }, outsideCookie, 404)
+  const accepted = await h.cmd('issue.accept', { id: cases[0].id, revision: cases[0].revision }, host.cookie)
+  assert.ok(accepted.issue.humanAcceptedAt)
   const notices = (await mail(h, host.email)).filter(m => m.subject === 'Private stay feedback needs follow-up')
   assert.equal(notices.length, 1)
   assert.ok(notices[0].text.includes('/app/recovery#issue-' + cases[0].id))
   assert.doesNotMatch(notices[0].text, /bed was broken/)
   assert.equal((await requests('megan')).length, 1)
+
+  const restricted = (await h.state()).members.find(m => m.id === host.id)
+  await h.cmd('member.save', { id: host.id, revision: restricted.revision, name: host.name, email: host.email, pmsRole: 'manager', propertyIds: [p.id], actions: ['operations:read', 'issue.accept'], active: true })
+  assert.equal((await submit(fallback, { rating: 1 })).status, 200)
+  const fallbackCase = (await h.state()).recoveries.find(r => r.propertyId === other.id && r.issue?.source === 'feedback')
+  assert.equal(fallbackCase.issue.assignedId, 'installation-owner')
+
+  const saved = (await h.state()).bookings.find(b => b.id === positive.bookingId)
+  await erase(h, { entity: 'guest', id: saved.id, revision: saved.revision })
+  assert.equal((await get(good)).status, 404)
+  assert.doesNotMatch(JSON.stringify(await h.state()), /Loved the view/)
 
   await h.restart({ now: '2026-12-16T16:00:01Z' })
   assert.equal((await get(expired)).status, 410)
