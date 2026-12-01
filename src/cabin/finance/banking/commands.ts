@@ -5,7 +5,8 @@ import { accountIn,bankData,base,retain } from './store'
 import { control,net } from './reconciliation'
 import { importStatement } from './statements'
 import { distributionPlan } from './distributions'
-import type { TrustAccount } from './types'
+import { matchPayoutBatch } from './payout-batch'
+import { matchedJournalIds, type TrustAccount } from './types'
 export async function bankCommand(c:Context,name:string,p:Record<string,unknown>){
  if(!name.startsWith('bank.'))return undefined
  manager(c.actor);need(!c.actor.isAgent&&hasAction(c.actor,name),'Current financial team authority is required',403)
@@ -32,13 +33,17 @@ export async function bankCommand(c:Context,name:string,p:Record<string,unknown>
   const statement=data.statements.find(s=>s.id===p.id);need(statement,'Bank statement not found',404);requireProperty(c.actor,statement.propertyId)
   const all=await journals(c.db)
   if(name==='bank.match'){
+   if(p.preview==='yes'||p.batchPayoutId!==undefined){
+    need(hasAction(c.actor,'finance:read'),'Current financial read authority is required',403)
+    return matchPayoutBatch(c,data,statement,all,p)
+   }
    const transaction=statement.transactions.find(t=>t.id===p.transactionId);need(transaction,'Bank transaction not found',404)
    const assignment=data.assignments.find(a=>a.journalId===p.journalId&&a.accountId===statement.accountId),journal=all.find(j=>j.id===p.journalId)
    need(assignment&&journal,'Assign this journal to this exact bank account first',409)
    need(journal.effectiveDate<=statement.until&&net(journal,'cash')===transaction.amountCents,'The bank amount must exactly match this journal’s signed cash movement',409)
    const existing=data.matches.find(m=>m.statementId===statement.id&&m.transactionId===transaction.id)
-   if(existing){need(existing.journalId===journal.id,'This bank transaction already has another immutable match',409);return existing}
-   need(!data.matches.some(m=>m.journalId===journal.id),'This cash journal already matched a bank transaction',409)
+   if(existing){need('journalId' in existing&&existing.journalId===journal.id,'This bank transaction already has another immutable match',409);return existing}
+   need(!data.matches.some(m=>matchedJournalIds(m).includes(journal.id)),'This cash journal already matched a bank transaction',409)
    return retain(c,data,'matches',{...base(c,statement.propertyId),accountId:statement.accountId,statementId:statement.id,transactionId:transaction.id,journalId:journal.id})
   }
   need(p.confirm==='yes','Confirm you reviewed the bank, ledger and owner liability controls')
