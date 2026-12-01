@@ -12,6 +12,8 @@ test('API-001: a home credential creates a manual stay once and reads only that 
   const manager=await h.cmd('member.save',{name:'API Manager',email:'api-manager@stay.example',pmsRole:'manager',propertyIds:[home.id],actions:['reservations:read','reservation.create'],active:true})
   await h.cmd('member.invite',{id:manager.id})
   const cookie=await h.signIn(manager.email)
+  const landing=await h.send('/app',undefined,cookie)
+  assert.equal(landing.headers.get('location'),'/app/reservations')
   const app='/app/people',command='/api/cabin/command'
   const credential={memberId:manager.id,propertyId:home.id,label:'Booking desk'}
   const issue=(input=credential,session=h.owner)=>h.send(command,{name:'reservationApi.issue',input},session)
@@ -76,6 +78,7 @@ test('API-001: a home credential creates a manual stay once and reads only that 
   const state=await h.state(),booking=state.bookings.filter(row=>row.lifecycle?.sourceId==='MANUAL-001')
   assert.equal(booking.length,1)
   assert.equal(state.turnovers.filter(turnover=>turnover.bookingId===booking[0].id).length,1)
+  assert.match((await h.send('/app/reservations',undefined,cookie)).text,/Manual guest/)
   assert.equal(state.bookings.some(row=>row.lifecycle?.sourceId==='FOREIGN'),false)
   assert.equal(JSON.stringify(state).includes(token),false)
 

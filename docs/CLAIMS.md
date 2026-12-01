@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:API-001:start -->
+API-001 · Documented API, webhooks and Zapier automation · partial.
+
+Evidence: `docs/reservation-api.md`; `src/cabin/http.ts`; `src/cabin/permissions/reservation-api.ts`; `src/cabin/reservations/commands.ts`; `tests/reservations.test.mjs` covers v1 manual direct reservations, concurrent retries, pagination, AUTH-002 property/action grants, revocation and offboarding; `tests/archive.test.mjs` covers credential exclusion from archives.
+
+Remaining: Other domain APIs, signed webhook delivery and replay, and live Zapier consumption remain open.
+<!-- contract-status:API-001:end -->

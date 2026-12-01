@@ -26,7 +26,7 @@ export async function reservationApi(request:Request,db:D1Database,actor:Actor,u
   need(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()==='application/json','Send an application/json body',415)
   const input=await readBody()
   for(const [field,value] of Object.entries(input)){
-   need(strings.includes(field)||integers.includes(field),`Unknown reservation field: ${field}`)
+   need(strings.includes(field)||integers.includes(field),'Unknown reservation field')
    need(strings.includes(field)?typeof value==='string':Number.isSafeInteger(value),`Invalid value for ${field}`)
   }
   const {booking,created}=await createApiReservation(db,actor,propertyId,key,input)

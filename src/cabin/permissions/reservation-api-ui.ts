@@ -24,6 +24,7 @@ export function reservationApiPanel(properties:Property[],members:Member[],keys:
  return `<section class="panel" id="reservation-api"><h2>Reservation API credentials</h2>
   ${token?`<div class="notice"><strong>Copy this credential now. It is shown once.</strong><code class="token">${h(token)}</code></div>`:''}
   <p>Issue a 30-day credential for one home after the team member has signed in. It inherits their reservation read and create permissions for that home.</p>
+  <p>Send <code>Authorization: Bearer &lt;credential&gt;</code> to the home’s endpoint below. Use GET to list reservations, or POST with a JSON body and an <code>Idempotency-Key</code> to create one.</p>
   <p><a href="https://run-cabin.com/docs/reservation-api">Reservation API guide</a></p>
   ${issue||empty('Grant a manager or reservation team member an individual home and a reservation action first.')}
   ${entries||empty('No reservation API credentials issued.')}</section>`

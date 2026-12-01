@@ -39,7 +39,7 @@ export async function createApiReservation(db:D1Database,actor:Actor,propertyId:
    const b=await lifecycleCommand(c,apiCreate,{...input,propertyId,method:'manual',channel:'direct'}) as Booking
    // Keep the receipt with the reservation transaction so either both writes commit or neither does.
    c.queries.push(query("INSERT INTO cb_records(kind,id,revision,data) VALUES('reservationApiReceipts',?,?,?)",
-    receiptId,receiptId,JSON.stringify({bookingId:b.id,fingerprint})))
+    receiptId,receiptId,JSON.stringify({bookingId:b.id,propertyId,fingerprint})))
    return b
   })
   await assertLive(db,actor)
