@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import { authorizedRentalInterests } from '../permissions/interests'
 import type { Bindings } from '../../auth.server'
 import { operatorMail } from '../connections/mail'
@@ -25,7 +26,7 @@ export async function requestOwnerLink(env:Bindings,input:Record<string,unknown>
  await env.DB.batch([env.DB.prepare('DELETE FROM cb_owner_links WHERE expires_at<?').bind(now),env.DB.prepare('DELETE FROM cb_owner_sessions WHERE expires_at<?').bind(now),env.DB.prepare('INSERT INTO cb_owner_links(token_hash,email,created_at,expires_at) VALUES(?,?,?,?)').bind(hash,email,now,now+20*60_000)])
  const sender=operatorMail(env);if(!sender||!env.MAIL_FROM)return
  const link=new URL('/owners/confirm',env.AUTH_ORIGIN);link.searchParams.set('token',token)
- try{await sender.send({deliveryId:hash,headers:{'Auto-Submitted':'auto-generated'},from:env.MAIL_FROM,to:[email],subject:'Sign in to your Cabin owner portal',text:`Open your homes, stays and approved statements:\n${link.href}\n\nThis sign-in link expires in 20 minutes. It does not grant operator access.`,html:`<p><a href="${h(link.href)}">Open your Cabin owner portal</a></p><p>This link expires in 20 minutes.</p>`})}catch{/* Same public reply for every email and delivery outcome. */}
+ try{await sender.send({deliveryId:hash,headers:{'Auto-Submitted':'auto-generated'},from:env.MAIL_FROM,to:[email],subject:`Sign in to your ${branding.name} owner portal`,text:`Open your homes, stays and approved statements:\n${link.href}\n\nThis sign-in link expires in 20 minutes. It does not grant operator access.`,html:`<p><a href="${h(link.href)}">Open your Cabin owner portal</a></p><p>This link expires in 20 minutes.</p>`})}catch{/* Same public reply for every email and delivery outcome. */}
 }
 export async function confirmOwner(env:Bindings,token:unknown){
  const hash=await sha(text(token,'sign-in token',200)),now=Date.now(),session=newId()+newId(),sessionHash=await sha(session),expires=now+30*86400_000

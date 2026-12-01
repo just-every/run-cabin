@@ -56,8 +56,9 @@
 .cabin .shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh;background:linear-gradient(to right,var(--rer-surface) 0 219px,var(--line) 219px 220px,transparent 220px)}
 .cabin .rail{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;background:var(--rer-surface);border-right:1px solid var(--line);padding:18px 14px 14px}
 .cabin .rail-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 14px}
-.cabin .logo{text-decoration:none;color:var(--pine)}
-.rer-themed .cabin .rer-brand{margin:0;gap:10px;font:750 24px/1 var(--rer-font-body);letter-spacing:-.035em;color:var(--pine);white-space:nowrap}
+.cabin .logo{min-width:0;text-decoration:none;color:var(--pine)}
+.rer-themed .cabin .rer-brand{margin:0;gap:10px;font:750 24px/1.15 var(--rer-font-body);letter-spacing:-.035em;color:var(--pine)}
+.cabin .logo [data-rer-name]{min-width:0;overflow-wrap:anywhere}
 .rer-themed .cabin .rer-brand::before{width:42px;height:42px}
 .cabin .rail-toggle{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .rer-themed .cabin .rail-menu{display:none}
@@ -170,7 +171,7 @@
  .cabin .rail{position:sticky;z-index:15;height:auto;max-height:100vh;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line)}
  .cabin .rail-top{margin:0}
  .rer-themed .cabin .rer-brand{font-size:21px}.rer-themed .cabin .rer-brand::before{width:34px;height:34px}
- .rer-themed .cabin .rail-menu{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer}
+ .rer-themed .cabin .rail-menu{display:inline-flex;flex:none;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer}
  .cabin .rail-toggle:focus-visible+.rail-menu{outline:2px solid var(--pine);outline-offset:2px}
  .cabin .rail-body{display:none;padding:14px 0 6px}
  .cabin .rail:has(.rail-toggle:checked) .rail-body{display:flex}
@@ -179,7 +180,7 @@
 }
 @media(max-width:700px){
  .rer-themed .cabin main{padding:20px 16px 32px}
- .cabin footer{padding:14px 16px 20px}
+ .cabin footer{padding:14px 16px 20px;overflow-wrap:anywhere}
  .cabin h1{font-size:24px}
  .cabin .panel{padding:18px 16px;border-radius:14px}
  .cabin .totals,.cabin .finance-totals{grid-template-columns:1fr 1fr}

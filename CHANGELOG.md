@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (1 Dec 2026)
+
+- The workspace, owner portal and staff mail use the setup name. The workspace wordmark wraps on small screens.
+
 ## 0.1.1 (27 Nov 2026)
 
 **Back up first** (OPERATIONS.md: a local export, or the hosted backup), then pull, `pnpm install --frozen-lockfile` and `rer setup` locally or `rer deploy --environment <name>` hosted; the 23 new migrations apply in filename order.

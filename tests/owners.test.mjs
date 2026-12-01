@@ -7,7 +7,7 @@ import { homeDay } from './home-calendar.mjs'
 async function ownerLogin(h,email){
  assert.equal((await h.send('/owners/signin',{email})).status,200)
  const messages=(await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()).results.map(r=>JSON.parse(r.message))
- const mail=messages.find(m=>m.to.includes(email)&&m.subject.includes('Sign in to your Cabin owner portal'));assert.ok(mail,'owner link delivered at mail edge')
+ const mail=messages.find(m=>m.to.includes(email)&&m.text.includes('/owners/confirm?'));assert.ok(mail,'owner link delivered at mail edge')
  const token=new URL(mail.text.match(/http:\/\/[^\s]+\/owners\/confirm\?token=[^\s]+/)[0]).searchParams.get('token')
  const response=await h.send('/owners/confirm',{token});assert.equal(response.status,303,response.text)
  assert.equal((await h.send('/owners/confirm',{token})).status,401,'sign-in link consumed once')
