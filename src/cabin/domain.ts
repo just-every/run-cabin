@@ -97,10 +97,11 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
  await assertLive(env.DB,actor);return projectState(state,actor)
 }
 /** A completed turnover's cover photo, or any photo by id: owners and managers, the turnover's cleaner once it is done, a task's assignee or reporter. */
-export async function turnoverPhoto(db:D1Database,actor:Actor,id:string,byPhotoId=false){
+export async function turnoverPhoto(db:D1Database,actor:Actor,id:string,byPhotoId=false,expected?:{id:string;bookingId:string;propertyId:string}){
  need(!actor.isAgent,'Human access required for photo evidence',403);await assertLive(db,actor)
- const photo=await db.prepare(`SELECT p.id,p.mime_type,hex(p.bytes) AS bytes_hex,r.kind,r.data FROM cb_photos p JOIN cb_records r ON r.id=p.turnover_id AND r.kind IN ('turnovers','tasks','propertyProfiles') WHERE p.id=${byPhotoId?'?':"(SELECT json_extract(data,'$.completion.photoId') FROM cb_records WHERE kind='turnovers' AND id=?)"}`).bind(id).first<any>()
+ const photo=await db.prepare(`SELECT p.turnover_id,p.mime_type,hex(p.bytes) AS bytes_hex,r.kind,r.data FROM cb_photos p JOIN cb_records r ON r.id=p.turnover_id AND r.kind IN ('turnovers','tasks','propertyProfiles') WHERE p.id=${byPhotoId?'?':"(SELECT json_extract(data,'$.completion.photoId') FROM cb_records WHERE kind='turnovers' AND id=?)"}`).bind(id).first<any>()
  need(photo,'Photo not found',404);const row=JSON.parse(photo.data),cleaner=actor.role==='cleaner'
+ if(expected)need(photo.kind==='turnovers'&&photo.turnover_id===expected.id&&row.bookingId===expected.bookingId&&row.propertyId===expected.propertyId,'Photo not found for this reservation',404)
  const allowed=photo.kind==='turnovers'?cleaner&&row.cleanerId===actor.memberId&&row.status==='completed':cleaner&&(row.assigneeId===actor.memberId||row.raisedBy===actor.id||row.work?.inspectorId===actor.memberId)
  need(actor.role==='owner'||actor.role==='manager'||allowed,'Photo not found',404)
  need(typeof photo.bytes_hex==='string'&&photo.bytes_hex.length>0&&/^(?:[0-9A-F]{2})+$/.test(photo.bytes_hex),'Stored photo evidence is invalid',500)

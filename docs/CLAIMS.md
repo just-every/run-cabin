@@ -371,3 +371,11 @@ Evidence: `src/cabin/inbox/threads.ts`; `src/cabin/inbox/inbound.ts`; `src/cabin
 
 Remaining: One thread per guest, keyed by the email (else phone) on their stays, joins every stay from any channel or direct, guest email routed to the install's address (Reply-To honored, quoted history left out, other addresses refused unread), the host's replies by email threaded under the guest's message, and submitted, sent, suppressed, unavailable and failed states. Twilio texts and Booking.com messages run through adapters tested only against documented-shape fixtures: texting waits on the owner's US A2P registration and Booking.com on a connectivity partner account, and the page says so. Reservation-matched guest email retains photos and PDFs for download by staff with inbox access to the message’s property. Multipart replay retains one copy of each file, and reviewed guest erasure removes the files and their download links. Remaining: full Airbnb and Vrbo messaging, WhatsApp, attachments from other channels, and inquiry and alteration actions.
 <!-- contract-status:MESSAGE-001:end -->
+
+<!-- contract-status:PAY-004:start -->
+PAY-004 · Protection partners and chargeback casework · partial.
+
+Evidence: `src/cabin/direct/chargebacks.ts`; `src/cabin/direct/chargeback-ui.ts`; `tests/direct.test.mjs` — synthetic dispute opened from reservation payments; review covers the UTC response deadline, signed agreements, guest correspondence and completed turnover evidence. Revising evidence or the deadline requires fresh approval. The approved JSON packet preserves evidence, photo bytes and the deadline across restart for manual submission; `tests/archive.test.mjs` verifies the same download after a public CLI export and import while reservation service stays paused.
+
+Remaining: Partner enrollment, provider outcomes and reservation or owner adjustments remain open.
+<!-- contract-status:PAY-004:end -->

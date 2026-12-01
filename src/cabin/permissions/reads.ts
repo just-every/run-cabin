@@ -1,3 +1,4 @@
+import { chargebackPath } from '../direct/chargebacks'
 import { type Actor, need } from '../model'
 import { load } from '../storage'
 import { hasAction, pageAction, requireAction, requireProperty } from './policy'
@@ -11,6 +12,7 @@ export async function readScope(db:D1Database,actor:Actor,url:URL){
  if(path==='/api/cabin/access'){requireAction(actor,'access:read');return}
  if(/^\/api\/cabin\/inbox\/attachments\/[\w-]+$/.test(path)){requireAction(actor,'inbox:read');return}
  if(['/api/cabin/reports.json','/api/cabin/reports.csv','/api/cabin/report-sharing.json'].includes(path)){requireAction(actor,'reports:read');return}
+ if(chargebackPath.test(path)){requireAction(actor,'finance:read');return}
  if(path.startsWith('/api/cabin/report-artifacts/')){requireAction(actor,'reports:read');return}
  const statement=path.match(/^\/api\/cabin\/statements\/([\w-]+)\.(?:pdf|csv)$/)
  const agreement=path.match(/^\/api\/cabin\/agreements\/([\w-]+)\/[\w-]+$/)

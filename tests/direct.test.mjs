@@ -647,3 +647,131 @@ test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and cle
   assert.match(await read(manager),/No open discrepancies for this home/)
  }finally{await h.close()}
 })
+
+test('a chargeback packet needs fresh approval after revision and preserves its evidence and deadline after restart', async () => {
+ const h = await harness({now:'2030-01-05T18:00:00Z', outbound: request => assert.fail('Unexpected provider request: '+new URL(request.url).hostname)})
+ try {
+  const cleaner = await h.person('DisputeCleaner')
+  const home = await h.cmd('property.save',{name:'Dispute Cabin',ownerName:'Fran Example',ownerEmail:'fran@stay.example',commissionBps:2000})
+  const other = await h.cmd('property.save',{name:'Other Cabin',ownerName:'Other Owner',ownerEmail:'other@stay.example',commissionBps:2000})
+  await h.cmd('home.settings',{propertyId:home.id,address:'11 Lake Lane, Portland, ME',cleanerId:cleaner.id,timeZone:'America/New_York',checklist:['Cabin inspected'],photosRequired:1})
+  await h.cmd('direct.agreement.template',{propertyId:home.id,agreementTitle:'Dispute stay agreement',agreementState:'ME',agreement:'Quiet hours begin at 10 pm.',agreementRequired:true})
+  const reserve = (propertyId, guestName, guestEmail) => h.cmd('reservation.request',{propertyId,channel:'direct',start:'2030-01-02',end:'2030-01-04',guestName,guestEmail})
+  const {bookingId} = await reserve(home.id,'Riley Guest','riley@stay.example')
+  await reserve(other.id,'Different Guest','different@stay.example')
+
+  const agreement = (await h.accessState()).rentalAgreements.find(row => row.bookingId === bookingId)
+  const version = agreement.documents.at(-1)
+  const link = '/book/stay/agreement/' + agreement.token
+  assert.equal((await h.send(link,{version:version.id,sha256:version.sha256,name:'Riley Guest',email:'riley@stay.example',consent:'yes'})).status,303)
+  const signed = (await h.send(link+'/document/'+version.id)).text
+  const photo = (await readFile('tests/fixtures/checklist.png')).toString('base64')
+  let turnover = await h.cmd('turnover.prepare',{bookingId,cleanerId:cleaner.id,checklist:['Cabin inspected']})
+  await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
+  turnover = (await h.state()).turnovers.find(row => row.id === turnover.id)
+  await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:['Cabin inspected'],caption:'Inspected the cabin at checkout.',photo,mimeType:'image/png'},cleaner.cookie)
+
+  await h.cmd('inbox.address',{address:'guests@stay.example',revision:''})
+  const incoming = (from, id, content) => h.cmd('inbox.try',{source:[
+   'From: '+from,'To: guests@stay.example','Subject: About the stay','Message-ID: <'+id+'@stay.example>','',content
+  ].join('\n')})
+  const first = (await incoming('riley@stay.example','original','I checked out yesterday.')).message
+  await incoming('different@stay.example','other','Private evidence from another reservation.')
+  const payPage = '/app/direct?reservation=' + bookingId
+  const reservation = await h.send('/app/calendar?reservation='+bookingId,undefined,h.owner)
+  assert.ok(reservation.text.includes(payPage))
+  const at = '2030-01-10T17:45:00.000Z'
+  const facts = {bookingId,reference:'DISPUTE-110',reason:'Guest disputed the stay charge.',dueAt:at}
+  const formPost = (name, input) => h.mf.dispatchFetch(h.origin+'/app/action?'+new URLSearchParams({name,returnTo:payPage}),{
+   method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams(input)
+  })
+  await h.cmd('direct.chargeback.open',{...facts,dueAt:'2030-02-30T10:30'},h.owner,400)
+  const rejected = await formPost('direct.chargeback.open',{...facts,dueAt:''})
+  assert.equal(rejected.status,400)
+  const rejectedPage = await rejected.text()
+  assert.match(rejectedPage,/<details open><summary>Open a chargeback case/)
+  assert.match(rejectedPage,/Enter response deadline in UTC/)
+  assert.match(rejectedPage,/name="reference" type="text" value="DISPUTE-110"/)
+  assert.match(rejectedPage,/>Guest disputed the stay charge\.<\/textarea>/)
+  const formOpen = await formPost('direct.chargeback.open',{...facts,dueAt:'2030-01-10T17:45'})
+  assert.equal(formOpen.status,200)
+  assert.match(await formOpen.text(),/Case opened/)
+  const draft = await h.cmd('direct.chargeback.open', facts)
+  assert.equal(draft.dueAt, at)
+  assert.equal(draft.status,'draft')
+  const approval = row => ({id:row.id,revision:row.revision,confirm:'yes'})
+  const download = row => '/api/cabin/direct/chargebacks/'+row.id+'/'+row.revision+'/packet.json'
+  assert.equal((await h.send(download(draft),undefined,h.owner)).status,409)
+  const draftPage = await h.send(payPage,undefined,h.owner)
+  assert.match(draftPage.text,/Review exact evidence/)
+  assert.match(draftPage.text,/Signed electronically by: Riley Guest/)
+  assert.match(draftPage.text,/I checked out yesterday/)
+  assert.match(draftPage.text,/Inspected the cabin at checkout/)
+  assert.doesNotMatch(draftPage.text,/Private evidence from another reservation|Download approved packet/)
+
+  const approved = await h.cmd('direct.chargeback.approve',approval(draft))
+  const original = await h.send(download(approved),undefined,h.owner)
+  assert.equal(original.status,200)
+  assert.equal(original.value.packet.agreements[0].document,signed.replace(/^Browser at signing: .*\n/m, ''))
+  const unchanged = await h.cmd('direct.chargeback.revise',{...approval(approved),reason:facts.reason,dueAt:at})
+  assert.equal(unchanged.revision,approved.revision)
+  assert.equal(unchanged.status,'approved')
+  assert.equal((await h.send(download(approved),undefined,h.owner)).text,original.text)
+
+  const second = (await incoming('riley@stay.example','update','I used the cabin for both nights.')).message
+  const updatedDueAt = '2030-01-09T18:30:00.500Z'
+  const revised = await h.cmd('direct.chargeback.revise',{...approval(approved),reason:facts.reason,dueAt:'2030-01-09T18:30:00.5'})
+  assert.equal(revised.status,'draft')
+  assert.notEqual(revised.revision,approved.revision)
+  await h.cmd('direct.chargeback.approve',approval(approved),h.owner,409)
+  assert.equal((await h.send(download(approved),undefined,h.owner)).status,409)
+  assert.equal((await h.send(download(revised),undefined,h.owner)).status,409)
+  const staleForm = await formPost('direct.chargeback.revise',{...approval(approved),reason:'Keep this explanation for review.',dueAt:'2030-01-09T19:15'})
+  assert.equal(staleForm.status,409)
+  const stalePage = await staleForm.text()
+  assert.match(stalePage,/<details open><summary>Update deadline or refresh evidence/)
+  assert.match(stalePage,/>Keep this explanation for review\.<\/textarea>/)
+  assert.match(stalePage,/value="2030-01-09T19:15"/)
+  const updated = await formPost('direct.chargeback.approve',approval(revised))
+  assert.equal(updated.status,200)
+  assert.match(await updated.text(),/Download approved packet/)
+  const file = await h.send(download(revised),undefined,h.owner)
+  assert.equal(file.status,200)
+  assert.match(file.headers.get('content-disposition'),/^attachment; /)
+  assert.equal(file.value.dueAt,updatedDueAt)
+  assert.equal(file.value.approval.revision,revised.revision)
+  assert.deepEqual(file.value.packet.messages.filter(m => m.direction === 'in').map(m => [m.id,m.text]),[[first.id,'I checked out yesterday.'],[second.id,'I used the cabin for both nights.']])
+  assert.ok(file.value.packet.messages.some(m => m.direction === 'out' && m.text.includes('[private link]')))
+  assert.ok(!file.text.includes(agreement.token))
+  const photoPath = download(revised).replace('packet.json','photos/'+file.value.packet.turnovers[0].photos[0].id)
+  const photoResponse = await h.mf.dispatchFetch(h.origin+photoPath,{headers:{cookie:h.owner}})
+  assert.equal(photoResponse.status,200)
+  assert.equal(Buffer.from(await photoResponse.arrayBuffer()).toString('base64'),photo)
+  assert.equal(file.value.packet.turnovers[0].caption,'Inspected the cabin at checkout.')
+  assert.equal(file.value.packet.turnovers[0].photos[0].base64,photo)
+
+  const scopedManager = async (label, propertyId) => {
+   const staff = await h.cmd('member.save',{name:label,email:label.toLowerCase()+'@stay.example',pmsRole:'manager',propertyIds:[propertyId],actions:['finance:read','identity:read','inbox:read','operations:read','direct.chargeback.open','direct.chargeback.revise','direct.chargeback.approve'],active:true})
+   await h.cmd('member.invite',{id:staff.id})
+   return h.signIn(staff.email)
+  }
+  const allowed = await scopedManager('AllowedDispute',home.id)
+  const outside = await scopedManager('OutsideDispute',other.id)
+  assert.equal((await h.send(download(revised),undefined,allowed)).text,file.text)
+  assert.equal((await h.send(download(revised),undefined,'')).status,401)
+  assert.equal((await h.send(download(revised),undefined,cleaner.cookie)).status,403)
+  assert.equal((await h.send(download(revised),undefined,outside)).status,404)
+  assert.equal((await h.send(photoPath,undefined,outside)).status,404)
+  assert.doesNotMatch((await h.send(payPage,undefined,outside)).text,/DISPUTE-110/)
+  await h.cmd('direct.chargeback.revise',{...approval(revised),reason:facts.reason,dueAt:at},outside,404)
+
+  await incoming('riley@stay.example','later','A message received after approval.')
+  await h.restart({now:'2030-01-10T19:00:00Z'})
+  assert.match((await h.send(payPage,undefined,h.owner)).text,/Deadline passed/)
+  assert.equal((await h.send(download(revised),undefined,h.owner)).text,file.text)
+  const booking = (await h.state()).bookings.find(row => row.id === bookingId)
+  await erase(h,{entity:'guest',id:bookingId,revision:booking.revision})
+  assert.equal((await h.send(download(revised),undefined,h.owner)).status,404)
+ } finally { await h.close() }
+})
