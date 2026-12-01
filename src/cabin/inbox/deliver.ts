@@ -37,6 +37,7 @@ function claimDue(env: Bindings, id: string) {
  return mutate(env.DB, INBOX_SYSTEM, 'message.scheduled.claim', async c => {
   const row = c.data.scheduled.find(r => r.id === id), b = row && c.data.bookings.find(r => r.id === row.bookingId)
   if (!row || !b || row.status !== 'scheduled' || Date.parse(row.dueAt) > Date.now()) return null
+  if (b.moveInMessagingPaused) { Object.assign(row, {status:'cancelled',reason:'Automatic messages are paused for move-in',revision:newId()}); return null }
   if(row.rule==='checkin'&&accessBlocked(c.data,b.id)){row.reason='Waiting for the current rental signature or identity check';return null}
   if (b.status !== 'confirmed' || lifecycleOptout(c.data, b) || !lifecycleHome(c.data,b.propertyId).schedule[row.rule].enabled) { Object.assign(row, {status:'cancelled',reason:'Stay, guest preference or schedule no longer permits this send',revision:newId()}); return null }
   const quiet = quietUntil(c.data, b, Date.now())
@@ -74,6 +75,7 @@ export async function transmit(env: Bindings, data: Data, m: GuestMessage): Prom
  const inbox = inboxSettings(data), b = m.bookingId ? data.bookings.find(r => r.id === m.bookingId) : null
  try {
   if(m.promotionOfferId)try{await promotionMailAllowed(env,data,m)}catch(error){return {status:'discarded',detail:(error as Error).message,providerId:null}}
+  if ((m.source==='scheduled' || m.scheduledId) && b?.moveInMessagingPaused) return {status:'discarded',detail:'Automatic messages are paused for move-in',providerId:null}
   if (m.source==='scheduled' && b && lifecycleOptout(data,b)) return {status:'discarded',detail:'Guest opted out of automatic lifecycle messages',providerId:null}
   if (m.scheduledId) {
    const row=data.scheduled.find(r=>r.id===m.scheduledId)

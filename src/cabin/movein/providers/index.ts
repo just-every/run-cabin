@@ -29,7 +29,8 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     try {
       const native = nativeRows(provider, table)
       nativeHomes.push(...native.homes); nativeStays.push(...native.stays)
-      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns })
+      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns,
+        ...(native.unmappedColumns?.length ? { unmappedColumns: native.unmappedColumns } : {}) })
     } catch (error) { out.refusals.push({ file: table.name, row: 1, kind: 'file', reason: error instanceof Error ? error.message : 'Unrecognized report' }) }
   }
   if (supplemental.homes.size > 100) throw new Error('Initial move-in supports at most 100 homes')
@@ -42,6 +43,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     sourceHomes.set(home.id, home)
   }
   for (const stay of nativeStays) {
+    if (provider === 'uplisting' && stay.error) continue
     if (!stay.listingId) {
       const matches = named.get(stay.listingName) || []
       if (matches.length === 1) stay.listingId = matches[0]
@@ -57,6 +59,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   if (out.homes.length > 100 || sourceHomes.size > 100) throw new Error('Initial move-in supports at most 100 homes')
   out.balances = supplemental.balances
   const usedSupplements = new Set<string>()
+  const uplistingBookingIds = new Set<string>()
   for (const stay of nativeStays) {
     out.sourceTotals.reservations++
     const extra = supplemental.reservations.get(stay.id)
@@ -66,6 +69,11 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     const normalizedStatus = status(sourceStatus), normalizedChannel = channel(sourceChannel)
     const start = date(stay.start), end = date(stay.end)
     if (normalizedStatus === 'confirmed' && start && end && end > start) out.sourceTotals.futureNights += nights(start, end, asOf)
+    // A later copy cannot replace an earlier Uplisting row that fails validation.
+    if (provider === 'uplisting' && stay.id) {
+      if (uplistingBookingIds.has(stay.id)) { refuse(stay, 'reservation', 'Duplicate source reservation ID. Correct competing rows at the source and preview again.'); continue }
+      uplistingBookingIds.add(stay.id)
+    }
     if (stay.error) { refuse(stay, 'reservation', stay.error); continue }
     if (!stay.id || stay.id.length > 100 || stay.listingId.length > 100) { refuse(stay, 'reservation', 'Reservation and listing IDs must be nonempty and at most 100 characters'); continue }
     if (!start || !end || end <= start) { refuse(stay, 'reservation', 'Stay dates must be valid YYYY-MM-DD or US MM/DD/YYYY dates, with departure after arrival'); continue }
@@ -83,6 +91,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     out.guests.push({ externalId: guestId, name: stay.guestName, email: stay.email, phone: stay.phone, location: stay.location })
     const channelRef = stay.channelRef || value(r, 'Channel reference'), icalUid = value(r, 'iCal UID')
     out.stays.push({ externalId: stay.id, listingId: stay.listingId, guestId, start, end, channel: normalizedChannel, status: normalizedStatus,
+      ...(stay.arrivalTime ? { arrivalTime: stay.arrivalTime } : {}), ...(stay.departureTime ? { departureTime: stay.departureTime } : {}),
       ...(channelRef ? { channelRef } : {}), ...(icalUid ? { icalUid } : {}), location: stay.location })
   }
   for (const [id, row] of supplemental.reservations) if (!usedSupplements.has(id)) out.refusals.push({ ...row.location, kind: 'reservation', externalId: id, reason: 'Supplemental Reservation ID has no matching native report row' })
@@ -92,5 +101,6 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   if (provider === 'hostaway') out.warnings.push('Rental Activity does not include guest email/phone or native listing IDs. Homes match exact listing names; guest contact details remain empty where absent.')
   if (provider === 'ownerrez') out.warnings.push('Date Range Stay report lacks channel/status. Each reservation needs verified Channel and Status in the Cabin cutover file; blocks and pending holds are not imported as confirmed stays.')
   if (provider === 'guesty') out.warnings.push('Guesty reservations reports exclude owner stays. Export properties separately to include vacant homes; owner stays require separate handling.')
+  if (provider === 'uplisting') out.warnings.push('Cabin saves the reviewed plan. Keep the original Uplisting CSV for any columns shown as excluded. Automatic guest messages for imported stays start paused.')
   return out
 }

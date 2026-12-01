@@ -34,11 +34,21 @@ test('Uplisting Bookings Report moves into Cabin once and stays within the impor
   assert.equal(preview.status, 200)
   const previewPage = await preview.text()
   assert.ok(previewPage.includes('Uplisting move-in'), previewPage.match(/role="alert">([^<]+)/)?.[1])
+  assert.match(previewPage, /Source columns excluded from import/)
+  assert.match(previewPage, /2026-12-03 16:30 → 2026-12-07 09:00/)
+  assert.match(previewPage, /<small>HM7F3N51PL<\/small>/)
   const before = await first.state()
   assert.equal(before.properties.length, 0)
   assert.equal(before.bookings.length, 0)
   const [job] = before.importJobs
-  assert.equal(job.plan.mappings.find(mapping => mapping.file === 'bookings.csv').kind, 'Uplisting Bookings Report')
+  const mapping = job.plan.mappings.find(mapping => mapping.file === 'bookings.csv')
+  assert.equal(mapping.kind, 'Uplisting Bookings Report')
+  assert.deepEqual(mapping.unmappedColumns, [
+    'Booked at', 'Number of nights', 'Booking source', 'Currency', 'Number of guests', 'Accomodation total',
+    'Cleaning fee', 'Extra guest charges', 'Extra charges', 'Discounts', 'Booking taxes', 'Payment processing fee',
+    'Commission', 'Commission tax', 'Total payout', 'Cancellation fee', 'Accommodation management fee',
+    'Cleaning management fee', 'Total management fee', 'Note', 'Custom report field',
+  ])
   assert.deepEqual(job.plan.homes.map(home => [home.externalId, home.name, home.commissionBps]), [
     ['000041', 'Fern Lodge, "The Lookout"', 1850], ['000052', 'Cabaña del Lago', 2000],
   ])
@@ -76,6 +86,11 @@ test('Uplisting Bookings Report moves into Cabin once and stays within the impor
   })
   assert.equal(badReport.plan.stays.length, 0)
   assert.match(badReport.plan.refusals[0].reason, /missing columns: Multi-unit name/)
+  const invalidTime = await first.cmd('import.provider.preview', {
+    provider, asOf, files: files.map(file => ({ ...file, text: file.text.replace('16:30:00', '25:30:00') })),
+  })
+  assert.ok(!invalidTime.plan.stays.some(stay => stay.externalId === '0009101'))
+  assert.match(invalidTime.plan.refusals.find(r => r.externalId === '0009101' && r.row === 2)?.reason ?? '', /arrival and departure times/)
 
   const approval = { id: job.id, fingerprint: job.fingerprint }
   const input = { provider, asOf, files }
@@ -97,10 +112,15 @@ test('Uplisting Bookings Report moves into Cabin once and stays within the impor
   assert.equal(stay.propertyId, listingId)
   assert.equal(stay.start, '2026-12-03')
   assert.equal(stay.end, '2026-12-07')
+  assert.equal(stay.arrivalTime, '16:30')
+  assert.equal(stay.departureTime, '09:00')
   assert.equal(stay.guestName, 'Léa "Lee" Chen, Jr.')
   assert.equal(stay.channelRef, 'HM7F3N51PL')
   assert.equal(state.bookings.find(booking => booking.uid === 'uplisting:0009103').channelRef, '0038390104')
   assert.equal(state.bookings.find(booking => booking.uid === 'uplisting:0009103').status, 'cancelled')
+  assert.equal(state.bookings.find(booking => booking.uid === 'uplisting:0009104').channelRef, undefined)
+  assert.equal(stay.moveInMessagingPaused, true)
+  assert.deepEqual(state.scheduled, [])
   assert.ok(state.connections.some(connection => connection.propertyId === listingId && connection.channel === 'airbnb'))
   assert.equal((await first.db.prepare('SELECT COUNT(*) n FROM cb_movein_guests').first()).n, 8)
   assert.ok(!(await first.db.prepare('SELECT 1 FROM cb_movein_guests WHERE data LIKE ?').bind('%Duplicate Guest%').first()))
@@ -120,6 +140,7 @@ test('Uplisting Bookings Report moves into Cabin once and stays within the impor
     refusalsExplanation: 'Duplicate kept once. Other refused rows need correction before cutover.',
   })
   assert.equal(signed.status, 'signed-off')
+  assert.deepEqual((await first.state()).scheduled, [])
 
   assert.equal((await second.state()).bookings.length, 0)
   const secondFiles = files.map(file => ({ ...file, text: file.text.replace('Léa ""Lee"" Chen, Jr.', 'Mina Torres') }))
@@ -130,4 +151,28 @@ test('Uplisting Bookings Report moves into Cabin once and stays within the impor
   await first.cmd('import.provider.undo', { id: job.id })
   assert.equal((await first.state()).bookings.length, 0)
   assert.equal((await second.state()).bookings.length, 8)
+
+  const secondStay = (await second.state()).bookings.find(booking => booking.uid === 'uplisting:0009101')
+  const inboxPage = await second.send('/app/inbox?q=Mina+Torres', undefined, second.owner)
+  const threadPath = inboxPage.text.match(/<a class="thread-row(?: current)?" href="([^"]+)"/)?.[1]
+  assert.ok(threadPath)
+  const threadPage = await second.send(threadPath.replaceAll('&amp;', '&'), undefined, second.owner)
+  assert.match(threadPage.text, /Automatic messages are paused for this imported stay/)
+  assert.match(threadPage.text, /name="resumeMoveInMessaging" value="yes"/)
+  const preference = { bookingId: secondStay.id, bookingRevision: secondStay.revision, reason: 'Previous scheduler off; guest preferences confirmed.' }
+  const savedPreference = await second.cmd('inbox.optout', preference)
+  assert.deepEqual((await second.state()).scheduled, [])
+  const inbox = (await second.state()).inbox[0]
+  assert.equal(savedPreference.disabled, false)
+  const secondManager = await second.person('Avery', 'manager')
+  await second.cmd('inbox.optout', { ...preference, revision: inbox.revision, resumeMoveInMessaging: 'yes' }, secondManager.cookie, 403)
+  await second.cmd('inbox.optout', { ...preference, revision: inbox.revision, bookingRevision: 'stale', resumeMoveInMessaging: 'yes' }, second.owner, 409)
+  const resume = await second.mf.dispatchFetch(second.origin + '/app/action?name=inbox.optout&returnTo=/app/inbox', {
+    method: 'POST', headers: { origin: second.origin, cookie: second.owner, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ...preference, revision: inbox.revision, resumeMoveInMessaging: 'yes' }), redirect: 'manual',
+  })
+  assert.equal(resume.status, 200)
+  const afterResume = await second.state()
+  assert.ok(afterResume.scheduled.length > 0)
+  assert.ok(afterResume.scheduled.every(row => row.bookingId === secondStay.id))
 })

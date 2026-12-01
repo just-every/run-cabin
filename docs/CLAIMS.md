@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:MIGRATE-007:start -->
+MIGRATE-007 · CSV history, cutover rehearsal and accountable go-live · partial.
+
+Evidence: `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`; `src/cabin/ui/movein.ts`; `tests/movein.test.mjs`; `tests/movein-uplisting.mjs`; `docs/move-in-formats.md`.
+
+Remaining: Source versus saved reservation counts, future nights and opening owner balances; owner sign-off requires every difference and refused row accounted for. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Uplisting Bookings Report imports local arrival and departure times, lists excluded source columns and pauses automatic messages until owner review. Full vendor history, live cutover and channel partner account reconnection remain open.
+<!-- contract-status:MIGRATE-007:end -->

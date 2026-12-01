@@ -28,9 +28,21 @@ The importer reads `Booking #`, `Property`, `Arrival`, `Departure`, `Guest`, `Ph
 
 The OwnerRez fixture's canceled booking represents a report snapshot followed by a cancellation verified in the cutover inventory; cancellation is explicitly supplemental, not a fabricated native report column. For a current-only report, canceled reservations absent from the source report cannot be recovered by this import.
 
+### Uplisting
+
+In Uplisting, open **Insights → Reports → Access the old booking reports**. Select **Bookings**, choose the properties and date range, include canceled bookings, and request the report. Download the CSV from the report email. In Cabin, select **Uplisting** in **Move in**, set the cutover date, and upload the original CSV with a `cabin-cutover-uplisting.csv` file. Use the exact `Property ID` from the report for each home's owner terms, reconciled USD opening balance, and retained iCal links. [Uplisting Bookings Report and sample](https://support.uplisting.io/en/article/bookings-report-gx8vj/)
+
+Cabin maps `Property ID` and `Property name` to the home and `Booking ID` to the source reservation. It imports local `Check in` and `Check out` dates, `Arrival time` and `Departure time` to the minute, `Guest name`, `Guest email`, `Guest phone`, `Status`, `Channel name` and `Confirmation code` where supplied. `Uplisting` maps to a direct booking. `Vrbo (HomeAway)` and `HomeAway` map to Vrbo. Review each home's time zone in Cabin before enabling timed operations.
+
+Review refused rows for missing home mappings, conflicting booking IDs, unknown channels, invalid dates or times, and populated `Multi-unit name` values. A later duplicate cannot substitute for a refused first row. Map multi-unit bookings to individual units separately before blocking inventory.
+
+The preview lists excluded columns by file, including any extra report columns. Keep the original CSV for booking creation dates, reported night and party counts, direct booking sources, currency, prices, fees, taxes, discounts, payouts and notes. Cabin saves the plan and its exclusions. The original report remains with you. Supply owner opening balances separately from the booking amounts.
+
+Automatic guest messages start paused for imported Uplisting stays. After retiring the previous scheduler and confirming the guest's preferences, the installation owner can enable automatic messages for an active stay in **Inbox → Guest lifecycle preference**.
+
 ## Cabin supplemental cutover CSV
 
-The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, or `ownerrez`) and `Record type`. Header order is arbitrary; unused columns may be blank.
+The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez`, or `uplisting`) and `Record type`. Header order is arbitrary. Unused columns may be blank.
 
 | Record type | Required columns | Meaning |
 | --- | --- | --- |
@@ -71,7 +83,7 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 
 ## Synthetic bundles and reproducing evidence
 
-[Each native CSV bundle](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) contains a native `reservations.csv` and an explicitly named Cabin cutover CSV; Guesty also includes `properties.csv`. At cutover `2026-10-17`, each bundle has 2 homes, 3 reservations (2 confirmed and 1 canceled), 7 future nights, 2 opening balance lines totaling USD 1750.42, 6 retained feeds, and zero parser refusals. `calendar.example.com` links are reserved-domain examples, not working provider connections.
+The [native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) for Guesty, Hostaway and OwnerRez each contain `reservations.csv` and a Cabin cutover CSV. Guesty also includes `properties.csv`. At cutover `2026-10-17`, each bundle has 2 homes, 3 reservations (2 confirmed and 1 canceled), 7 future nights, 2 opening balance lines totaling USD 1750.42, 6 retained feeds, and zero parser refusals. The Uplisting bundle has `bookings.csv` and its cutover CSV. It exercises 18 booking rows, with 8 accepted and 10 refused. `calendar.example.com` links are reserved-domain examples.
 
 [API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain one response bundle per provider. The public move-in flow test includes recorded-response adapter assertions. From the application root, run:
 
@@ -79,10 +91,4 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 node --test tests/movein.test.mjs
 ```
 
-The adapter portion checks synthetic response shapes without contacting a provider. The public flow portion proves upload, preview, apply, reconciliation, signoff and undo against the test database.
-
-## Uplisting
-
-In Uplisting, open **Insights → Reports → Access the old booking reports**. Select **Bookings**, choose the properties and date range, enable canceled bookings, and request the report. Download the CSV from the report email. In Cabin, open **Move in**, choose **Uplisting**, set the cutover date, and upload the original CSV with a `cabin-cutover-uplisting.csv` file. Use `uplisting` in its `Provider` column and the report's exact `Property ID` for each home's owner terms, opening USD balance, and any retained iCal links. Preview the plan, apply the accepted records, and reconcile before signing off. [Uplisting Bookings Report and sample CSV](https://support.uplisting.io/en/article/bookings-report-gx8vj/)
-
-Cabin uses `Booking ID` and `Property ID` as text, local `Check in` and `Check out` dates, `Status`, `Channel name`, and guest details. `Uplisting` in `Channel name` maps to a direct booking, and `Vrbo (HomeAway)` and `HomeAway` map to Vrbo. `Confirmation code` is preserved when provided. Review refused rows for unknown channels, duplicate bookings, missing home mappings, or a populated `Multi-unit name` that requires separate unit mapping. Report prices, fees, notes and payouts stay in the source CSV. Supply the reconciled opening balance separately.
+The adapter tests check synthetic response shapes. The public flow tests cover upload, preview, apply, reconciliation, sign-off and undo against the test database.

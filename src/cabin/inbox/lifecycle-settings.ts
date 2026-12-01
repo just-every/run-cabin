@@ -1,4 +1,6 @@
-import { type Context, type InboxSettings, type MessageChannel, type ScheduleRule, type ScheduleSetting, need, text, newId, property } from '../model'
+import { type Context, type InboxSettings, type MessageChannel, type ScheduleRule, type ScheduleSetting, need, text, newId, owner, property } from '../model'
+import { instant } from '../clock'
+import { homeSettings } from '../homes'
 import { DEFAULT_SCHEDULE, RULES, RULE_NAMES, stored, inboxSettings } from './settings'
 export interface LifecycleHome {
  propertyId: string; revision: string; schedule: Record<ScheduleRule, ScheduleSetting>;
@@ -33,6 +35,17 @@ export function lifecycleCommand(c: Context, name: string, p: Record<string, unk
   const b = c.data.bookings.find(b => b.id === p.bookingId); need(b, 'Stay not found', 404)
   const row = stored(c, p.revision); row.lifecycle ??= { homes: [], optouts: [] }
   const decision = { bookingId: b.id, disabled: p.disabled === true || p.disabled === 'on', at: c.now, by: c.actor.id, reason: text(p.reason, 'guest preference source', 500) }
+  if (p.resumeMoveInMessaging === 'yes') {
+   owner(c.actor)
+   need(b.moveInMessagingPaused && b.revision === p.bookingRevision && b.status === 'confirmed' && !b.restorePaused && !b.guestErasedAt,
+    'Choose a current imported stay with automatic messages paused', 409)
+   const home = homeSettings(c, b.propertyId)
+   need(!decision.disabled && instant(`${b.end.slice(0, 10)}T${b.departureTime ?? home.checkOutTime}`, home.timeZone) > Date.parse(c.now),
+    'Automatic messages can resume only before checkout and with the guest’s permission', 409)
+   delete b.moveInMessagingPaused
+   b.revision = newId()
+   c.entityId = b.id
+  }
   row.lifecycle.optouts = [...row.lifecycle.optouts.filter(o => o.bookingId !== b.id), decision]
   return decision
  }

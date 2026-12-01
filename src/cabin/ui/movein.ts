@@ -1,8 +1,7 @@
 import { h, heading, panel, form, field, area, hidden, empty, badge, money, select } from './shared'
 import { atHome } from './ops'
 
-const providers: [string, string][] = [['guesty', 'Guesty'], ['hostaway', 'Hostaway'], ['ownerrez', 'OwnerRez']]
-providers.push(['uplisting', 'Uplisting'])
+const providers: [string, string][] = [['guesty', 'Guesty'], ['hostaway', 'Hostaway'], ['ownerrez', 'OwnerRez'], ['uplisting', 'Uplisting']]
 const metrics = [
   ['reservations', 'Reservations'],
   ['futureNights', 'Future nights'],
@@ -23,7 +22,9 @@ function records(plan: any) {
     p.links.length ? p.links.map((l: any) => `${h(l.channel)}<small>${h(l.url)}</small>`).join('<br>') : 'None',
   ]))}</details>
   <details class="movein-details"><summary>Reservations · ${plan.stays.length}</summary>${table('Reservations', ['Source ID', 'Home', 'Guest', 'Arrival / checkout', 'Channel', 'Status'], plan.stays.map((b: any) => [
-    h(b.externalId), homeName(b.listingId), h(guests.get(b.guestId)?.name ?? b.guestId), `${h(b.start)} → ${h(b.end)}`, h(b.channel), h(b.status),
+    h(b.externalId), homeName(b.listingId), h(guests.get(b.guestId)?.name ?? b.guestId),
+    `${h(b.start)}${b.arrivalTime ? ' ' + h(b.arrivalTime) : ''} → ${h(b.end)}${b.departureTime ? ' ' + h(b.departureTime) : ''}`,
+    `${h(b.channel)}${b.channelRef ? `<small>${h(b.channelRef)}</small>` : ''}`, h(b.status),
   ]))}</details>
   <details class="movein-details"><summary>Guests · ${plan.guests.length}</summary>${table('Guests', ['Name / source ID', 'Email', 'Phone'], plan.guests.map((g: any) => [
     `${h(g.name)}<small>${h(g.externalId)}</small>`, h(g.email), h(g.phone),
@@ -58,13 +59,15 @@ function signoff(job: any) {
 function providerJob(s: any, job: any) {
   const plan = job.plan
   const name = providers.find(([id]) => id === job.provider)?.[1] ?? job.provider
+  const exclusions = plan.mappings.filter((m: any) => m.unmappedColumns?.length)
   const refusals = plan.refusals.length ? `<div class="notice error"><strong>${plan.refusals.length} refused row${plan.refusals.length === 1 ? '' : 's'} — excluded from import</strong><p>Accepted rows can still be imported. Explain how every refused row is resolved before signing off.</p></div>${table('Refused rows', ['File', 'Row', 'Kind / source ID', 'Reason'], plan.refusals.map((r: any) => [h(r.file), h(r.row), `${h(r.kind)}${r.externalId ? `<small>${h(r.externalId)}</small>` : ''}`, h(r.reason)]))}` : '<p class="muted">No refused rows.</p>'
   const accepted = plan.homes.length
   return `<article class="record movein-job"><div class="record-title"><h3>${h(name)} move-in</h3>${badge(job.status)}</div><p class="muted">Cutover ${h(plan.asOf)} · Previewed ${h(atHome(s, null, job.createdAt))}</p>
     ${reconciliation(job)}${refusals}
     ${plan.warnings.length ? `<div class="notice"><strong>Review notes</strong><ul>${plan.warnings.map((w: string) => `<li>${h(w)}</li>`).join('')}</ul></div>` : ''}
     ${records(plan)}
-    <details class="movein-details"><summary>Source mapping &amp; fingerprint</summary>${table('Recognized source columns', ['File', 'Record kind', 'Columns'], plan.mappings.map((m: any) => [h(m.file), h(m.kind), m.columns.map(h).join(', ')]))}<p>Job <code>${h(job.id)}</code></p><p>Fingerprint <code>${h(job.fingerprint)}</code></p></details>
+    ${exclusions.length ? table('Source columns excluded from import', ['File', 'Columns'], exclusions.map((m: any) => [h(m.file), m.unmappedColumns.map(h).join(', ')])) : ''}
+    <details class="movein-details"><summary>Source mapping &amp; fingerprint</summary>${table('Source report columns', ['File', 'Record kind', 'Columns'], plan.mappings.map((m: any) => [h(m.file), h(m.kind), m.columns.map(h).join(', ')]))}<p>Job <code>${h(job.id)}</code></p><p>Fingerprint <code>${h(job.fingerprint)}</code></p></details>
     ${job.status === 'review' ? accepted ? form('import.provider.apply', 'import', hidden('id', job.id) + hidden('fingerprint', job.fingerprint) + '<p>Import the accepted homes, guests, reservations and balances in this exact preview. Refused rows stay excluded.</p>', 'Import accepted records') : '<p>No accepted records to import. Correct the source files and preview again.</p>' : ''}
     ${job.status === 'imported' ? signoff(job) : ''}
     ${job.signedOffAt ? `<p>Signed off ${h(atHome(s, null, job.signedOffAt))}.</p><details class="movein-details"><summary>Recorded explanations</summary><dl class="facts">${[...metrics, ['refusals', 'Refused rows']].filter(([key]) => job.explanations?.[key]).map(([key, label]) => `<dt>${h(label)}</dt><dd>${h(job.explanations[key])}</dd>`).join('') || '<dd>No differences or refused rows required explanations.</dd>'}</dl></details>` : ''}
@@ -94,7 +97,7 @@ export function movein(s: any, extras: any) {
   const jobs = s.importJobs ?? []
   const upload = form('import.provider.preview', 'import', select('provider', 'Current property manager', providers) + field('asOf', 'Cutover date', 'date', new Date().toISOString().slice(0, 10)) +
     '<label>Native export files<input type="file" name="sourceFiles" accept=".csv,text/csv" multiple required aria-describedby="movein-files"></label><p class="muted" id="movein-files">Select the original CSV exports together. Keep source IDs and column headings intact; see <a href="/docs/move-in-formats">supported provider reports</a>.</p>' +
-    '<label>Supplementary cutover file (optional)<input type="file" name="sourceFiles" accept=".csv,text/csv" aria-describedby="movein-supplement"></label><p class="muted" id="movein-supplement">Add missing ownership, commission, opening balances or iCal links using the <a href="/docs/move-in-formats">documented cutover format</a>. OwnerRez reservation rows also need channel and status in this file.</p>' +
+    '<label>Supplementary cutover file<input type="file" name="sourceFiles" accept=".csv,text/csv" aria-describedby="movein-supplement"></label><p class="muted" id="movein-supplement">Provide verified owner terms for each home, opening balances, and any retained iCal links using the <a href="/docs/move-in-formats">Cabin cutover format</a>. OwnerRez reservation rows also need channel and status in this file.</p>' +
     '<p>Preview saves the source mapping and accepted records for review. It creates no homes or reservations.</p>', 'Preview exports', 'enctype="multipart/form-data"')
   const legacy = `<details class="movein-details"><summary>Property-register CSV · homes only</summary><p>Use the original five-column kit to import homes, owners and commissions.</p>${form('import.preview', 'import', area('csv', 'Property register CSV', 'external_id,name,owner_name,owner_email,commission_bps\nhome-1,Seabreeze Cottage,Morgan Lee,morgan@property.example,1500') + '<p><a href="/docs/move-in">CSV shape and example fixture</a></p>', 'Preview move-in')}</details>`
   return heading('Move in with a review', 'Move in', 'Bring your homes, reservations, guests and opening owner balances into Cabin. Preview the exports, import the accepted records, then reconcile and sign off.') +
