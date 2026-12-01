@@ -1,4 +1,4 @@
-Cabin can move homes, owners, guests, reservations and opening owner balances from Guesty, Hostaway, OwnerRez or Lodgify exports. You preview a saved plan, import its accepted rows, compare source totals with the saved Cabin records, then sign off the cutover. The original homes-only property-register kit remains available under **Property-register CSV · homes only**.
+Cabin can move homes, owners, guests, reservations and opening owner balances from supported property-manager exports. You preview a saved plan, import its accepted rows, compare source totals with the saved Cabin records, then sign off the cutover. The original homes-only property-register kit remains available under **Property-register CSV · homes only**.
 
 ## Provider exports
 

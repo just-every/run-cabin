@@ -291,3 +291,11 @@ Evidence: `src/cabin/movein/providers/lodgify.ts`; `tests/movein.test.mjs`; `doc
 
 Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs, with supplemental owner terms, opening balances and feeds. The preview lists the handling of every CSV column and identifies missing artifacts. Imported stays require a home-specific schedule for automatic reminders and suppress historical messages. Refusals, reconciliation, replay protection, new Cabin guest links and installation isolation are tested with synthetic data. Property content and media, rates, messages, agreements, payment and refund history, tasks, website redirects and original guest links remain open.
 <!-- contract-status:MIGRATE-005:end -->
+
+<!-- contract-status:MIGRATE-006:start -->
+MIGRATE-006 · Switching from automation and field-operations sources · partial.
+
+Evidence: `src/cabin/movein/providers/hospitable.ts`; `tests/hospitable-movein.test.mjs`; `docs/move-in-formats.md`.
+
+Remaining: Hospitable’s Full Reservation Details CSV imports homes, historical and future stays, and guest contacts with supplementary owner terms, opening USD balances and retained iCal links. Preview shows source-row refusals and named excluded columns. Automatic guest messaging for imported homes starts disabled pending explicit home configuration. Full acceptance still requires a permissioned account export and live cutover, Hospitable guest-message, automation, pricing, lock and statement history, Breezeway field-operations import, and the single-workflow and readiness journey.
+<!-- contract-status:MIGRATE-006:end -->

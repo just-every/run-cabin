@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "d6fbc7c9c422da285ec3b740d89acc05ec308b0c62708704bd29c9d3a92982db",
+      "sha256": "eab56626d3626d145a6d1302b79c00143add0d7227efa7e08359968c3e48013d",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "17ef5f9b1bc814683943b127e83221fbfe96968d24f2e08d17447ce1d7a1a79e",
+      "sha256": "e73c8ca0ec5fc1cbe0374812076bccddc455a943ec786b899b87bc984e34b31a",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "d18a1049e1a66c183a1bbdaa4e8012461e041ea6ce5765f8d78bf98cf6e39fab",
+      "sha256": "e0eacd9ec8aa71abe75751ebbfa42435dee3b3799ec1ec46679c0f399becbfcb",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -280,11 +280,11 @@
       "executable": false
     },
     "docs/move-in-formats.md": {
-      "sha256": "57a5cbc9e13a37deacd5dee85b6779287e0e28e217193c8690d9c840ffcac4a8",
+      "sha256": "6ec12215c6a979457f01e8856a8d005c791f47468ea6786fa9ac4c47321eb842",
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "ef34a44c0911865ff602f1144c88472b4a60b2f16e145cfc4eb82267ac574c77",
+      "sha256": "15d8c50e6335c3ca08f81d250dc5881ae1bf08c6ff70e8e2f6fa61e530770a5f",
       "executable": false
     },
     "docs/native-pricing.md": {
@@ -632,7 +632,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "bcca72d47f5864ff9da9f67b4502ed493c0377cecad3f9f3faaf190e02b34ca2",
+      "sha256": "e988802df2d1bc0af20b61440bef24edd8acd33e97d408fd080d267b6e69d732",
       "executable": false
     },
     "packaging.json": {
@@ -1060,7 +1060,7 @@
       "executable": false
     },
     "scripts/cabin-domain-tests.mjs": {
-      "sha256": "b68bd3c1bfd9bf3cbcb166616210e32f75d882c8a37017161a5710b0e161051c",
+      "sha256": "7d57a5078b771bd39a46053969860946073618b928172a49f6c22f462175c750",
       "executable": false
     },
     "scripts/channel-agent/executor.mjs": {
@@ -2648,7 +2648,7 @@
       "executable": false
     },
     "src/cabin/inbox/lifecycle-settings.ts": {
-      "sha256": "6edc0e0df08cbce10e87d46a1c62acad3a0aecbfb1658826e3d28d8d8b36ba0f",
+      "sha256": "ab3508432b69976af7bdaf3acc5181f0a7d5a5a98ec9ecb87e8011b3e597a617",
       "executable": false
     },
     "src/cabin/inbox/lifecycle-ui.ts": {
@@ -2832,11 +2832,11 @@
       "executable": false
     },
     "src/cabin/movein/provider-plan.ts": {
-      "sha256": "998170bedbc9407c9f0676ff1399d70cf2b039301a8b722c65187a4b84833267",
+      "sha256": "3a8e642517418f18dc5710b654b770f51c0d312dedefb47ec320541c1ddb4712",
       "executable": false
     },
     "src/cabin/movein/provider-records.ts": {
-      "sha256": "4aae070824ecaf7a3ef58c3cec106d05db9eca87babf490c4b0a0fd10ff04ce5",
+      "sha256": "342d312eb3069d957b0676b5ce156e8342db788e3cf0ef7cf0b24ce46b1682bc",
       "executable": false
     },
     "src/cabin/movein/providers/csv.ts": {
@@ -2847,8 +2847,12 @@
       "sha256": "8d7ec838716bd5edb6d1d9f7f365dd942784e08bb4d529780b2ca854614dc3c2",
       "executable": false
     },
+    "src/cabin/movein/providers/hospitable.ts": {
+      "sha256": "9dd428a307b0dc80d1916d0f33a56b62dcd5a7918fc74f7f3cf855f5a855e924",
+      "executable": false
+    },
     "src/cabin/movein/providers/index.ts": {
-      "sha256": "ca856a923cfdfa965633a2a4d8d10285bb6e9239377c4722643fd62c8bb914d9",
+      "sha256": "100c4174bb7682d5b57f676689ce5637adaa923440fac6b97df74308ffb125a8",
       "executable": false
     },
     "src/cabin/movein/providers/lodgify.ts": {
@@ -2856,7 +2860,7 @@
       "executable": false
     },
     "src/cabin/movein/providers/native.ts": {
-      "sha256": "7615f53b8748a75ae810c0ef33344121ffc97d75246c6b97f34378f0d8d037f3",
+      "sha256": "d38b7cd55668cde9e5d2e8aa3c9f0e8bb0849621524bf5ac30e53be2f84a8324",
       "executable": false
     },
     "src/cabin/movein/providers/recorded-api.ts": {
@@ -2864,7 +2868,7 @@
       "executable": false
     },
     "src/cabin/movein/providers/types.ts": {
-      "sha256": "f513dd1b92bf383ff22b56b69996d39f8c1bea6696727a7a51e155594d95c249",
+      "sha256": "3e76611127a5a8ec928a5b1414a3c1cb2d587de212312c4ce9560de3e0e5c559",
       "executable": false
     },
     "src/cabin/movein/reconcile.ts": {
@@ -3536,7 +3540,7 @@
       "executable": false
     },
     "src/cabin/ui/movein.ts": {
-      "sha256": "3fab3c4b542addd5ed97b2540b71d8c07ed5367d5cdaa95597e8860a693f5664",
+      "sha256": "48cd338090c902a38214b7a292d045358908153db09051c2ff73f2498a2e135a",
       "executable": false
     },
     "src/cabin/ui/ops.ts": {
@@ -6355,6 +6359,14 @@
       "sha256": "65d59d950217ff435940532aa2095697a0ef944f88dbbab5aeeabd2471af3cb8",
       "executable": false
     },
+    "tests/fixtures/movein/hospitable/cabin-cutover-hospitable.csv": {
+      "sha256": "57f93f18b102f8a533f2fa4edf8d1f0ff816b53601dd77b481da5571de5f855b",
+      "executable": false
+    },
+    "tests/fixtures/movein/hospitable/reservations.csv": {
+      "sha256": "1b49e5ec54a4c54904a970ce9788ba5a0295516c78dc284b8c98bff0ece74088",
+      "executable": false
+    },
     "tests/fixtures/movein/hostaway/cabin-cutover-hostaway.csv": {
       "sha256": "979fda197653c29c2269cae3c877e4e3084e67a673d736e48dcc334f5420aa87",
       "executable": false
@@ -6380,7 +6392,7 @@
       "executable": false
     },
     "tests/fixtures/movein/README.md": {
-      "sha256": "a67e27b0815452263157b3804af4b06e5e311c90b8bd11de6d97306f7cfe6cd8",
+      "sha256": "477327d9a12870c86dabbe100f913eb83ce284c9676ba679a107e8a66ef42c02",
       "executable": false
     },
     "tests/fixtures/seam/access_codes_create.json": {
@@ -6425,6 +6437,10 @@
     },
     "tests/home-calendar.mjs": {
       "sha256": "ebfbe0ce6edf6376f82ce44b8a786530fdafbe05029f3f779f7bf99603f69952",
+      "executable": false
+    },
+    "tests/hospitable-movein.test.mjs": {
+      "sha256": "f116407abd6ca969d7e7180b7baa5d6340021ad64cc1594d38625f78e4601d14",
       "executable": false
     },
     "tests/hosted-backup.test.mjs": {
