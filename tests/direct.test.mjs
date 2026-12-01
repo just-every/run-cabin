@@ -204,17 +204,19 @@ test('RES-004: property weekdays govern guest checkout and staff quotes without 
   const config={...h.cfg,revision:h.home.revision}
   await h.cmd('direct.configure',{...config,checkInWeekdays:[2]},cleaner.cookie,403)
   await h.cmd('direct.configure',{...config,checkoutWeekdays:[7]},manager.cookie,400)
-  const saveForm=async(checkIn,checkout)=>{
-   const body=new URLSearchParams(config)
+  const saveForm=async(checkIn,checkout,body=new URLSearchParams())=>{
+   for(const [key,value] of Object.entries(config))body.append(key,String(value))
    for(const [key,days] of [['checkInWeekdays',checkIn],['checkoutWeekdays',checkout]]){
     body.append(key,'')
     for(const day of days)body.append(key,String(day))
    }
-   return h.mf.dispatchFetch(h.origin+'/app/action?name=direct.configure&returnTo=%2Fapp%2Fdirect',{
-    method:'POST',headers:{origin:h.origin,cookie:manager.cookie,'content-type':'application/x-www-form-urlencoded'},body
+   const request=new Request(h.origin+'/app/action?name=direct.configure&returnTo=%2Fapp%2Fdirect',{
+    method:'POST',headers:{origin:h.origin,cookie:manager.cookie},body
    })
+   return h.mf.dispatchFetch(request.url,{method:'POST',headers:request.headers,body:await request.arrayBuffer()})
   }
-  assert.match(await (await saveForm([], [5])).text(),/Choose one or more allowed check-in weekdays/)
+  const invalid=await (await saveForm([], [5],new FormData())).text()
+  assert.equal(invalid.match(/role="alert">([^<]+)/)?.[1],'Choose one or more allowed check-in weekdays')
   const saved=await (await saveForm([2,4],[5])).text()
   assert.match(saved,/Allowed check-in days: Tuesday, Thursday/)
   assert.match(saved,/Allowed checkout days: Friday/)

@@ -169,6 +169,7 @@ async function bodyBytes(request:Request){
 }
 async function inputBody(request:Request):Promise<Record<string,unknown>>{
  const bytes=await bodyBytes(request),type=request.headers.get('content-type')??'';let input:Record<string,unknown>
+ const weekdayFields=['checkInWeekdays','checkoutWeekdays']
  if(type.includes('application/json')){let value:unknown;try{value=JSON.parse(new TextDecoder().decode(bytes))}catch{fail('Invalid JSON')};need(value&&typeof value==='object'&&!Array.isArray(value),'Expected a JSON object');return value as Record<string,unknown>}
  if(type.includes('multipart/form-data')){
   const form=await new Response(bytes,{headers:{'content-type':type}}).formData();input={}
@@ -180,9 +181,13 @@ async function inputBody(request:Request):Promise<Record<string,unknown>>{
    else{need(!(value instanceof File),'Upload photos with the photo field');input[key]=form.getAll(key).length>1?form.getAll(key):value}
   }
  }else if(type.includes('application/x-www-form-urlencoded')){const form=new URLSearchParams(new TextDecoder().decode(bytes));input=Object.fromEntries(form);for(const key of ['actions','providers','propertyIds','vendorIds','inventoryUnits'])if(form.has(key))input[key]=form.getAll(key);if(form.has('cleanerIds'))input.cleanerIds=form.getAll('cleanerIds').filter(Boolean);if(form.has('approvedCleanerIds'))input.approvedCleanerIds=form.getAll('approvedCleanerIds').filter(Boolean);if(form.has('expenseDescription')){input.expenseDescription=form.getAll('expenseDescription');input.expenseAmount=form.getAll('expenseAmount')}if(form.has('lineDescription')){input.lineDescription=form.getAll('lineDescription');input.lineAmount=form.getAll('lineAmount')}
-  for(const key of ['checkInWeekdays','checkoutWeekdays'])if(form.has(key))input[key]=form.getAll(key).filter(Boolean)
+  for(const key of weekdayFields)if(form.has(key))input[key]=form.getAll(key)
  }
  else return fail('Use JSON, a form, or a photo upload',415)
+ for(const key of weekdayFields)if(key in input){
+  const values=input[key]
+  input[key]=(Array.isArray(values)?values:[values]).filter(Boolean)
+ }
  if(input.dispatchEnabled==='on')input.dispatch={templateName:input.dispatchTemplateName,instructions:input.dispatchInstructions,durationMinutes:Number(input.dispatchDurationMinutes),rateCents:Math.round(Number(input.dispatchRateDollars)*100),startOffsetMinutes:Number(input.dispatchStartOffsetMinutes),finishBeforeMinutes:Number(input.dispatchFinishBeforeMinutes),approvedCleanerIds:Array.isArray(input.approvedCleanerIds)?input.approvedCleanerIds:[input.approvedCleanerIds].filter(Boolean),offerCount:Number(input.dispatchOfferCount),responseMinutes:Number(input.dispatchResponseMinutes),reminderMinutes:Number(input.dispatchReminderMinutes),escalationMinutes:Number(input.dispatchEscalationMinutes)}
  if('commissionPercent' in input){const amount=String(input.commissionPercent);need(/^\d+(?:\.\d{1,2})?$/.test(amount),'Enter a commission percentage with at most two decimal places');input.commissionBps=Math.round(Number(amount)*100);delete input.commissionPercent}
  for(const key of ['commissionBps','managementFeeCents'])if(key in input&&input[key]!=='')input[key]=Number(input[key]);else if(input[key]==='')delete input[key]
