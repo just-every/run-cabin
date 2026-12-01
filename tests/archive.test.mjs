@@ -32,7 +32,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
   try {
     for (const path of [source,restored,erased]) await checkout(path)
     await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'], { cwd:source, env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}, maxBuffer:2e6 })
-    h=await harness({root:source,outbound:archiveEdge,installation:'examples/brightpath-physio'})
+    h=await harness({root:source,outbound:archiveEdge})
     const preview=await h.cmd('import.preview',{csv:'external_id,name,owner_name,owner_email,commission_bps\nhome-one,Temporary property,Temporary host,temporary@stay.example,1500\n'})
     await h.cmd('import.approve',{id:preview.id,fingerprint:preview.fingerprint})
     const p=(await h.state()).properties[0]
@@ -44,6 +44,9 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
+    const identity={auth:h.auth,owner:h.owner}
+    await h.close();h=null
+    h=await harness({root:source,...identity,outbound:archiveEdge,installation:'examples/brightpath-physio'})
     const clinic=await h.cmd('property.save',{
      name:'Temporary Leeds clinic',ownerName:'Clinic Facilities',ownerEmail:'facilities@brightpath.example',commissionBps:0,
     })
@@ -60,7 +63,6 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
-    const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
     await command(source,['export','--output',old])

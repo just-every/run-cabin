@@ -6212,7 +6212,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "64d0545293f6df42726155c54b3b975bc352e7f824b9beda0c25e99bc80fa63c",
+      "sha256": "4acbd56642ad86bb1640cc452f94fb4ae1e440ea7e2438b624fc9e8e3dd9616e",
       "executable": false
     },
     "tests/audit.test.mjs": {
