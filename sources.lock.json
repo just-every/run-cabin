@@ -6176,11 +6176,11 @@
       "executable": false
     },
     "tests/archive-records.mjs": {
-      "sha256": "f4e01403b8c7a12b709dd34ea19a4bb455a6fb128243cc207a759ca306157ee3",
+      "sha256": "02173ab4960bc694d67b6616eaec56ba5e9a5b2265f70c1d6660ff7f5e702a66",
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "52b0d7ef57f8b735ba9ae8ec4b44b3c332f72233f5acb054c125aab21ef1a5ea",
+      "sha256": "e3fd2021dfdf444c8c4a2ed26fa252bbf16a567e8afc75517a26d6a0d1d05868",
       "executable": false
     },
     "tests/audit.test.mjs": {

@@ -103,6 +103,7 @@ export async function checkRestored(h,owner,proof) {
  const reconnect={id:savedCalendar.id,revision:savedCalendar.revision,propertyId:savedCalendar.propertyId,channel:'ical',name:savedCalendar.name,url:'https://calendar.stay.example/fresh.ics'}
  await h.cmd('channel.update',reconnect,owner,409)
  const channels=await h.send('/app/channels',undefined,owner)
+ assert.equal(channels.status,200)
  assert.match(channels.text,/Paused after restore/)
  assert.match(channels.text,/rate limited this sync \(HTTP 429\)/)
  assert.doesNotMatch(channels.text,/>Rate limited<|next retry <time/)
