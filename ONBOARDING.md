@@ -1,26 +1,22 @@
-# Foundation setup adapter
+# Cabin setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+For data move-in, sign in as the owner and open the import screen in the
+destination Cabin app:
 
 ```text
 /app/import
 ```
 
 Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+approve that exact plan to apply it. Reconcile the result against native data
+and use Undo from the same history when needed. See [Move in](docs/move-in.md)
+for supported formats and [backup and restore](docs/backup.md) for installation
+`.rer` archives.
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-cabin`. Use `dev` in place of
+`setup` to also start the app. Without Node, use
+`curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-cabin`.
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
@@ -29,7 +25,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Cabin owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;

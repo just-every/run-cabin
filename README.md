@@ -6,6 +6,12 @@ The run site is at **https://run-cabin.com**, with its docs at `/docs` and its R
 
 ## Start from a fresh clone
 
+Already in a Cabin checkout? Run `rer dev` from its root. If `rer` is
+missing and Node 22 or later is on PATH, run `npx -y @runeditrun/rer cli install`
+and then `export PATH="$HOME/.local/bin:$PATH"` in the same shell. See the
+[toolchain recovery steps](RUN-LOCALLY.md#recover-a-pinned-toolchain-download)
+if the first launch cannot download pnpm or Node.
+
 Install Git, then run one line to install the launcher, clone Cabin and start it:
 
 ```sh
@@ -82,6 +88,6 @@ pnpm run typecheck
 rer verify
 ```
 
-GitHub Verify shards source, types, domain, restore, run site and production runtime checks. Package mode pins `@runeditrun/rer@0.2.47`. Foundation: Base `ada9f574d8a7247edc3a1180b593ad182b1fbb37`. [Source reuse](docs/source-notes.md), [operations](RUN-LOCALLY.md), [agent instructions](AGENTS.md).
+GitHub Verify shards source, types, domain, restore, run site and production runtime checks. See [package.json](package.json) for the checkout's runner and toolchain pins and [edition.json](edition.json) for the foundation sources. [Source reuse](docs/source-notes.md), [operations](RUN-LOCALLY.md), [agent instructions](AGENTS.md).
 
 Run Cabin and review hosting options at https://run-cabin.com/run.

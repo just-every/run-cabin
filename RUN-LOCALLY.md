@@ -47,6 +47,27 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a pinned toolchain download
+
+On a managed machine, the npm registry can be reachable even when RER's direct
+download fails or times out. If that happens, install Cabin's pinned tools
+from npm into a user-local directory, put them on PATH in the current shell,
+and retry the same command:
+
+```sh
+cabin_tools="$HOME/.rer/cabin-toolchain"
+cabin_node="$(tr -d '\r\n' < .node-version)"
+cabin_pnpm="$(node -p 'require("./package.json").packageManager')"
+npm install --prefix "$cabin_tools" --no-save "node@$cabin_node" "$cabin_pnpm"
+export PATH="$cabin_tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+Keep that PATH for later launch and verification commands in this checkout.
+The two version commands should match `.node-version` and `packageManager`.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
