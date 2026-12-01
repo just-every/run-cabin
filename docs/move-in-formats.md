@@ -47,6 +47,8 @@ Retain the original **channel export** URL that was imported into the former PMS
 
 ## Reconciliation and limits
 
+Move in lists the populated columns that Cabin skips in each native report. Use the original exports to retain those fields.
+
 Initial limit: 100 homes, 500 nonempty data rows across all uploads, 20 files and 2 MB combined. Source reservation totals include valid and refused native rows. Future nights include parseable confirmed spans from `max(arrival, cutover)` up to the exclusive checkout date. Supplemental OwnerRez status determines whether those source nights are confirmed. Source owner balance totals include every parseable USD balance line, even one later refused for identity/date validation. Decimal conversion and sums must fit exact integer cents. Non-USD lines are refused without conversion.
 
 Native rows retain `{file,row}` provenance. Reports without guest IDs get a deliberately source-scoped `reservation:ID:guest` identity. Equal guest names are never evidence that two contacts are the same person. Dates are property-local calendar dates; UTC timestamps must not simply be sliced to obtain stay dates. Imported bookings retain cancellation status and optional channel reference/iCal UID, allowing the lifecycle layer to detect conflicts and avoid duplicating later calendar events.

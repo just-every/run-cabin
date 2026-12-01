@@ -30,6 +30,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
       const native = nativeRows(provider, table)
       nativeHomes.push(...native.homes); nativeStays.push(...native.stays)
       out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns })
+      if (native.omittedColumns.length) out.warnings.push(`Populated columns skipped in ${table.name}: ${native.omittedColumns.join(', ')}.`)
     } catch (error) { out.refusals.push({ file: table.name, row: 1, kind: 'file', reason: error instanceof Error ? error.message : 'Unrecognized report' }) }
   }
   if (supplemental.homes.size > 100) throw new Error('Initial move-in supports at most 100 homes')
@@ -38,6 +39,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   const sourceHomes = new Map<string, NativeHome>()
   const refuse = (item: NativeStay | NativeHome, kind: string, reason: string) => out.refusals.push({ ...item.location, kind, reason, ...(item.id ? { externalId: item.id } : {}) })
   for (const home of nativeHomes) {
+    if (home.error) { refuse(home, 'home', home.error); continue }
     if (!home.id || home.id.length > 100 || !home.name || home.name.length > 160) { refuse(home, 'home', 'Native listing needs its ID (at most 100 characters) and name (at most 160 characters)'); continue }
     sourceHomes.set(home.id, home)
   }

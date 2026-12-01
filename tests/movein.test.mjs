@@ -13,6 +13,9 @@ test('a host moves native provider exports into reconciled listings, guests and 
   for(const provider of ['guesty','hostaway','ownerrez']){
    const dir=`tests/fixtures/movein/${provider}`
    const files=await Promise.all((await readdir(dir)).filter(name=>name.endsWith('.csv')).map(async name=>({name,text:await readFile(`${dir}/${name}`,'utf8')})))
+   const native=files.find(file=>file.name==='reservations.csv')
+   const privateNote='Unmapped private note from the old system'
+   if(provider==='ownerrez')native.text=native.text.replace(',3,2,0,0,,,',`,3,2,0,0,,,${privateNote}`)
    const form=new FormData();form.set('provider',provider);form.set('asOf','2026-10-17')
    for(const file of files)form.append('sourceFiles',new File([file.text],file.name,{type:'text/csv'}))
    // Browser forms include an empty optional supplementary input.
@@ -21,9 +24,15 @@ test('a host moves native provider exports into reconciled listings, guests and 
    const denied=await h.mf.dispatchFetch(h.origin+'/app/action?name=import.provider.preview&returnTo=/app/import',{method:'POST',headers:{origin:h.origin,'content-type':contentType},body:multipart})
    assert.equal(denied.status,401)
    const response=await h.mf.dispatchFetch(h.origin+'/app/action?name=import.provider.preview&returnTo=/app/import',{method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':contentType},body:multipart})
-   assert.equal(response.status,200,await response.clone().text())
+   const page=await response.text()
+   assert.equal(response.status,200,page)
    let state=await h.accessState(),job=state.importJobs.find(j=>j.provider===provider)
-   assert.ok(job,`${provider} preview saved: ${(await response.text()).match(/role="alert"[^>]*>([^<]+)/)?.[1]}`);assert.equal(state.properties.length,0)
+   assert.ok(job,`${provider} preview saved: ${page.match(/role="alert"[^>]*>([^<]+)/)?.[1]}`);assert.equal(state.properties.length,0)
+   const skipped=job.plan.warnings.find(note=>note.startsWith('Populated columns skipped in reservations.csv: '))
+   assert.ok(skipped,`${provider} reports populated skipped columns`)
+   assert.ok(skipped.includes({guesty:'Currency',hostaway:'Payment method, Paid',ownerrez:'Other Fields'}[provider]))
+   assert.ok(!skipped.includes({guesty:'Reservation ID',hostaway:'Reservation ID',ownerrez:'Door Code'}[provider]))
+   assert.ok(page.includes(skipped));assert.ok(!page.includes(privateNote));assert.ok(!JSON.stringify(job.plan).includes(privateNote))
    assert.equal(job.plan.refusals.length,0,JSON.stringify(job.plan.refusals))
    assert.ok(job.plan.homes.length>0);assert.ok(job.plan.stays.length>0);assert.ok(job.plan.guests.length>0);assert.ok(job.plan.balances.length>0)
    assert.deepEqual(job.reconciliation.source,{reservations:3,futureNights:7,ownerBalanceCents:175042})
@@ -48,10 +57,14 @@ test('a host moves native provider exports into reconciled listings, guests and 
    assert.equal((await h.db.prepare('SELECT COUNT(*) n FROM cb_movein_guests').first()).n,0)
    // A duplicate source row is named, excluded and remains visible in source
    // counts; unexplained differences cannot be signed off.
-   const native=files.find(f=>f.name==='reservations.csv')
    const lines=native.text.trimEnd().split('\n'),badFiles=files.map(f=>f===native?{...f,text:f.text.trimEnd()+'\n'+lines[1].replace('Alex Morgan','Refused duplicate guest')+'\n'}:f)
+   if(provider==='guesty'){
+    const properties=badFiles.find(file=>file.name==='properties.csv')
+    properties.text=properties.text.trimEnd()+'\nmalformed-home,Extra field,Title,Unexpected\n'
+   }
    const bad=await h.cmd('import.provider.preview',{provider,files:badFiles,asOf:'2026-10-17'})
    assert.ok(bad.plan.refusals.some(r=>r.file===native.name&&r.row>1&&r.externalId))
+   if(provider==='guesty')assert.ok(bad.plan.refusals.some(r=>r.file==='properties.csv'&&r.externalId==='malformed-home'&&r.reason.includes('found 4')))
    assert.ok(!bad.reconciliation.matched)
    const imported=await h.cmd('import.provider.apply',{id:bad.id,fingerprint:bad.fingerprint})
    assert.ok(!(await h.accessState()).bookings.some(b=>b.guestName==='Refused duplicate guest'))
