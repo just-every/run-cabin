@@ -2,10 +2,11 @@ import { publicPriceSource } from '../pricing/source.ts'
 
 // Portable business history has no live installation or guest capabilities.
 const pause = 'Restored history: review and reconnect before creating new work. Old effects are never replayed.'
-const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
+const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|stay-feedback\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
 function text(value) {
  return value.replace(privateLink, '[private link removed on export]')
   .replace(/\/stay\/[a-f0-9]{48}\b/g, '[private link removed on export]')
+  .replace(/\/stay-feedback\/[a-f0-9-]{36}\/[a-f0-9]{64}\b/gi, '[private link removed on export]')
   .replace(/((?:door|guest|cleaner|entry|access)\s*code\s*[:#]?\s*)\d{4}\b/gi, '$1[removed on export]')
 }
 function redact(value) {
@@ -69,8 +70,10 @@ export function exportRow(table, row) {
   return {...row,plan:JSON.stringify(plan),inventory:inventory?JSON.stringify(inventory):null}
  }
  if (table !== 'cb_records') return row
- const kind = row.kind, stripped = scrub(JSON.parse(row.data)), data = ['messages','notices','scheduled','threadCases'].includes(kind) ? redact(stripped) : stripped
+ const kind = row.kind, stripped = scrub(JSON.parse(row.data))
+ const data = ['messages','notices','scheduled','threadCases'].includes(kind) || kind === 'recoveries' && stripped.issue?.source === 'feedback' ? redact(stripped) : stripped
  if (['messages','notices'].includes(kind) && typeof data.text === 'string') data.text = text(data.text)
+ if (kind === 'messages') delete data.feedbackLinkIssued
  if(kind==='messages'&&data.control)delete data.control.baseline
  if(kind==='inquiries')data.restorePaused=true
  if(kind==='messages'&&data.providerId?.startsWith('channel-read:inquiry:')){data.status='discarded';data.detail=pause}

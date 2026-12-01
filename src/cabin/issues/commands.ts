@@ -38,10 +38,20 @@ export async function issueCommand(c:Context,name:string,p:Record<string,unknown
  const r=c.data.recoveries.find(r=>r.id===p.id&&r.issue);need(r,'Guest issue not found',404);exact(r,p.revision)
  const i=r.issue!,b=c.data.bookings.find(b=>b.id===r.bookingId);need(b?.status==='confirmed'&&!b.guestErasedAt&&!r.restorePaused,'The stay needs review before further service actions',409)
  const policy=issuePolicy(c,r.propertyId)
+ const assigned=i.assignedId==='installation-owner'?c.actor.role==='owner':c.actor.memberId===i.assignedId
  if(name==='issue.accept'){
-  need(i.assignedId==='installation-owner'?c.actor.role==='owner':c.actor.memberId===i.assignedId,'Only the named responsible host can accept this issue',403)
+  need(assigned,'Only the named responsible host can accept this issue',403)
+  need(i.source!=='feedback'||r.status!=='closed','This feedback case is closed',409)
   i.humanAcceptedAt=c.now;note(c,r,'Named host accepted responsibility','The host will follow the guest issue to completion.');return r
  }
+ if(name==='issue.resolveFeedback'){
+  need(i.source==='feedback'&&r.status!=='closed','Choose an open post-stay feedback case',409)
+  need(assigned||c.actor.role==='owner','Only the assigned host or installation owner can record a resolution',403)
+  need(i.humanAcceptedAt||c.actor.role==='owner','Accept responsibility before recording a resolution',409)
+  const evidence=text(p.evidence,'what resolved the guest’s concern',1000)
+  r.status='closed';r.closedAt=c.now;note(c,r,'Host recorded post-stay resolution',evidence);return r
+ }
+ need(i.source!=='feedback','Use the post-stay follow-up actions for this case',409)
  need(i.category!=='emergency','An emergency remains with the named human. Do not dispatch or close it as an automated service fix.',409)
  need(r.status!=='closed','This issue is closed. A new report opens a new case.',409)
  if(name==='issue.followup'){
@@ -81,7 +91,7 @@ export async function issueCommand(c:Context,name:string,p:Record<string,unknown
 export function guestIssueResponse(c:Context,b:Booking,code:AccessCode,p:URLSearchParams){
  const r=c.data.recoveries.find(r=>r.id===p.get('caseId')&&r.bookingId===b.id&&r.issue);need(r,'Issue not found',404);exact(r,p.get('revision'))
  const i=r.issue!,task=c.data.tasks.find(t=>t.id===i.taskId)
- need(code.status==='issued'&&b.status==='confirmed'&&!b.guestErasedAt&&r.status!=='closed'&&i.category!=='emergency','This issue is not awaiting a guest service response',409)
+ need(i.source!=='feedback'&&code.status==='issued'&&b.status==='confirmed'&&!b.guestErasedAt&&r.status!=='closed'&&i.category!=='emergency','This issue is not awaiting a guest service response',409)
  need(task?.status==='closed'&&task.work?.accepted&&task.work?.inspected&&task.revision===i.workRevision,'The fix still needs inspected field evidence',409)
  const response=p.get('response'),evidence=text(p.get('evidence'),'what you observed',1000)
  if(response==='unresolved'){

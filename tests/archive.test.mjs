@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
 import { homeDay } from './home-calendar.mjs'
+import { exportRow } from '../src/cabin/archive/transform.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/.bin/rer')
 const command = async (cwd, args, expected = 0) => {
@@ -27,6 +28,12 @@ async function checkout(root) {
   for (const name of ['package.json','pnpm-lock.yaml','OPERATIONS.json','RUN-LOCALLY.md','ACCEPTANCE.md','SEED-COMMAND-CONTRACT.md','OPERATIONS.md','.node-version','wrangler.jsonc','deploy.json','rer-setup.json','scripts','src','migrations']) await cp(name, join(root,name), { recursive: true })
   await symlink(resolve('node_modules'), join(root,'node_modules'), 'dir')
 }
+test('DATA-001: archived review rows from before private feedback still validate unchanged', () => {
+  const legacy = { kind: 'scheduled', id: 'legacy-review', revision: '1', data: JSON.stringify({
+    id: 'legacy-review', revision: '1', rule: 'review', status: 'sent', content: 'Thank you for staying.'
+  }) }
+  assert.deepEqual(exportRow('cb_records', legacy), legacy)
+})
 test('DATA-001: public CLI archive round trip refuses damaged or populated stores and respects erasure', { timeout: 240_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'cabin-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased')
   let h
@@ -52,6 +59,19 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(packet.value.dueAt,'2026-01-14T18:45:00.000Z')
     assert.equal(packet.value.packet.turnovers[0].photos[0].base64,(await readFile('tests/fixtures/checklist.png')).toString('base64'))
     const proof=await populateArchive(h,p,cleaner)
+    const reviewAddress = 'review-guest@stay.example', day = n => homeDay(n, 'America/New_York')
+    const feedbackStay = await h.cmd('reservation.request', { propertyId: p.id, channel: 'direct', guestName: 'Review Guest', guestEmail: reviewAddress, start: day(-3), end: day(-2) })
+    const mails = (await h.db.prepare('SELECT message FROM rer_mail_development_outbox').all()).results.map(row => JSON.parse(row.message))
+    const mailed = mails.find(message => message.to.includes(reviewAddress) && message.subject.startsWith('Thank you for staying'))
+    assert.ok(mailed)
+    const feedbackUrl = new URL(mailed.text.match(/https?:\/\/\S+\/stay-feedback\/\S+/)[0])
+    const feedbackResponse = await h.mf.dispatchFetch(feedbackUrl.href, { method: 'POST', headers: { origin: h.origin, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ rating: 2, comment: 'One lamp was broken.' }) })
+    assert.equal(feedbackResponse.status, 200)
+    const feedbackState = await h.state()
+    const review = feedbackState.scheduled.find(row => row.bookingId === feedbackStay.bookingId && row.rule === 'review')
+    const feedbackCase = feedbackState.recoveries.find(row => row.bookingId === feedbackStay.bookingId && row.issue?.source === 'feedback')
+    assert.equal(review.feedback.comment, 'One lamp was broken.')
+    assert.ok(feedbackCase)
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
@@ -97,6 +117,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const restoredPacket=await h.send(packetPath,undefined,signed)
     assert.equal(restoredPacket.status,200)
     assert.equal(restoredPacket.text,packet.text)
+    assert.deepEqual(saved.scheduled.find(row => row.id === review.id).feedback, review.feedback)
+    assert.deepEqual(saved.recoveries.find(row => row.id === feedbackCase.id).issue, feedbackCase.issue)
+    assert.equal(saved.recoveries.find(row => row.id === feedbackCase.id).reason, feedbackCase.reason)
+    const restoredMessage = saved.messages.find(message => message.id === review.messageId)
+    assert.equal(restoredMessage.status, 'sent')
+    assert.equal(restoredMessage.feedbackLinkIssued, undefined)
+    assert.equal((await h.send(feedbackUrl.pathname)).status, 404)
     assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))

@@ -4,6 +4,7 @@ import type { IssueCategory } from './types'
 import { note } from '../recovery/cases'
 import { guestMessage } from '../recovery/messages'
 import { homeSettings } from '../homes'
+import { hasAction, permitsProperty } from '../permissions/policy'
 
 export const EMERGENCY = 'If anyone is in immediate danger, leave the affected area if you can do so safely and call 911. Do not use affected equipment. Contact the named host now. Cabin cannot assess physical safety.'
 export function classifyIssue(reason:string,hint?:unknown):IssueCategory {
@@ -21,18 +22,26 @@ export function issueBaseline(c:Context,r:Recovery){
 export function issueNotice(c:Context,r:Recovery,subject:string,body:string){
  const i=r.issue!;c.data.notices.push({id:newId(),revision:newId(),propertyId:r.propertyId,memberId:i.assignedId,email:i.assignedEmail,kind:'issue',...(i.category==='emergency'?{priority:'urgent' as const}:{}),recordId:r.id,subject,text:`${i.assignedName}: ${body}\nCase ${r.id}. Open Stay recovery to review the reservation, sources and work.`,status:'pending',detail:null,createdAt:c.now,sentAt:null})
 }
-export function openGuestIssue(c:Context,b:Booking,reason:string,source:'portal'|'inbox'|'staff',ownerEmail:string,hint?:unknown,messageId?:string){
+function feedbackHost(c:Context,b:Booking,ownerEmail:string){
+ const policy=issuePolicy(c,b.propertyId)
+ const host=c.data.members.find(m=>m.id===policy?.responsibleId&&m.active&&m.role==='manager')
+ if(host&&permitsProperty(host,b.propertyId)&&hasAction(host,'operations:read')&&hasAction(host,'issue.accept'))return host
+ return {id:'installation-owner',name:'Installation owner',email:ownerEmail}
+}
+export function openGuestIssue(c:Context,b:Booking,reason:string,source:NonNullable<Recovery['issue']>['source'],ownerEmail:string,hint?:unknown,messageId?:string){
  need(b.status==='confirmed'&&!b.guestErasedAt,'Choose an active reservation',409)
  const duplicate=messageId&&c.data.recoveries.find(r=>r.issue?.messageId===messageId);if(duplicate)return duplicate
- const category=classifyIssue(reason,hint),policy=issuePolicy(c,b.propertyId)
+ const feedback=source==='feedback',category=feedback?'other':classifyIssue(reason,hint),policy=issuePolicy(c,b.propertyId)
+ const host=feedback?feedbackHost(c,b,ownerEmail):{id:policy?.responsibleId??'installation-owner',name:policy?.responsibleName??'Installation owner',email:policy?.responsibleEmail??ownerEmail}
  const t=c.data.turnovers.find(t=>t.nextBookingId===b.id&&t.status!=='cancelled')??c.data.turnovers.find(t=>t.bookingId===b.id&&t.status!=='cancelled')
- const r:Recovery={id:newId(),revision:newId(),propertyId:b.propertyId,bookingId:b.id,turnoverId:t?.id??'',trigger:'guest_problem',reason:text(reason,'issue report',8000),status:category==='emergency'||!policy?'escalated':'open',createdAt:c.now,createdBy:c.actor.id,history:[],issue:{category,source,messageId,assignedId:policy?.responsibleId??'installation-owner',assignedName:policy?.responsibleName??'Installation owner',assignedEmail:policy?.responsibleEmail??ownerEmail,policyRevision:policy?.revision??'',declines:[]}}
+ const r:Recovery={id:newId(),revision:newId(),propertyId:b.propertyId,bookingId:b.id,turnoverId:t?.id??'',trigger:'guest_problem',reason:text(reason,'issue report',8000),status:category==='emergency'||!policy?'escalated':'open',createdAt:c.now,createdBy:c.actor.id,history:[],issue:{category,source,messageId,assignedId:host.id,assignedName:host.name,assignedEmail:host.email,policyRevision:policy?.revision??'',declines:[]}}
  need(r.issue!.assignedEmail,'A named responsible host must be configured',409)
  if(category==='emergency')r.issue!.emergencyInstructions=EMERGENCY
  c.data.recoveries.push(r);note(c,r,'Issue classified',`${category}; source ${source}; reservation revision ${b.revision}; ${policy?'approved policy '+policy.revision:'no approved troubleshooting policy; human review required'}`)
- const instruction=category!=='emergency'&&policy?.instructions.find(i=>i.category===category)
+ const instruction=!feedback&&category!=='emergency'&&policy?.instructions.find(i=>i.category===category)
  if(instruction)r.issue!.troubleshooting={instructionId:instruction.id,title:instruction.title,answer:instruction.answer,baseline:issueBaseline(c,r),sources:[`policy ${policy!.revision}`,`reservation ${b.id} revision ${b.revision}`,`operations ${homeSettings(c,b.propertyId).revision}`]}
- issueNotice(c,r,category==='emergency'?'Emergency guest report — immediate human response':'Guest issue assigned',`${category==='emergency'?EMERGENCY+'\n':''}${reason}`)
+ if(feedback)issueNotice(c,r,'Private stay feedback needs follow-up','A guest left a low rating.')
+ else issueNotice(c,r,category==='emergency'?'Emergency guest report — immediate human response':'Guest issue assigned',`${category==='emergency'?EMERGENCY+'\n':''}${reason}`)
  return r
 }
 export function incomingIssue(c:Context,b:Booking|null,m:GuestMessage,ownerEmail:string){

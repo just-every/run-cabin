@@ -50,7 +50,8 @@ function schedule(s: any, t: Thread) {
   const rows = [...t.scheduled].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(r => {
     const b = t.stays.find(x => x.id === r.bookingId), late = lateMinutes(r)
     const state = r.status === 'scheduled' ? chip(`Due ${at(s, r.propertyId, dueFrom(r))}`, 'wait') : r.status === 'sent' ? chip(late !== null && late <= 5 ? 'Sent on time' : `Sent ${late} min late`, 'good') : r.status === 'sending' ? chip('Sending…', 'wait') : chip(r.status === 'cancelled' ? 'Cancelled' : r.status === 'skipped' ? 'Skipped' : r.status === 'suppressed' ? 'Not sent (development)' : 'Not sent', r.status === 'cancelled' || r.status === 'skipped' ? '' : 'bad')
-    return `<li><span><strong>${h(RULE_NAMES[r.rule as keyof typeof RULE_NAMES])}</strong> · ${b ? h(span(b)) : ''}</span>${state}${r.reason && ['cancelled', 'skipped', 'failed', 'unavailable', 'scheduled'].includes(r.status) ? `<span class="muted">${h(r.reason)}</span>` : ''}</li>`
+    const feedback = r.feedback ? `<div><strong>Private feedback · ${h(r.feedback.rating)}/5</strong>${r.feedback.comment ? `<p>${h(r.feedback.comment)}</p>` : ''}</div>` : ''
+    return `<li><span><strong>${h(RULE_NAMES[r.rule as keyof typeof RULE_NAMES])}</strong> · ${b ? h(span(b)) : ''}</span>${state}${r.reason && ['cancelled', 'skipped', 'failed', 'unavailable', 'scheduled'].includes(r.status) ? `<span class="muted">${h(r.reason)}</span>` : ''}${feedback}</li>`
   }).join('')
   return rows ? `<section class="scheduled"><h3>Scheduled for ${t.stays.length > 1 ? 'these stays' : 'this stay'}</h3><ul>${rows}</ul></section>` : ''
 }

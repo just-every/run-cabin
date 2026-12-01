@@ -21,6 +21,8 @@ import { unseal } from './seal'
 import { approveGapAction,type PromotionOffer } from './promotions/types'
 import { promotionCommand } from './promotions/commands'
 import { promotionGuestResponse } from './promotions/guest'
+import { stayFeedbackResponse } from './guests/feedback'
+import { bodyBytes } from './request-body'
 import { lifecyclePreferences } from './inbox/preferences'
 import { ordinaryOutput } from './connections/redaction'
 import { accessSecrets,ordinaryState,accessDetails } from './connections/access'
@@ -116,6 +118,7 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='restore.booking')return 'Reservation service restarted with fresh access. Historical payment operations stay in Stripe.'
  if(name==='provider.sharing')return result.enabled?'Provider sharing reconnected after your review.':'Provider sharing disconnected. New provider requests are stopped.'
  if(name.startsWith('readiness.'))return 'Readiness evidence saved. Review the current arrival status below.'
+ if(name==='issue.resolveFeedback')return 'Post-stay resolution recorded.'
  if(name.startsWith('issue.'))return 'Guest issue updated. Review its assigned host, field evidence and guest follow-up below.'
  if(name==='recovery.ai.test')return result.message
  if(name==='recovery.wording')return 'Wording drafted. Review this exact revision before approval.'
@@ -183,13 +186,6 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='export.publish')return 'Export links ready. Paste each one into its channel; older links stop working.'
  return 'Saved.'
 }
-async function bodyBytes(request:Request){
- const limit=4_000_000;need(Number(request.headers.get('content-length')??0)<=limit,'Request is too large',413)
- const reader=request.body?.getReader();if(!reader)return new Uint8Array()
- const chunks:Uint8Array[]=[];let size=0
- try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();fail('Request is too large',413)}chunks.push(value)}}finally{reader.releaseLock()}
- const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length}return bytes
-}
 async function inputBody(request:Request):Promise<Record<string,unknown>>{
  const bytes=await bodyBytes(request),type=request.headers.get('content-type')??'';let input:Record<string,unknown>
  const weekdayFields=['checkInWeekdays','checkoutWeekdays']
@@ -255,6 +251,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  if(path==='/book'||path.startsWith('/book/'))return bookingResponse(request,runtimeBindings(original))
  if(path.startsWith('/ical/'))return icalExportResponse(request,runtimeBindings(original))
  if(path.startsWith('/stay/'))return guestStayResponse(request,runtimeBindings(original))
+ if(path.startsWith('/stay-feedback/'))return stayFeedbackResponse(request,runtimeBindings(original))
  if(path==='/inbound/sms')return smsResponse(request,runtimeBindings(original))
  if(!path.startsWith('/api/cabin/')&&path!=='/app'&&!path.startsWith('/app/'))return null
  const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',returnParams=new URLSearchParams(returnQuery),thread=returnParams.get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,chargebackForm:ChargebackForm|undefined
