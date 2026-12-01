@@ -227,7 +227,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(request.method==='POST'&&!isAgent)need(request.headers.get('origin')===env.AUTH_ORIGIN&&request.headers.get('sec-fetch-site')!=='cross-site','Cross-site request refused',403)
   who=await principal(request,env,isAgent)
   if((path==='/app'||path==='/app/rental-owner'||path.startsWith('/app/rental-owner/'))&&who.scope?.pmsRole==='rental_owner')return rentalOwnerResponse(request,env,who)
-  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements']].find(([action])=>hasAction(who!,action));if(first)return new Response(null,{status:303,headers:{...headers,location:'/app/'+first[1]}})}
+  if(path==='/app'&&who.scope&&who.scope.pmsRole!=='rental_owner'){const first=[['calendar:read','calendar'],['inbox:read','inbox'],['reports:read','reports'],['operations:read','maintenance'],['finance:read','statements'],['listing:read','listing-reviews']].find(([action])=>hasAction(who!,action));if(first)return new Response(null,{status:303,headers:{...headers,location:'/app/'+first[1]}})}
   if(path==='/api/cabin/qbo/callback'&&request.method==='GET'){await qboCallback(env,who,url);return new Response(null,{status:303,headers:{...headers,location:'/app/books'}})}
   if(path==='/api/cabin/qbo/state'&&request.method==='GET'){await import('./finance/qbo/store').then(m=>m.requireOwner(env.DB,who!));return json(await qboState(env,who))}
   if(request.method==='GET'){
@@ -302,7 +302,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
   if(path==='/app/action'&&who&&back==='/app/listing-reviews'){try{return await renderListings(env,who,new URLSearchParams(returnQuery).get('home'),{error:message})}catch{/* Recheck authority rather than return a stale form. */}}
   if(path==='/app/action'&&who&&back!=='/app/listing-reviews'){try{return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
-  if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
+  if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path==='/app/listing-reviews'?path+url.search:path)}})
   return json({error:message},status)
  }
 }

@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "d4f7b3f127a7292b5f1c626f2ba41685b8081ffae3b802f7632cb4a8afb89bea",
+      "sha256": "1f008ceba979ea99221533d572654c1ae8c4ec4a5d399f06d4ee5f10f3a0bcd3",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -3524,7 +3524,7 @@
       "executable": false
     },
     "src/cabin/ui/index.ts": {
-      "sha256": "c77a321ee2b0961d6a38801a265188bfd4d2ac0448e878750db5eab170b204ff",
+      "sha256": "8961cc65e787d46b814ec5c32b911582d470261d40dd9b1f688f236ccbfa448d",
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {
@@ -6464,7 +6464,7 @@
       "executable": false
     },
     "tests/listing-reviews.test.mjs": {
-      "sha256": "b4e89013e01512097389238477345bda564b656846a490015605a8ee5aaf2dce",
+      "sha256": "e55f977a82b9f64fc518075ade092dd7727f303a3aae4ad1f03ab7700f5cda12",
       "executable": false
     },
     "tests/mail-edge.mjs": {

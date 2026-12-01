@@ -56,6 +56,12 @@ test('SYNC-005: channel listing reviews preserve overrides, release only selecte
   const get = (path, as = cookie) => h.send(path, undefined, as)
 
   assert.match((await get('/app/channels', h.owner)).text, /Review channel listings/)
+  const entry = await get('/app')
+  assert.equal(entry.status, 303)
+  assert.equal(entry.headers.get('location'), '/app/listing-reviews')
+  const signIn = await get(reviewPage, '')
+  assert.equal(signIn.status, 303)
+  assert.equal(new URL(signIn.headers.get('location'), h.origin).searchParams.get('returnTo'), reviewPage)
   assert.equal((await get('/app/listing-reviews?home=' + other.id)).status, 404)
   assert.equal((await get(reviewPage, cleaner.cookie)).status, 403)
   await h.cmd('listing.prepare', { propertyId: other.id }, cookie, 404)
@@ -72,6 +78,7 @@ test('SYNC-005: channel listing reviews preserve overrides, release only selecte
   assert.match(stalePage, /Prepare fresh preview/)
   assert.doesNotMatch(stalePage, /Approve this listing preview|Download Airbnb/)
   const freshPage = await post('listing.prepare', {})
+  assert.ok(freshPage.includes(`data-page="${reviewPage}"`), 'the browser keeps the selected property after a form submission')
   const revision = freshPage.match(/name="revision" value="([^"]+)"><button type="submit">Approve this listing preview/)[1]
   assert.notEqual(revision, before.revision)
   assert.match(freshPage, /Airbnb-only lake retreat/)
