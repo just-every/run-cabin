@@ -74,7 +74,7 @@ export function projectState<T>(state: T, actor: Actor): T {
   const redact=sensitiveTextRedactor(access?[]:secrets)
   const secretField = /sealed|secret|password|credential|storageState|token|bankAccount|banking|routingNumber|taxId|ssn|idImage/i
   const pii = new Set(['guestName', 'guestEmail', 'guestPhone', 'email', 'phone', 'identities', 'facts', 'consents', 'signature', 'guest', 'recipient', 'reservationTerms'])
-  const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close'])
+  const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close', 'ratePlanner'])
   const clean = (value: any, inherited: string[] = []): any => {
     if (typeof value === 'string') return redact(value)
     if (Array.isArray(value)) return value.map(item => clean(item, inherited)).filter(item => item !== undefined)

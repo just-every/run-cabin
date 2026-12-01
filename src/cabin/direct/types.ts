@@ -1,6 +1,7 @@
 import type { VerificationPolicy } from '../verification/types'
 export interface NightlyRate { id:string; start:string; end:string; weekday:number|null; nightlyCents:number }
 export interface DirectHome {
+ ratePlanner?:import('../pricing/planner').RatePlanner;
  pricing?:import('../pricing/types').PricingPolicy;
  rates?:NightlyRate[]; advanceNoticeDays?:number; bookingWindowDays?:number; preparationNights?:number;
  cancellationPolicy?:import('../reservations/types').CancellationPolicy;

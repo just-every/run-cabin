@@ -307,3 +307,11 @@ Evidence: `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`
 
 Remaining: Source versus saved reservation counts, future nights and opening owner balances; owner sign-off requires every difference and refused row accounted for. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Uplisting Bookings Report imports local arrival and departure times, lists excluded source columns and pauses automatic messages until owner review. Full vendor history, live cutover and channel partner account reconnection remain open.
 <!-- contract-status:MIGRATE-007:end -->
+
+<!-- contract-status:PRICE-001:start -->
+PRICE-001 · Revenue planner and dynamic pricing connections · partial.
+
+Evidence: `src/cabin/pricing/`; `tests/direct.test.mjs` — “nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes” through `tests/rate-planner.mjs` (property-scoped access, CSV source and field validation, floor and ceiling conflicts, exact audited approval, and unchanged signed prices); `tests/quotes-browser.test.mjs` (file upload, phone and desktop calendar layout, and publication); `tests/quotes-archive.test.mjs` (draft and published plan survive restore); `docs/native-pricing.md`.
+
+Remaining: Live PriceLabs, Wheelhouse and Beyond adapters, stay restriction imports, stale feed alerts and acknowledged OTA publication remain open.
+<!-- contract-status:PRICE-001:end -->

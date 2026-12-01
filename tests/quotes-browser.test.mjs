@@ -59,3 +59,36 @@ test('dated native rates and preparation settings govern the guest breakdown and
 test('native pricing settings and channel previews explain fees, direct discounts and floor conflicts',{timeout:120000},async()=>{
  const {pricingBrowserJourney}=await import('./pricing-browser.mjs');await pricingBrowserJourney()
 })
+
+test('the nightly rate planner uploads, fits desktop and phone layouts, and publishes', {timeout:120000}, async () => {
+ const {harness}=await import('./harness.mjs')
+ const {pricingHome}=await import('./pricing-support.mjs')
+ const h=await harness({assets:true,now:'2030-01-01T17:00:00Z'})
+ let browser
+ try{
+  await pricingHome(h)
+  browser=await chromium.launch({headless:true,...(process.env.CABIN_CHROMIUM?{executablePath:process.env.CABIN_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CABIN_CHROMIUM?['--no-sandbox']:[])]})
+  const page=await browser.newPage({viewport:{width:390,height:900}})
+  page.setDefaultTimeout(12000)
+  const [name,value]=h.owner.split('=')
+  await page.context().addCookies([{name,value,url:h.origin}])
+  await page.goto(h.origin+'/app/direct')
+  await page.getByText('Nightly rate planner',{exact:true}).click()
+  await page.getByLabel(/Rate source/).fill('Synthetic calendar forecast')
+  await page.getByLabel('Dated USD rate CSV').setInputFiles({
+   name:'forecast.csv',mimeType:'text/csv',buffer:Buffer.from('date,rate_usd\n2030-02-01,220.35\n2030-02-02,240.51\n'),
+  })
+  await page.getByRole('button',{name:'Upload rate draft'}).click()
+  const calendar=page.getByRole('table',{name:'February 2030 rates'})
+  await expect(calendar.getByText('$220.35',{exact:true})).toBeVisible()
+  for(const width of [390,1440]){
+   await page.setViewportSize({width,height:900})
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'calendar fits viewport '+width)
+  }
+  await page.setViewportSize({width:390,height:900})
+  await page.getByLabel('I approve these nightly rates for new direct quotes.').check()
+  await page.getByRole('button',{name:'Approve and publish rates'}).click()
+  await expect(page.getByText('Nightly rates published for new direct quotes.')).toBeVisible()
+  await expect(page.getByText('Published direct rates',{exact:true})).toBeVisible()
+ }finally{await browser?.close();await h.close()}
+})
