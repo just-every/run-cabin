@@ -77,6 +77,7 @@ export function lodgifyRows(tables: Table[], input: unknown, out: Normalized) {
     if (missing.length) throw new Error(`Map these columns in ${table.name}: ${missing.join(', ')}`)
     out.mappings.push({ file: table.name, kind: `Lodgify ${label.toLowerCase()}`, columns: table.columns,
       fields: fields.flatMap(({ name }) => mapped.has(name) ? [{ field: name, column: mapped.get(name)! }] : []),
+      unmappedColumns: table.columns.filter(column => !used.has(column)),
       ...(kind !== 'listings' ? { dateOrder: order } : {}) })
 
     const rows: Row[] = []
@@ -117,6 +118,11 @@ export function lodgifyRows(tables: Table[], input: unknown, out: Normalized) {
       rows.push({ ...row, values })
     }
     if (rows.length) cutover.push({ ...table, rows })
+  }
+  const counts = new Map<string, number>()
+  for (const stay of stays) if (stay.id) counts.set(stay.id, (counts.get(stay.id) ?? 0) + 1)
+  for (const stay of stays) {
+    if ((counts.get(stay.id) ?? 0) > 1 && !stay.error) stay.error = 'Duplicate Lodgify reservation ID. Keep one verified row for this ID and preview again.'
   }
   return { homes, stays, cutover }
 }

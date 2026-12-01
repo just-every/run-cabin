@@ -131,6 +131,7 @@ test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile
   assert.match(page.text, /Preview Lodgify import/)
   assert.equal((await postFiles('import.provider.columns', '')).status, 401)
   const manager = await h.person('MoveInManager', 'manager')
+  assert.equal((await postFiles('import.provider.columns', manager.cookie)).status, 403)
   await h.cmd('import.provider.preview', input, manager.cookie, 403)
   const headings = await postFiles('import.provider.columns', h.owner)
   assert.equal(headings.status, 200)
@@ -148,6 +149,8 @@ test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile
   const html = await preview.text()
   assert.match(html, /Lodgify move-in/)
   assert.match(html, /Guest email ← Contact email/)
+  assert.match(html, /aria-label="Columns excluded from import"/)
+  assert.match(html, /Nights<br>Email/)
   assert.match(html, /Juniper, Lake House/)
   assert.match(html, /parker@guest\.example/)
   assert.doesNotMatch(html, /old@guest\.example/)
@@ -158,9 +161,26 @@ test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile
   assert.equal(job.status, 'review')
   assert.equal(state.properties.length + state.bookings.length + state.guests.length, 0)
   assert.deepEqual(job.plan.refusals, [])
+  assert.deepEqual(job.plan.mappings[0].unmappedColumns, ['Nights', 'Email'])
   assert.deepEqual(job.plan.homes.map(home => home.externalId).sort(), ['009', '010'])
   assert.deepEqual(job.reconciliation.source, { reservations: 3, futureNights: 3, ownerBalanceCents: 127549 })
   assert.ok(job.reconciliation.matched)
+  assert.deepEqual((await h.state(manager.cookie)).importJobs, [])
+  await h.cmd('import.provider.apply', { id: job.id, fingerprint: job.fingerprint }, manager.cookie, 403)
+
+  const conflicting = structuredClone(input)
+  const duplicate = conflicting.files[0].text.split('\n')[1].replace('Parker Finch', 'Conflicting guest').replace(',009,', ',missing,')
+  conflicting.files[0].text += duplicate + '\n'
+  conflicting.files[1].text += '011,"Juniper, Lake House",,,\n'
+  conflicting.files[0].text = conflicting.files[0].text.replace(',009,Cancelled', ',,Cancelled')
+  conflicting.files[3].text = conflicting.files[3].text.trimEnd().replaceAll('\n', ',<private note>\n') + ',<private value>\n'
+  const conflicts = await h.cmd('import.provider.preview', conflicting)
+  assert.deepEqual(conflicts.plan.stays.map(stay => stay.externalId), ['00043'])
+  assert.deepEqual(conflicts.plan.guests.map(guest => guest.name), ['Quinn Rowan'])
+  assert.equal(conflicts.plan.refusals.filter(row => row.externalId === '00041' && /Duplicate Lodgify reservation ID/.test(row.reason)).length, 2)
+  assert.ok(conflicts.plan.refusals.some(row => row.externalId === '00042' && /ambiguous/.test(row.reason)))
+  assert.deepEqual(conflicts.plan.mappings.at(-1).unmappedColumns, ['<private note>'])
+  assert.doesNotMatch(JSON.stringify(conflicts), /<private value>/)
   const changed = structuredClone(input)
   changed.mappings[0].columns['Guest email'] = 'Email'
   const other = await h.cmd('import.provider.preview', changed)

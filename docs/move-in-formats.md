@@ -40,6 +40,8 @@ In Lodgify, open **Reservations** and use the download icon to export upcoming a
 
 Lodgify `Booked` stays block Cabin's calendar. Cancellations import as history. Tentative stays and unsupported booking types appear as refusals. Confirm each supplied channel and use the same stable listing IDs in every file. Guest contacts are stored with their reservation. Reconcile statement periods, payments and any already paid amounts before preparing an opening balance file. [Lodgify owner statement instructions](https://help.lodgify.com/hc/en-us/articles/360013613860-Create-and-manage-owner-statements).
 
+Check **Columns excluded from import** on the preview for unmapped headings by file. Keep the original exports for those values. Cabin refuses conflicting rows with the same reservation ID and refuses name-only matches when the listing name is ambiguous. Correct those rows or map the stable listing ID and preview again.
+
 ## Cabin supplemental cutover CSV
 
 The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez` or `lodgify`) and `Record type`. Header order is arbitrary. Unused columns may be blank.

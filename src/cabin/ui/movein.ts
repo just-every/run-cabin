@@ -58,10 +58,12 @@ function providerJob(s: any, job: any) {
   const plan = job.plan
   const name = job.provider === 'lodgify' ? 'Lodgify' : providers.find(([id]) => id === job.provider)?.[1] ?? job.provider
   const refusals = plan.refusals.length ? `<div class="notice error"><strong>${plan.refusals.length} refused row${plan.refusals.length === 1 ? '' : 's'} — excluded from import</strong><p>Accepted rows can still be imported. Explain how every refused row is resolved before signing off.</p></div>${table('Refused rows', ['File', 'Row', 'Kind / source ID', 'Reason'], plan.refusals.map((r: any) => [h(r.file), h(r.row), `${h(r.kind)}${r.externalId ? `<small>${h(r.externalId)}</small>` : ''}`, h(r.reason)]))}` : '<p class="muted">No refused rows.</p>'
+  const unmapped = plan.mappings.filter((m: any) => m.unmappedColumns?.length)
   const accepted = plan.homes.length
   return `<article class="record movein-job"><div class="record-title"><h3>${h(name)} move-in</h3>${badge(job.status)}</div><p class="muted">Cutover ${h(plan.asOf)} · Previewed ${h(atHome(s, null, job.createdAt))}</p>
     ${reconciliation(job)}${refusals}
     ${plan.warnings.length ? `<div class="notice"><strong>Review notes</strong><ul>${plan.warnings.map((w: string) => `<li>${h(w)}</li>`).join('')}</ul></div>` : ''}
+    ${unmapped.length ? table('Columns excluded from import', ['File', 'Unmapped columns'], unmapped.map((m: any) => [h(m.file), m.unmappedColumns.map(h).join('<br>')])) : ''}
     ${records(plan)}
     <details class="movein-details"><summary>Source mapping &amp; fingerprint</summary>${table('Recognized source columns', ['File', 'Record kind', 'Columns'], plan.mappings.map((m: any) => [h(m.file), h(m.kind), m.fields ? m.fields.map((f: any) => `${h(f.field)} ← ${h(f.column)}`).join('<br>') + (m.dateOrder ? `<small>Slash dates ${m.dateOrder === 'dmy' ? 'DD/MM/YYYY' : 'MM/DD/YYYY'}</small>` : '') : m.columns.map(h).join(', ')]))}<p>Job <code>${h(job.id)}</code></p><p>Fingerprint <code>${h(job.fingerprint)}</code></p></details>
     ${job.status === 'review' ? accepted ? form('import.provider.apply', 'import', hidden('id', job.id) + hidden('fingerprint', job.fingerprint) + '<p>Import the accepted homes, guests, reservations and balances in this exact preview. Refused rows stay excluded.</p>', 'Import accepted records') : '<p>No accepted records to import. Correct the source files and preview again.</p>' : ''}

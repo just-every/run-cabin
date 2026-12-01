@@ -54,7 +54,10 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   const named = new Map<string, Set<string>>()
   const indexName = (name: string, id: string) => named.set(name, new Set([...(named.get(name) ?? []), id]))
   for (const home of supplemental.homes.values()) indexName(home.name, home.externalId)
-  if (provider === 'lodgify') for (const home of nativeHomes) if (supplemental.homes.has(home.id)) indexName(home.name, home.id)
+  if (provider === 'lodgify') {
+    for (const home of nativeHomes) indexName(home.name, home.id)
+    for (const stay of nativeStays) if (!stay.error && stay.listingId && stay.listingName) indexName(stay.listingName, stay.listingId)
+  }
   const sourceHomes = new Map<string, NativeHome>()
   const refuse = (item: NativeStay | NativeHome, kind: string, reason: string) => out.refusals.push({ ...item.location, kind, reason, ...(item.id ? { externalId: item.id } : {}) })
   for (const home of nativeHomes) {
@@ -91,17 +94,19 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     if (!start || !end || end <= start) { refuse(stay, 'reservation', provider === 'lodgify' ? 'Stay dates must match the selected date order, with departure after arrival' : 'Stay dates must be valid YYYY-MM-DD or US MM/DD/YYYY dates, with departure after arrival'); continue }
     if (!normalizedStatus) { refuse(stay, 'reservation', 'Missing or unsupported reservation status; pending holds, owner stays, and blocks need separate handling'); continue }
     if (!normalizedChannel) { refuse(stay, 'reservation', 'Missing or unsupported channel; provide an explicit supported Channel in a cutover reservation row when absent from the report'); continue }
-    if (extra && ((value(r, 'Status') && status(value(r, 'Status')) !== normalizedStatus) || (value(r, 'Channel') && channel(value(r, 'Channel')) !== normalizedChannel))) {
-      refuse(stay, 'reservation', 'Supplemental channel/status conflicts with native reservation'); continue
+    const extraReference = value(r, 'Channel reference')
+    if (extra && ((value(r, 'Status') && status(value(r, 'Status')) !== normalizedStatus) || (value(r, 'Channel') && channel(value(r, 'Channel')) !== normalizedChannel) ||
+      (provider === 'lodgify' && stay.channelRef && extraReference && stay.channelRef !== extraReference))) {
+      refuse(stay, 'reservation', provider === 'lodgify' ? 'Supplemental channel, status or channel reference conflicts with native reservation' : 'Supplemental channel/status conflicts with native reservation'); continue
     }
-    if (!stay.listingId) { refuse(stay, 'reservation', 'Listing name must match exactly one cutover home or export its native Listing ID'); continue }
+    if (!stay.listingId) { refuse(stay, 'reservation', provider === 'lodgify' ? 'Listing name must match exactly one source listing. Map the native Listing ID if the name is missing or ambiguous.' : 'Listing name must match exactly one cutover home or export its native Listing ID'); continue }
     if (!stay.guestName || stay.guestName.length > 160 || stay.guestName === 'Blocked-Off Time') { refuse(stay, 'reservation', 'Guest name is missing, longer than 160 characters, or this row is blocked-off time'); continue }
     if (stay.email.length > 254 || (stay.email && !emailValid(stay.email)) || stay.phone.length > 80) { refuse(stay, 'guest', 'Guest email is invalid/too long or phone exceeds 80 characters'); continue }
     // Report exports do not guarantee native guest IDs. Preserve one contact per
     // source reservation instead of claiming that matching names identify a person.
     const guestId = stay.guestId || `reservation:${stay.id}:guest`
     out.guests.push({ externalId: guestId, name: stay.guestName, email: stay.email, phone: stay.phone, location: stay.location })
-    const channelRef = stay.channelRef || value(r, 'Channel reference'), icalUid = value(r, 'iCal UID')
+    const channelRef = stay.channelRef || extraReference, icalUid = value(r, 'iCal UID')
     out.stays.push({ externalId: stay.id, listingId: stay.listingId, guestId, start, end, channel: normalizedChannel, status: normalizedStatus,
       ...(channelRef ? { channelRef } : {}), ...(icalUid ? { icalUid } : {}), location: stay.location })
   }
@@ -112,6 +117,6 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   if (provider === 'hostaway') out.warnings.push('Rental Activity does not include guest email/phone or native listing IDs. Homes match exact listing names; guest contact details remain empty where absent.')
   if (provider === 'ownerrez') out.warnings.push('Date Range Stay report lacks channel/status. Each reservation needs verified Channel and Status in the Cabin cutover file; blocks and pending holds are not imported as confirmed stays.')
   if (provider === 'guesty') out.warnings.push('Guesty reservations reports exclude owner stays. Export properties separately to include vacant homes; owner stays require separate handling.')
-  if (provider === 'lodgify') out.warnings.push('Reconcile opening USD balances against owner statements and payments at cutover. Lodgify booking amounts, guest payments and statement payouts do not determine the opening balance by themselves. Agreements, media and website redirects need separate cutover work.')
+  if (provider === 'lodgify') out.warnings.push('Reconcile opening USD balances against owner statements and payments at cutover. Keep the original exports for excluded columns. Property content and media, rates, guest messages, agreements, payment and refund history, tasks, website redirects and guest booking links need separate cutover work.')
   return out
 }
