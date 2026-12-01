@@ -1,7 +1,9 @@
 import { key, value } from './csv'
 import type { NativeHome, NativeStay, Provider, Table } from './types'
+import { uplistingReport, uplistingStays } from './uplisting'
 
 export function nativeRows(provider: Provider, table: Table): { homes: NativeHome[]; stays: NativeStay[]; kind: string } {
+  if (provider === 'uplisting') return { homes: [], stays: uplistingStays(table), kind: uplistingReport }
   const columns = new Set(table.columns.map(key))
   const has = (...names: string[]) => names.every(name => columns.has(key(name)))
   if (provider === 'guesty' && has('Listing ID') && !has('Confirmation code')) {

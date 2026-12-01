@@ -1,4 +1,4 @@
-export type Provider = 'guesty' | 'hostaway' | 'ownerrez'
+export type Provider = 'guesty' | 'hostaway' | 'ownerrez' | 'uplisting'
 export interface Upload { name: string; text: string }
 export interface Location { file: string; row: number }
 export interface SourceHome { externalId: string; name: string; ownerName: string; ownerEmail: string; commissionBps: number; links: { channel: 'airbnb' | 'vrbo' | 'booking.com'; url: string }[]; location?: Location }

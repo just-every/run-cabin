@@ -80,3 +80,9 @@ node --test tests/movein.test.mjs
 ```
 
 The adapter portion checks synthetic response shapes without contacting a provider. The public flow portion proves upload, preview, apply, reconciliation, signoff and undo against the test database.
+
+## Uplisting
+
+In Uplisting, open **Insights → Reports → Access the old booking reports**. Select **Bookings**, choose the properties and date range, enable canceled bookings, and request the report. Download the CSV from the report email. In Cabin, open **Move in**, choose **Uplisting**, set the cutover date, and upload the original CSV with a `cabin-cutover-uplisting.csv` file. Use `uplisting` in its `Provider` column and the report's exact `Property ID` for each home's owner terms, opening USD balance, and any retained iCal links. Preview the plan, apply the accepted records, and reconcile before signing off. [Uplisting Bookings Report and sample CSV](https://support.uplisting.io/en/article/bookings-report-gx8vj/)
+
+Cabin uses `Booking ID` and `Property ID` as text, local `Check in` and `Check out` dates, `Status`, `Channel name`, and guest details. `Uplisting` in `Channel name` maps to a direct booking, and `Vrbo (HomeAway)` and `HomeAway` map to Vrbo. `Confirmation code` is preserved when provided. Review refused rows for unknown channels, duplicate bookings, missing home mappings, or a populated `Multi-unit name` that requires separate unit mapping. Report prices, fees, notes and payouts stay in the source CSV. Supply the reconciled opening balance separately.
