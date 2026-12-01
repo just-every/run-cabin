@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "7d0a36b23ac12e6105074e0c36d2a3f0aa06d720cf6ae63b5d88e5a2f5ca903b",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "586ffbdd6e6ddade979e5ca8b04dd3e65294c1243aa48fb9cdc800f71ff2b87a",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "f7e9f701b1aed507ac24f5520df543e58036c02f41f99a3f805ee9e0cb06fb31",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -380,7 +380,7 @@
       "executable": false
     },
     "docs/taxes.md": {
-      "sha256": "8ed3262bc66296d2dff0877454c463f8495e8c0e88879c86744a41debbb1b84d",
+      "sha256": "fae5880d850d2ae18916a72495d035f9ea1bb5f172f485aaf6ca916a954609ab",
       "executable": false
     },
     "docs/team-access.md": {

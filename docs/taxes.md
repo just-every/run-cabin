@@ -1,13 +1,13 @@
 # US lodging-tax reviews
 
 Open **Lodging taxes** in the manager workspace. This is a source-led monthly or calendar-quarter
-review, accountant or partner packet and external-evidence workflow. Sending an
-email does not file a government return or remit funds. No Avalara or other
-statutory filing API is connected by this feature.
+review, accountant or partner packet and external-evidence workflow. Staff
+complete the filing and remittance through an authorized external process.
 
 The owner configures each property's US state, county and city (including an
-explicit Unincorporated determination), registration, authorized accountant or
-filing partner and destination email. Add dated occupancy, lodging or sales
+explicit Unincorporated determination), registration, and the filing authority,
+accountant or approved filing partner. An email address is optional for manual
+filing. Add dated occupancy, lodging or sales
 rules with their authoritative source and taxable fee treatment. Rates are
 basis points: a configured 900 is 9%. A documented zero-rate rule records that
 no levy applies. Missing jurisdictions, rules, registrations and reservation
@@ -82,7 +82,15 @@ A refund entered late with an accounting date inside a reviewed quarter becomes
 a linked supplement to that quarter. A refund dated in the next quarter belongs
 to that next quarter and keeps its original levy link.
 
-Explicit delivery sends a separate frozen packet per jurisdiction through
+After approval, open the jurisdiction and choose **Download frozen jurisdiction
+packet**. Use the packet to hand off the levy through the authority portal or
+another authorized channel. Under **Manual filing handoff**, enter the
+recipient, method, date and reference or custody location. Cabin records the
+staff identity and SHA-256 of the downloaded JSON format. The levy remains
+**Awaiting filing acknowledgement** until staff record the authority's decision.
+This workflow works with mail disabled.
+
+Optional email delivery sends a separate frozen packet per jurisdiction through
 Cabin's existing mail provider. Provider acceptance, suppression, missing
 configuration and failure remain distinct. A content SHA-256 and stable
 delivery ID are recorded. Development/demo delivery may be suppressed;
@@ -92,8 +100,9 @@ not silently retried: a manager must confirm the previous attempt was
 checked before requesting another send. Previously sent levies are skipped
 when retrying the remaining packets.
 
-A human records the actual partner filing acknowledgement or rejection,
-reference, date, document custody location and identity. After an
+A human records the authority's filing acknowledgement or rejection,
+reference, date, document custody location and identity. An acknowledgement
+marks that jurisdiction **Filed**. After an
 acknowledgement, a human may record actual bank/remittance payment evidence.
 Payments cannot exceed the reviewed remaining host liability and append
 linked tax-payable/cash ledger entries. Evidence records are immutable;
@@ -101,8 +110,8 @@ duplicate external references are refused. These commands record documents
 and accounting effects; they do not create government acceptance or move
 money. Negative supplemental obligations remain credits for partner review.
 
-Download the exact review JSON with its jurisdiction packets, delivery
-history, external evidence and balances. Cleaner and agent state excludes
+Download the exact review JSON with its jurisdiction packets, handoff and email
+history, external evidence, filing status and outstanding balances. Cleaner and agent state excludes
 all tax configuration and source/evidence data, and the export requires a
 live human manager session. The installation's ordinary archive includes
 the new operational tables; no new provider credential store is introduced.
@@ -115,7 +124,7 @@ Each command accepts `{name, input}`. Forms use the same commands.
 | Command | Input |
 | --- | --- |
 | `tax.profile.save` | `propertyId, country:"US", state, county, city`; current `revision` when editing |
-| `tax.jurisdiction.save` | `propertyId, level, registrationStatus, registrationReference, registrationUntil?`, `partner, recipient, source`; current `revision` when editing |
+| `tax.jurisdiction.save` | `propertyId, level, registrationStatus, registrationReference, registrationUntil?`, `partner, recipient?, source`; current `revision` when editing |
 | `tax.rule.save` | `jurisdictionId, taxType, bps, from, until, source`; `id, revision` when editing |
 | `tax.source.preview` | `bookingId, baseCents, exemptCents, exemptionEvidence?` |
 | `tax.source.record` | Preview inputs plus `previewDigest, reference, document, collections:[{ruleId,month,channelCents}], confirm:"yes"`; `supersedesSourceId` only for a fully reversed replacement |
@@ -124,11 +133,14 @@ Each command accepts `{name, input}`. Forms use the same commands.
 | `tax.report.prepare` | `propertyId, month, periodKind?:"month"|"quarter", jurisdictionId?` |
 | `tax.report.approve` | `id, revision, confirm:"yes"` |
 | `tax.report.deliver` | `id, revision, confirm:"yes"`, optional `jurisdictionId`; retry adds `checkedProvider:"yes"` |
+| `tax.report.handoff` | `id, revision, jurisdictionId, destination, method, date, reference, confirm:"yes"` |
 | `tax.evidence.record` | `id, revision, jurisdictionId, kind:"acknowledgement"|"rejection"|"payment", reference, date, document, amountCents, confirm:"yes"` |
 
-`GET /api/cabin/taxes/:reviewId.json` exports the frozen review plus its latest
-delivery/evidence history. `/api/cabin/state` exposes the authorized `taxes`
-projection. Public commands always recheck native sessions and authority.
+`GET /api/cabin/taxes/:reviewId/packets/:jurisdictionId.json` downloads the
+approved jurisdiction packet. `GET /api/cabin/taxes/:reviewId.json` exports
+the review plus its current handoff, delivery and evidence history.
+`/api/cabin/state` exposes the authorized `taxes` projection. Public doors
+recheck native sessions, property scope and authority.
 
 ## Proof and limits
 
@@ -142,6 +154,13 @@ Hosted October review and separate accountant packet delivery were exercised at 
 The test does not prove any real statutory filing, partner acknowledgement
 or movement of money. A live authorized filing partner and jurisdiction
 acceptance/payment documents remain external acceptance work.
+
+A mail-disabled test downloads the frozen state packet, records a manual
+handoff from the staff form, and records the authority acknowledgement and
+payment through the command API. It checks the packet digest and confirms
+that replaying the payment leaves a single posted remittance, with the county
+levy still outstanding. It also checks that a property-scoped accountant
+cannot download packets or record handoff for another property.
 
 `tests/taxes.test.mjs` also exercises quarter and year boundaries, separate
 levy totals, monthly and quarterly overlap refusal in both directions, late
