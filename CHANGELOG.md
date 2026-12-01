@@ -3,6 +3,7 @@
 ## 0.1.2 (1 Dec 2026)
 
 - The workspace, owner portal and staff mail use the setup name. The workspace wordmark wraps on small screens.
+- Pin rer 0.2.158 (from 0.2.134): `rer setup` then `rer deploy` publishes the setup name with no commit step.
 
 ## 0.1.1 (27 Nov 2026)
 

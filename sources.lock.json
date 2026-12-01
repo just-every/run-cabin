@@ -120,7 +120,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7c0cd8976cb5f2cd984e711b87fefdcbe2139e6f5397de06218b9906fec785f3",
+      "sha256": "1840a01581391b660e31e754a78eadeede9fa48e5bac107e7c146abd4d9eb131",
       "executable": false
     },
     "composition.lock.json": {
@@ -632,7 +632,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "4f60049871927cfe59f3de3e5b59f7ffa11467124d8fc431b92b3959f663863c",
+      "sha256": "c5c6f1fe3a990fc53fae51ea7acfdfa3ed8d99ac9123af9b76c7038d9a480a55",
       "executable": false
     },
     "packaging.json": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "5622ba4e0b9ce45260913cbd2c774a406e82db25a8f8801062086ab90f54f484",
+      "sha256": "a9ee1261b29c5539c57fd6e3bf7361e0aa15f498751dcce4e6b85d12206de95f",
       "executable": false
     },
     "public/activity.css": {
