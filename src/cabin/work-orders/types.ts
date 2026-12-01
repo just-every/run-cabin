@@ -4,6 +4,7 @@ import type { ManagementTerms } from '../properties/terms'
 export interface WorkApproval { id: string; by: string; at: string; revision: string; overLimit?: boolean }
 export interface WorkOrder {
  asset: string
+ category?: string
  priority: 'normal' | 'urgent'
  dueDate: string
  checklist: string[]

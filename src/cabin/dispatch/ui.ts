@@ -1,7 +1,7 @@
 import { h, form, hidden, memberName, propertyName } from '../ui/shared'
 import { windowText, choose, atHome } from '../ui/ops'
 import { directions } from './planner'
-import { ZONES } from '../clock'
+import { defaultPropertyTimeZone, timeZoneChoices } from '../clock'
 
 const number = (name: string, label: string, value: number, min = 0, max = 1440) => `<label>${h(label)}<input type="number" name="${h(name)}" value="${h(value)}" min="${min}" max="${max}" required></label>`
 export function dispatchSettings(s: any, settings: any) {
@@ -27,8 +27,8 @@ export function driveSettings(s: any, settings: any) {
 }
 export function capacityForm(s: any, member: any) {
  if (member.role !== 'cleaner' || !member.active) return ''
- const p = s.cleanerProfiles?.find((p: any) => p.id === member.id)
- return `<details><summary>Daily capacity and home base${p ? ` · ${h(p.dailyJobs)} jobs / ${h(p.dailyMinutes / 60)} hours` : ' · not configured'}</summary>${form('cleaner.capacity', 'people', hidden('memberId', member.id) + hidden('revision', p?.revision ?? '') + `<label>Home-base address<input name="homeBase" required maxlength="300" value="${h(p?.homeBase ?? '')}"></label>` + choose('timeZone', 'Home-base time zone', ZONES, p?.timeZone ?? 'America/New_York') + `<label>Available each day from<input name="availableFrom" type="time" required value="${h(p?.availableFrom ?? '08:00')}"></label><div class="pair">${number('dailyJobs', 'Maximum jobs per day', p?.dailyJobs ?? 3, 1, 50)}${number('dailyMinutes', 'Daily work and drive minutes', p?.dailyMinutes ?? 480, 15)}</div><p class="muted">For a team, save its shared capacity under its team account. Travel and work both count toward hours.</p>`, 'Save cleaner capacity')}</details>`
+ const p = s.cleanerProfiles?.find((p: any) => p.id === member.id), zone = p?.timeZone ?? defaultPropertyTimeZone
+ return `<details><summary>Daily capacity and home base${p ? ` · ${h(p.dailyJobs)} jobs / ${h(p.dailyMinutes / 60)} hours` : ' · not configured'}</summary>${form('cleaner.capacity', 'people', hidden('memberId', member.id) + hidden('revision', p?.revision ?? '') + `<label>Home-base address<input name="homeBase" required maxlength="300" value="${h(p?.homeBase ?? '')}"></label>` + choose('timeZone', 'Home-base time zone', timeZoneChoices(zone), zone) + `<label>Available each day from<input name="availableFrom" type="time" required value="${h(p?.availableFrom ?? '08:00')}"></label><div class="pair">${number('dailyJobs', 'Maximum jobs per day', p?.dailyJobs ?? 3, 1, 50)}${number('dailyMinutes', 'Daily work and drive minutes', p?.dailyMinutes ?? 480, 15)}</div><p class="muted">For a team, save its shared capacity under its team account. Travel and work both count toward hours.</p>`, 'Save cleaner capacity')}</details>`
 }
 export function dispatchStatus(s: any, t: any) {
  const d = t.dispatch

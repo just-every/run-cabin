@@ -8,6 +8,7 @@ import { managementFor } from '../properties/terms'
 import { postWorkExpense } from './expenses'
 import { canRepairLock, isLockRepair } from '../locks/backup'
 import type { WorkOrder, WorkApproval } from './types'
+import { readTaskCategory } from '../customization'
 
 const COMMANDS = new Set(['work.configure', 'work.accept', 'work.decline', 'work.quote', 'work.approveQuote', 'work.invoice', 'work.approveInvoice', 'work.complete', 'work.inspect'])
 const flag = (v: unknown) => v === true || v === 'true' || v === 'on' || v === '1'
@@ -66,6 +67,11 @@ function configure(c: Context, task: Task, p: Record<string, unknown>) {
   requiresInspection, inspectorId, recurrenceDays: integer(Number(p.recurrenceDays ?? old?.recurrenceDays ?? 0), 'Recurrence days', 0, 365), spendLimitCents,
   ownerTerms: old?.ownerTerms ?? ownerTerms(c, task, dueDate),
  }
+ if ('category' in p && p.category !== old?.category) {
+  const category = readTaskCategory(p.category)
+  if (category) work.category = category
+  else delete work.category
+ }
  let assigneeId = task.assigneeId
  if (p.assigneeId !== undefined) assigneeId = member(c, p.assigneeId)
  else if (!assigneeId) {
@@ -119,7 +125,7 @@ function finalClose(c: Context, task: Task, work: WorkOrder) {
  const defaultId = c.data.homeSettings.find(h => h.propertyId === task.propertyId)?.maintenanceId
  const assigneeId = [task.assigneeId, defaultId].find(id => id && c.data.members.some(m => m.id === id && m.active)) ?? null
  const nextWork: WorkOrder = {
-  asset: work.asset, priority: work.priority, dueDate, checklist: [...work.checklist],
+  asset: work.asset, ...(work.category ? { category: work.category } : {}), priority: work.priority, dueDate, checklist: [...work.checklist],
   requiresInspection: work.requiresInspection, inspectorId: work.inspectorId, recurrenceDays: work.recurrenceDays,
   spendLimitCents: work.spendLimitCents, recurrenceOf: task.id,
   ownerTerms: structuredClone(managementFor(c.data, task.propertyId, dueDate)),

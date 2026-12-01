@@ -124,8 +124,6 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const download=await h.send(listingPath,undefined,h.owner)
     assert.equal(download.status,200)
     assert.equal(download.value.description,'Archived channel override')
-    const key=await h.cmd('agent.create',{label:'Excluded secret'})
-    const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
     const manager=await h.cmd('member.save',{name:'Archive Manager',email:'archive-manager@stay.example',pmsRole:'manager',propertyIds:[p.id],actions:['reservations:read','reservation.create'],active:true})
     await h.cmd('member.invite',{id:manager.id});await h.signIn(manager.email)
     const apiKey=await h.cmd('reservationApi.issue',{memberId:manager.id,propertyId:p.id,label:'Archive credential excluded'})
@@ -141,6 +139,25 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     proof.journals=(await h.db.prepare('SELECT data FROM cb_ledger_journals ORDER BY id').all()).results.map(row=>row.data)
     const identity={auth:h.auth,owner:h.owner}
     await h.close();h=null
+    h=await harness({root:source,...identity,outbound:archiveEdge,installation:'examples/brightpath-physio'})
+    const adaptedOwner=await h.signIn(h.auth.OWNER_EMAIL)
+    const clinic=await h.cmd('property.save',{
+     name:'Temporary Leeds clinic',ownerName:'Clinic Facilities',ownerEmail:'facilities@brightpath.example',commissionBps:0,
+    },adaptedOwner)
+    await h.cmd('home.settings',{propertyId:clinic.id,address:'Leeds',checklist:['Check equipment']},adaptedOwner)
+    const repair=await h.cmd('task.raise',{
+     propertyId:p.id,title:'Replace the plinth switch',category:'treatment-equipment',blocking:true,
+    },adaptedOwner)
+    const accepted=await h.cmd('work.accept',{id:repair.id,revision:repair.revision},adaptedOwner)
+    const completedRepair=await h.cmd('work.complete',{
+     id:repair.id,revision:accepted.revision,checks:['Verify repair'],note:'Switch replaced, awaiting inspection',
+     photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}],
+    },adaptedOwner)
+    assert.equal(completedRepair.status,'open')
+    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]},adaptedOwner)
+    const key=await h.cmd('agent.create',{label:'Excluded secret'},adaptedOwner)
+    const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
+    await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
     await command(source,['export','--output',old])
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
@@ -152,7 +169,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
     let outbound=0
-    h=await harness({root:restored,...identity,outbound:request=>{outbound++;return new URL(request.url).pathname==='/fresh.ics'?archiveEdge(request):new Response('Refused',{status:599})}})
+    h=await harness({root:restored,...identity,installation:'examples/brightpath-physio',outbound:request=>{outbound++;return new URL(request.url).pathname==='/fresh.ics'?archiveEdge(request):new Response('Refused',{status:599})}})
     const signed=await h.signIn(h.auth.OWNER_EMAIL), saved=await h.state(signed)
     const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
     assert.equal(setup.status,303)
@@ -193,6 +210,16 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.deepEqual(taxReview.value.evidence.sort((a,b)=>a.sequence-b.sequence),evidence)
     assert.deepEqual(evidence.map(row=>row.sequence),[1,2,3])
     assert.deepEqual(taxReview.value.balances.find(row=>row.jurisdictionId===state.id),{jurisdictionId:state.id,hostCents:1000,paidCents:1000,remainingCents:0,filingStatus:'filed'})
+    const restoredRepair=saved.tasks.find(row=>row.id===repair.id)
+    assert.deepEqual(restoredRepair,completedRepair)
+    assert.equal((await h.send('/api/cabin/photos/'+restoredRepair.work.completed.photos[0].id,undefined,signed)).status,200)
+    const register=await h.send('/api/cabin/maintenance.csv?category=treatment-equipment',undefined,signed)
+    assert.equal(register.status,200)
+    assert.match(register.text,/"Replace the plinth switch","treatment-equipment","open","Yes"/)
+    assert.equal(saved.homeSettings.find(row=>row.propertyId===clinic.id).timeZone,'Europe/London')
+    const settingsPage=await h.send('/app/turnovers',undefined,signed)
+    assert.equal(settingsPage.status,200)
+    assert.match(settingsPage.text,/<option value="Europe\/London" selected>/)
     const calendar=await checkRestored(h,signed,proof)
     assert.equal(outbound,0)
     const sharing=(await h.accessState(signed)).sharing.find(p=>p.id==='calendars')

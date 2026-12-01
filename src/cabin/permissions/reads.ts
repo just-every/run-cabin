@@ -16,6 +16,7 @@ export async function readScope(db:D1Database,actor:Actor,url:URL){
  if(path==='/api/cabin/questions'){requireAction(actor,'reports:read');return}
  if(path==='/api/cabin/access'){requireAction(actor,'access:read');return}
  if(/^\/api\/cabin\/inbox\/attachments\/[\w-]+$/.test(path)){requireAction(actor,'inbox:read');return}
+ if(path==='/api/cabin/maintenance.csv'){requireAction(actor,'operations:read');return}
  if(['/api/cabin/reports.json','/api/cabin/reports.csv','/api/cabin/report-sharing.json'].includes(path)){requireAction(actor,'reports:read');return}
  if(chargebackPath.test(path)){requireAction(actor,'finance:read');return}
  if(path.startsWith('/api/cabin/report-artifacts/')){requireAction(actor,'reports:read');return}

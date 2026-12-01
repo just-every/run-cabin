@@ -1,0 +1,30 @@
+{
+  "workspace": {
+    "startPage": "maintenance",
+    "footer": "Brightpath Physio · Facilities for our four Leeds clinics"
+  },
+  "propertyTimeZone": {
+    "id": "Europe/London",
+    "label": "United Kingdom"
+  },
+  "maintenance": {
+    "title": "Facilities maintenance",
+    "description": "Report equipment and building faults across the Leeds clinics. Blocking repairs go to the facilities lead for sign-off by default. Keep patient details out of tasks and photos.",
+    "location": "Clinic",
+    "locationPrompt": "Choose a clinic…",
+    "missingLocation": "Add your clinic sites under Properties & people first.",
+    "taskExample": "Treatment plinth height control stuck",
+    "blockingLabel": "Blocks use of the affected room or equipment",
+    "blockingStatus": "Open · blocks use",
+    "category": {
+      "label": "Equipment category",
+      "options": {
+        "treatment-equipment": "Treatment equipment",
+        "rehab-equipment": "Rehab equipment",
+        "accessibility": "Accessibility",
+        "building-services": "Building services"
+      }
+    },
+    "inspectBlockingByDefault": true
+  }
+}

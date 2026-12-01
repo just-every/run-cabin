@@ -22,6 +22,11 @@ No Node? `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every
 
 To start it again later, run `cd run-cabin && rer dev`. RER selects pinned Node 22.20.0 and pnpm 10.12.4, installs dependencies, migrates local D1 and prepares a local owner. First launch can take several minutes. Open the private **RER_OPEN** link from the terminal, confirm the owner on **Finish setup**, and open `/app`. Keep that link private. **RER_READY** is the ordinary app address. Run the same command again if interrupted. Stop with `rer dev --stop` or Ctrl-C.
 
+Already cloned? Run `rer dev` from the checkout root. The first launch also
+needs Playwright’s headless Chromium to check the owner entry. For pinned
+toolchain download failures or a Linux container that does not reap child
+processes, see [first-launch recovery](RUN-LOCALLY.md#first-launch-recovery).
+
 For a lasting installation with your own mailbox, in place of the one line use `npx -y @runeditrun/rer setup just-every/run-cabin` (enter your email when prompted), then `rer dev` in the `run-cabin` folder. Development mail is silently suppressed. Use the local personas below to try manager and cleaner roles. Hosted installations use email invitations. No provider account or purchased domain is needed locally.
 
 ## Adapt Cabin
@@ -84,6 +89,13 @@ rer deploy --remove --yes --env-file .env.cabin
 ```
 
 For another environment include the same `--environment NAME` used at deploy. Removal deletes the recorded Worker and every D1, R2, KV and queue RER created for that environment, including their data. It is irreversible. RER reads back each resource and reports **read back: none of them remains**; an already empty deployment removes nothing. Keep `.rer/deploy` until removal is confirmed. Local `rer export` does not back up hosted data.
+
+## Adapt a checkout
+
+Start with [Adapting Cabin](docs/adapting.md) for the files and commands that
+control installed branding, maintenance categories, search, CSV and inspection
+defaults. [Brightpath Physio](examples/brightpath-physio/README.md) applies those
+options to a fictional four-clinic group.
 
 ## Development
 
