@@ -29,6 +29,7 @@ export async function installRecords(c:Context,id:string,plan:Normalized):Promis
  for(const stay of plan.stays){
   const guest=plan.guests.find(g=>g.externalId===stay.guestId)!
   const booking:Booking={id:`${id}:stay:${stay.externalId}`,revision:newId(),uid:stay.icalUid??`${plan.provider}:${stay.externalId}`,propertyId:listingId(plan.provider,stay.listingId),channel:stay.channel,start:stay.start,end:stay.end,summary:guest.name,kind:'stay',status:stay.status,cancelled:stay.status==='cancelled',approvedAt:c.now,source:'migration',guestName:guest.name,...(guest.email?{guestEmail:guest.email}:{}),...(guest.phone?{guestPhone:guest.phone}:{}),channelRef:stay.channelRef??stay.externalId}
+  if(plan.provider==='lodgify')booking.moveInAt=c.now
   c.data.bookings.push(booking)
  }
  // Include the same automatic operations as a reservation created through any other public door.

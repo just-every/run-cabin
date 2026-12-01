@@ -19,7 +19,7 @@ const fieldMapping = new Map([
   ['AmountToPay', 'Excluded · outstanding guest balance'],
   ['Currency', 'Excluded · booking currency. Cutover owner balances must be in USD.'],
   ['PromotionCode', 'Excluded · booking promotion'],
-  ['Status', 'Booking status'],
+  ['Status', 'Booking status. Declined needs a verified cancellation in the cutover file.'],
   ['Email', 'Guest email'],
   ['Phone', 'Guest phone'],
   ['CountryName', 'Excluded · guest country'],
@@ -30,6 +30,7 @@ const fieldMapping = new Map([
 export const lodgifyWarnings = [
   'Check the field mapping for excluded booking prices, currencies and outstanding guest balances. Reconcile those amounts in Lodgify and keep its booking and payment reports for reference.',
   'Keep separate source records for listing content, media, rates, guest messages, agreements, refunds, tasks and website or domain redirects. This booking report cannot carry those records or the original guest booking links.',
+  'Cabin pauses automatic messages for imported stays. After stopping Lodgify automations, set up lifecycle messages for each home in Inbox to enable reminders for active and future stays.',
 ]
 
 function stayDate(input: string): string {
@@ -57,7 +58,7 @@ function booking({ values, location, error }: Row): NativeStay {
     if (type !== 'booking') error = 'Lodgify Type must be Booking. Inquiries and blocks require separate review.'
     else if (!listingId) error = 'Lodgify House_Id is missing. Export the rental ID to match this booking to a cutover home.'
     else if (!start || !end || end <= start) error = 'Lodgify dates must be valid DD/MM/YYYY or YYYY-MM-DD dates, with departure after arrival.'
-    else if (!['booked', 'canceled', 'cancelled'].includes(sourceStatus)) error = `Lodgify status ${rawStatus || '(blank)'} is unsupported. Verify the booking status in Lodgify.`
+    else if (!['booked', 'canceled', 'cancelled', 'declined'].includes(sourceStatus)) error = `Lodgify status ${rawStatus || '(blank)'} is unsupported. Verify the booking status in Lodgify.`
   }
 
   return {

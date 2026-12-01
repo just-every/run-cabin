@@ -10,7 +10,7 @@ import type { Bindings } from '../../auth.server'
 import { operatorMail } from '../connections/mail'
 import { type Booking, type Data, type GuestMessage, type InboxSettings, type MessageChannel, newId } from '../model'
 import { load, mutate } from '../storage'
-import { lifecycleContent, lifecycleRecipient, lifecycleEscalation, lifecycleOptout, quietUntil } from './lifecycle-policy'
+import { lifecycleContent, lifecycleRecipient, lifecycleEscalation, lifecycleOptout, moveInMessagePaused, quietUntil } from './lifecycle-policy'
 import { lifecycleHome } from './lifecycle-settings'
 import { preferenceLink } from './preferences'
 import { inboxSettings } from './settings'
@@ -38,7 +38,7 @@ function claimDue(env: Bindings, id: string) {
   const row = c.data.scheduled.find(r => r.id === id), b = row && c.data.bookings.find(r => r.id === row.bookingId)
   if (!row || !b || row.status !== 'scheduled' || Date.parse(row.dueAt) > Date.now()) return null
   if(row.rule==='checkin'&&accessBlocked(c.data,b.id)){row.reason='Waiting for the current rental signature or identity check';return null}
-  if (b.status !== 'confirmed' || lifecycleOptout(c.data, b) || !lifecycleHome(c.data,b.propertyId).schedule[row.rule].enabled) { Object.assign(row, {status:'cancelled',reason:'Stay, guest preference or schedule no longer permits this send',revision:newId()}); return null }
+  if (b.status !== 'confirmed' || lifecycleOptout(c.data, b) || moveInMessagePaused(c.data, b, row.rule) || !lifecycleHome(c.data,b.propertyId).schedule[row.rule].enabled) { Object.assign(row, {status:'cancelled',reason:'Stay, guest preference or schedule no longer permits this send',revision:newId()}); return null }
   const quiet = quietUntil(c.data, b, Date.now())
   if (quiet > Date.now()) { row.nextEligibleAt = new Date(quiet).toISOString(); row.reason = 'Waiting for the home’s quiet hours to end'; return null }
   delete row.nextEligibleAt
@@ -77,7 +77,7 @@ export async function transmit(env: Bindings, data: Data, m: GuestMessage): Prom
   if (m.source==='scheduled' && b && lifecycleOptout(data,b)) return {status:'discarded',detail:'Guest opted out of automatic lifecycle messages',providerId:null}
   if (m.scheduledId) {
    const row=data.scheduled.find(r=>r.id===m.scheduledId)
-   if (!row || !b || b.status!=='confirmed' || lifecycleOptout(data,b) || !lifecycleHome(data,b.propertyId).schedule[row.rule].enabled) return {status:'discarded',detail:'Cancelled by the current stay, schedule or guest preference',providerId:null}
+   if (!row || !b || b.status!=='confirmed' || lifecycleOptout(data,b) || moveInMessagePaused(data,b,row.rule) || !lifecycleHome(data,b.propertyId).schedule[row.rule].enabled) return {status:'discarded',detail:'Cancelled by the current stay, schedule or guest preference',providerId:null}
    if (!lifecycleHome(data,b.propertyId).channels.includes(m.channel)) return {status:'unavailable',detail:'This channel is disabled by the home’s messaging policy',providerId:null}
    const recipient=await route(env,inbox,await lifecycleRecipient(env.DB,b)); if('unavailable' in recipient || recipient.channel!==m.channel || recipient.email!==m.email || recipient.phone!==m.phone) return {status:'unavailable',detail:'The guest recipient changed before submission. Review the current contact.',providerId:null}
    const content=await lifecycleContent({db:env.DB,data},b,row.rule,env.AUTH_ORIGIN)

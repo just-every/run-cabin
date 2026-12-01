@@ -64,7 +64,15 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     const extra = supplemental.reservations.get(stay.id)
     if (extra) usedSupplements.add(stay.id)
     const r = extra?.values || {}
-    const sourceStatus = stay.status || value(r, 'Status'), sourceChannel = stay.channel || value(r, 'Channel')
+    let sourceStatus = stay.status || value(r, 'Status')
+    const sourceChannel = stay.channel || value(r, 'Channel')
+    if (!stay.error && provider === 'lodgify' && sourceStatus === 'declined') {
+      if (status(value(r, 'Status')) !== 'cancelled') {
+        refuse(stay, 'reservation', 'Lodgify Declined can mean a cancellation, rejected request or expiry. Verify the reason in Lodgify and add Status Cancelled to the cutover reservation row only for a canceled booking.')
+        continue
+      }
+      sourceStatus = 'cancelled'
+    }
     const normalizedStatus = status(sourceStatus), normalizedChannel = channel(sourceChannel)
     const start = date(stay.start), end = date(stay.end)
     if (normalizedStatus === 'confirmed' && start && end && end > start) out.sourceTotals.futureNights += nights(start, end, asOf)

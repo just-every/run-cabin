@@ -186,6 +186,9 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
   assert.equal(bookings.get('lodgify:0714204').guestEmail, undefined)
   assert.equal(bookings.get('lodgify:0714204').guestPhone, undefined)
   assert.equal(bookings.get('lodgify:0714205').channel, 'booking.com')
+  const importedIds = new Set(imported.bookings.map(booking => booking.id))
+  assert.ok(!imported.scheduled.some(message => importedIds.has(message.bookingId)), 'applying a Lodgify import does not queue guest messages')
+  assert.equal((await company.db.prepare('SELECT COUNT(*) AS count FROM cb_direct_stays').first()).count, 0)
 
   await company.cmd('import.provider.apply', approval, company.owner, 409)
   const signoff = { ...approval, confirm: 'yes' }
@@ -196,6 +199,7 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
     refusalsExplanation: 'Checked each source row and recorded pending, declined, malformed, duplicate, unsupported and inquiry rows for separate review.',
   })
   assert.equal(signed.status, 'signed-off')
+  assert.ok(!(await company.accessState()).scheduled.some(message => importedIds.has(message.bookingId)), 'sign-off does not enable messaging')
   const replay = await company.cmd('import.provider.preview', input)
   assert.equal(replay.plan.homes.length, 0)
   assert.deepEqual(replay.plan.guests, [])
@@ -210,18 +214,41 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
   const [header, ...rows] = otherReport.text.trimEnd().split('\n')
   const overlapping = rows[0].replace('0714201', '0714999').replace('Isabel Vega', 'Refused overlap')
   otherReport.text = [`${header},New Provider Field`, ...[...rows, overlapping].map(row => `${row},unmapped`)].join('\n')
+  const otherCutover = otherFiles.find(file => file.name === 'cabin-cutover-lodgify.csv')
+  otherCutover.text += ['reservation', 'lodgify', '', '', '', '', '', '0714212', '', '', '', '', '', '', '', 'Cancelled'].join(',') + '\n'
   const otherJob = await other.cmd('import.provider.preview', { ...input, files: otherFiles })
   assert.deepEqual(otherJob.plan.mappings.find(m => m.file === nativeName).fields.at(-1), {
     column: 'New Provider Field', destination: 'Excluded · unsupported column',
   })
   assert.match(otherJob.plan.refusals.find(r => r.externalId === '0714999').reason, /Overlaps reservation 0714201/)
-  assert.equal(otherJob.plan.guests.length, 10)
+  assert.equal(otherJob.plan.guests.length, 11)
+  assert.equal(otherJob.plan.stays.find(stay => stay.externalId === '0714212').status, 'cancelled')
   assert.ok(!otherJob.plan.guests.some(guest => guest.name === 'Refused overlap'))
   await other.cmd('import.provider.apply', { id: otherJob.id, fingerprint: otherJob.fingerprint })
-  assert.equal((await other.db.prepare('SELECT COUNT(*) AS count FROM cb_movein_guests').first()).count, 10)
+  assert.equal((await other.db.prepare('SELECT COUNT(*) AS count FROM cb_movein_guests').first()).count, 11)
   assert.equal((await other.state()).properties.find(p => p.id === home.id).name, 'Other Coast Cabin')
   assert.equal((await company.state()).properties.find(p => p.id === home.id).name, 'Cabaña Brisa, East')
   await company.cmd('import.provider.undo', { id: job.id })
   assert.equal((await company.state()).bookings.length, 0)
-  assert.equal((await other.state()).bookings.length, 10)
+  const otherState = await other.accessState()
+  assert.equal(otherState.bookings.length, 11)
+  assert.equal(otherState.bookings.find(booking => booking.uid === 'lodgify:0714212').status, 'cancelled')
+  const future = otherState.bookings.find(booking => booking.uid === 'lodgify:0714203')
+  const past = otherState.bookings.find(booking => booking.uid === 'lodgify:0714201')
+  const link = otherState.guestPortalLinks.find(link => link.bookingId === future.id)
+  const stayPath = '/stay/' + link.token
+  const guestPage = await other.send(stayPath, undefined, await other.verifyGuest(link.token))
+  assert.equal(guestPage.status, 200)
+  assert.match(guestPage.text, /Zoë Tremblay/)
+  assert.match(guestPage.text, /Other Coast Cabin/)
+  assert.doesNotMatch(guestPage.text, /Pay your balance|Isabel Vega/)
+
+  await other.cmd('inbox.lifecycle', {
+    propertyId: future.propertyId, revision: otherState.inbox.find(row => row.id === 'inbox')?.revision ?? '',
+    managerEmail: 'manager@other.example', email: true,
+    confirmationEnabled: true, checkoutEnabled: true, reviewEnabled: true,
+  })
+  const scheduled = (await other.accessState()).scheduled
+  assert.deepEqual(scheduled.filter(message => message.bookingId === future.id).map(message => message.rule), ['checkout', 'review'])
+  assert.ok(!scheduled.some(message => message.bookingId === past.id), 'enabling the home schedule does not replay historical messages')
 })
