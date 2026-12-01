@@ -36,8 +36,8 @@ function card(s: ReviewPage, row: Entry, booking: Booking, home: Property) {
  const status = row.reviewedAt ? 'Recorded as reviewed' : row.expired ? 'Review window closed' : row.paused ? 'Preparation paused'
   : row.draft ? 'Draft ready' : !row.checkedOut ? 'Awaiting checkout' : row.dueAt ? 'Awaiting preparation' : 'Automatic preparation off'
  const hiddenFields = hidden('bookingId', row.bookingId) + hidden('bookingRevision', row.bookingRevision) + hidden('revision', row.revision)
- const action = (name: string, label: string, fields = '', attrs = '') => hasAction(s.actor, name)
-  ? form(name, 'reservations', hiddenFields + fields, label, attrs) : ''
+ const action = (name: string, label: string, fields = '') => !row.restored && hasAction(s.actor, name)
+  ? form(name, 'reservations', hiddenFields + fields, label) : ''
  const toggle = row.expired || row.reviewedAt ? '' : row.paused ? action('hostReview.resume', 'Resume preparation') : action('hostReview.pause', 'Pause preparation')
  const edit = !row.reviewedAt && !row.expired && row.checkedOut && (row.draft || row.paused)
   ? action('hostReview.edit', 'Save draft', reviewFields(row.draft, true)) : ''
@@ -47,7 +47,7 @@ function card(s: ReviewPage, row: Entry, booking: Booking, home: Property) {
  const timing = row.reviewedAt ? `<p>Recorded ${time(row.reviewedAt)}</p>` : row.dueAt && !row.paused && !row.draft && !row.expired ? `<p>Preparation scheduled for ${time(row.dueAt)}</p>` : ''
  return `<article class="record" id="${h(row.id)}"><h3>${h(stayLabel(booking))} · ${h(home.name)}</h3>
   <p><a href="/app/calendar?reservation=${encodeURIComponent(booking.id)}">Reservation</a>${booking.channelAccountName ? ` · ${h(booking.channelAccountName)}` : ''}</p>
-  <p><strong>${status}</strong> · Airbnb review deadline ${time(row.deadline)}</p>${timing}${edit}${readOnly}<div class="actions">${toggle}${record}</div></article>`
+  <p><strong>${status}</strong> · Airbnb review deadline ${time(row.deadline)}</p>${row.restored ? '<p>Restored history · reservation service paused</p>' : ''}${timing}${edit}${readOnly}<div class="actions">${toggle}${record}</div></article>`
 }
 
 export function hostReviewsPanel(s: ReviewPage) {
@@ -55,9 +55,9 @@ export function hostReviewsPanel(s: ReviewPage) {
  const open: string[] = [], closed: string[] = []
  for (const row of s.hostReviews) {
   const booking = bookings.get(row.bookingId), home = homes.get(row.propertyId)
-  if (booking && home) (row.reviewedAt || row.expired ? closed : open).push(card(s, row, booking, home))
+  if (booking && home) (row.reviewedAt || row.expired || row.restored ? closed : open).push(card(s, row, booking, home))
  }
  return panel('Airbnb host review queue', '<p>Copy the draft into Airbnb, set the star ratings there, and record the review here after submitting it.</p>'
   + settings(s) + (open.join('') || empty('No Airbnb stays in the review queue.'))
-  + (closed.length ? `<details><summary>Reviewed and expired stays</summary>${closed.reverse().join('')}</details>` : ''))
+  + (closed.length ? `<details><summary>Review history</summary>${closed.reverse().join('')}</details>` : ''))
 }

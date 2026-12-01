@@ -10,6 +10,17 @@ import { homeDay } from './home-calendar.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 const day=n=>homeDay(n, 'America/New_York')
+const hostReviewRecords=async(h)=>(await h.db.prepare("SELECT kind,id,revision,data FROM cb_records WHERE kind IN ('hostReviews','hostReviewPolicies') ORDER BY kind,id").all()).results.map(row=>({...row,data:JSON.parse(row.data)}))
+
+async function populateHostReviewArchive(h) {
+ const home=await h.cmd('property.save',{name:'Review Cottage',ownerName:'Karen Ortiz',ownerEmail:'karen@stay.example',commissionBps:2000})
+ const booking=await h.cmd('reservation.create',{propertyId:home.id,channel:'airbnb',method:'channel',sourceId:'archive-host-review',start:day(-4),end:day(-2),guestName:'Lee Ruiz',policyName:'Airbnb house policy'})
+ await h.cmd('hostReview.configure',{propertyId:home.id,revision:'',enabled:true,delayHours:0,publicReview:'Left the home spotless.',privateNote:'Thanks for your care. Door code: 1234',cleanliness:5,communication:4,houseRules:5})
+ await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})
+ const rows=await hostReviewRecords(h)
+ assert.equal(rows.length,2)
+ return {bookingId:booking.id,rows}
+}
 export async function archiveEdge(request) {
  const u=new URL(request.url)
  if(u.hostname==='connect.getseam.com')return locks.outbound(request)
@@ -80,7 +91,8 @@ export async function populateArchive(h,p,cleaner) {
  const journals=(await h.db.prepare('SELECT data FROM cb_ledger_journals ORDER BY id').all()).results.map(r=>r.data)
  const signed=(await h.db.prepare('SELECT data FROM cb_direct_stays').first()).data
  const channelAgent=await populateChannelArchive(h,p)
- return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent}
+ const hostReview=await populateHostReviewArchive(h)
+ return {qbo,financialCase,bank,collectionId:collection.id,importedId:imported.id,bookingId:booking.bookingId,statementId:statement.id,netCents:statement.netCents,portal:{token:portal.token,cookie:guestCookie,file:guide.files[0],guideBytes},privateLinks:[...codes,portal.token,...authSecrets,...channelAgent.privateValues],sealed,journals,signature:JSON.parse(signed).signature,bookingUrl:checkout.value.bookingUrl,channelAgent,hostReview}
 }
 export async function checkRestored(h,owner,proof) {
  await checkExceptionArchive(h,owner,proof.financialCase)
@@ -92,6 +104,23 @@ export async function checkRestored(h,owner,proof) {
  const guideFile=await h.db.prepare('SELECT hex(bytes) AS bytes,sha256 FROM cb_guest_guide_files WHERE id=?').bind(proof.portal.file.id).first();assert.equal(Buffer.from(guideFile.bytes,'hex').toString(),proof.portal.guideBytes);assert.equal(guideFile.sha256,proof.portal.file.sha256)
  const collection=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(proof.collectionId).first()).data);assert.equal(collection.restored,true);assert.equal(collection.status,'paused');assert.equal(collection.customerId,undefined);assert.equal(collection.paymentMethod,undefined);assert.equal(collection.setup,undefined)
  let s=await h.accessState(owner)
+ const reviewRows=structuredClone(proof.hostReview.rows), policy=reviewRows.find(row=>row.kind==='hostReviewPolicies').data, review=reviewRows.find(row=>row.kind==='hostReviews').data
+ policy.enabled=false
+ policy.template.privateNote='Thanks for your care. Door code: [removed on export]'
+ review.draft.privateNote=policy.template.privateNote
+ assert.deepEqual(await hostReviewRecords(h),reviewRows,'restore keeps all exported review fields and fences the policy')
+ const restoredReview=s.hostReviews.find(row=>row.bookingId===proof.hostReview.bookingId)
+ assert.equal(restoredReview.restored,true)
+ assert.equal(restoredReview.dueAt,null)
+ assert.deepEqual(restoredReview.draft,review.draft)
+ const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
+ assert.equal(setup.status,303)
+ const restoredPage=await h.send('/app/reservations',undefined,owner)
+ assert.equal(restoredPage.status,200)
+ assert.match(restoredPage.text,/Restored history · reservation service paused/)
+ assert.match(restoredPage.text,/Left the home spotless/)
+ assert.doesNotMatch(restoredPage.text,/Copy public review/)
+ await h.cmd('hostReview.edit',{bookingId:review.bookingId,bookingRevision:restoredReview.bookingRevision,revision:review.revision,...review.draft},owner,404)
  assert.ok(s.codes.every(c=>!c.lock.job),'Restored access cannot retain a live provider claim or its PIN and request identity')
  const imported=await h.db.prepare('SELECT plan,fingerprint FROM cb_provider_moveins WHERE id=?').bind(proof.importedId).first();assert.equal(JSON.parse(imported.plan).homes[0].links.length,0);await h.cmd('import.provider.apply',{id:proof.importedId,fingerprint:imported.fingerprint},owner,409)
  assert.equal(s.restore.reviewed,0)

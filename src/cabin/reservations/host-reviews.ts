@@ -44,7 +44,7 @@ type ReviewData = Pick<Data, 'bookings' | 'homeSettings' | 'hostReviewPolicies' 
 
 function isReviewable(b: Booking) {
  return b.channel === 'airbnb' && b.status === 'confirmed' && !b.cancelled && (b.kind ?? 'stay') === 'stay'
-  && !b.restorePaused && !b.guestErasedAt && !b.lifecycle?.outcome
+  && !b.guestErasedAt && !b.lifecycle?.outcome
 }
 
 function reviewEntries(data: ReviewData) {
@@ -59,16 +59,17 @@ function reviewEntries(data: ReviewData) {
 }
 
 export function hostReviewQueue(data: ReviewData, now: number) {
- return reviewEntries(data).filter(r => now < r.deadline || r.review).map(r => {
+ return reviewEntries(data).filter(r => r.review || (!r.booking.restorePaused && now < r.deadline)).map(r => {
   const { booking, checkout, deadline, timeZone, policy, review } = r
-  const due = policy?.enabled ? checkout + policy.delayHours * HOUR : null
+  const restored = !!booking.restorePaused
+  const due = !restored && policy?.enabled ? checkout + policy.delayHours * HOUR : null
   const open = now >= checkout && now < deadline
   return {
    id: review?.id ?? `host-review:${booking.id}`, propertyId: booking.propertyId, bookingId: booking.id,
    bookingRevision: booking.revision, revision: review?.revision ?? '', timeZone,
    deadline: new Date(deadline).toISOString(), dueAt: due === null ? null : new Date(due).toISOString(),
-   reviewedAt: review?.reviewedAt, paused: !!review?.pausedAt, expired: now >= deadline, checkedOut: now >= checkout,
-   draft: open && !review?.reviewedAt ? review?.draft : undefined,
+   reviewedAt: review?.reviewedAt, paused: !!review?.pausedAt, expired: now >= deadline, checkedOut: now >= checkout, restored,
+   draft: restored || (open && !review?.reviewedAt) ? review?.draft : undefined,
   }
  }).sort((a, b) => a.deadline.localeCompare(b.deadline))
 }
@@ -109,7 +110,7 @@ export function hostReviewCommand(c: Context, name: string, input: Record<string
  }
 
  const booking = c.data.bookings.find(b => b.id === input.bookingId)
- need(booking && isReviewable(booking), 'Airbnb stay not found', 404)
+ need(booking && isReviewable(booking) && !booking.restorePaused, 'Airbnb stay not found', 404)
  requireProperty(c.actor, booking.propertyId)
  exact(booking, input.bookingRevision)
  const index = c.data.hostReviews.findIndex(r => r.bookingId === booking.id)
@@ -144,7 +145,7 @@ export function hostReviewCommand(c: Context, name: string, input: Record<string
  return row
 }
 
-/** Keep a reservation's review record with it when a manager moves the stay. */
+/** Keep staff decisions with the stay. Draft text may include details about the previous home. */
 export function moveHostReviews(c: Context) {
  if (!c.data.hostReviews.length) return
  const bookings = new Map(c.data.bookings.map(b => [b.id, b]))
@@ -152,6 +153,7 @@ export function moveHostReviews(c: Context) {
   const booking = bookings.get(row.bookingId)
   if (booking && booking.propertyId !== row.propertyId) {
    row.propertyId = booking.propertyId
+   delete row.draft
    row.revision = newId()
   }
  }
@@ -160,7 +162,7 @@ export function moveHostReviews(c: Context) {
 function dueReviews(data: ReviewData, now: number) {
  if (!data.hostReviewPolicies.some(p => p.enabled)) return []
  return reviewEntries(data).flatMap(({ booking, policy, checkout, deadline, review }) => {
-  if (!policy?.enabled || now < checkout + policy.delayHours * HOUR || now >= deadline || review?.draft || review?.pausedAt || review?.reviewedAt) return []
+  if (booking.restorePaused || !policy?.enabled || now < checkout + policy.delayHours * HOUR || now >= deadline || review?.draft || review?.pausedAt || review?.reviewedAt) return []
   return [{ booking, policy, review }]
  })
 }

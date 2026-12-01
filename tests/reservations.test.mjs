@@ -2,7 +2,12 @@ import { homeDay } from './home-calendar.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { harness } from './harness.mjs'
+import { erase } from './privacy-flow.mjs'
 const day=n=>homeDay(n, 'America/New_York')
+const hostReviewInput = row => ({bookingId:row.bookingId,bookingRevision:row.bookingRevision,revision:row.revision})
+const hostReviewDraft = {publicReview:'Took great care of the home.',privateNote:'Thank you for following the checkout instructions.',cleanliness:5,communication:4,houseRules:5}
+const runCron = async h => (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})
+const storedHostReviews = async h => (await h.db.prepare("SELECT data FROM cb_records WHERE kind='hostReviews'").all()).results.map(r=>JSON.parse(r.data))
 
 test('GUEST-004: the checkout clock prepares one Airbnb host review and respects staff decisions and expiry', async () => {
  const h = await harness({now:'2026-11-04T17:00:00Z'})
@@ -27,11 +32,10 @@ test('GUEST-004: the checkout clock prepares one Airbnb host review and respects
   const bookings = Object.fromEntries((await h.state()).bookings.map(b => [b.uid,b]))
   const queue = async (cookie = h.owner) => (await h.state(cookie)).hostReviews
   const entry = (rows,key) => rows.find(r => r.bookingId===bookings[key].id)
-  const input = (row) => ({bookingId:row.bookingId,bookingRevision:row.bookingRevision,revision:row.revision})
-  const scheduled = async () => await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})
-  const draftText = {publicReview:'Took great care of the home.',privateNote:'Thank you for following the checkout instructions.',cleanliness:5,communication:4,houseRules:5}
+  const input = hostReviewInput, scheduled = () => runCron(h), draftText = hostReviewDraft
 
   let rows = await queue()
+  await h.cmd('hostReview.pause',input(entry(rows,'paused')),'',401)
   await h.cmd('hostReview.pause',input(entry(rows,'paused')))
   await h.cmd('hostReview.reviewed',input(entry(rows,'reviewed')))
   await h.cmd('hostReview.reviewed',input(entry(rows,'eligible')),h.owner,409)
@@ -66,6 +70,7 @@ test('GUEST-004: the checkout clock prepares one Airbnb host review and respects
   assert.equal(entry(rows,'expired'),undefined,'no record was prepared for an expired stay')
   assert.equal(entry(rows,'vrbo'),undefined)
   assert.equal(entry(rows,'private').draft,undefined,'no preparation without an approved template for that home')
+  assert.deepEqual((await storedHostReviews(h)).filter(r=>r.draft).map(r=>r.bookingId),[bookings.eligible.id],'no hidden drafts in durable records')
   await scheduled()
   assert.deepEqual(entry(await queue(),'eligible'),prepared,'repeated Cron preserves the same draft revision')
 
@@ -100,6 +105,52 @@ test('GUEST-004: the checkout clock prepares one Airbnb host review and respects
   await h.cmd('hostReview.edit',{...input(expired),...draftText},freshCookie,409)
   await h.cmd('hostReview.reviewed',input(expired),freshCookie)
   assert.equal(entry(await queue(freshCookie),'eligible').reviewedAt,prepared.deadline,'staff can record a review already submitted on Airbnb')
+  const recorded = (await storedHostReviews(h)).find(r=>r.bookingId===bookings.eligible.id)
+  const ownerCookie = await h.signIn(h.auth.OWNER_EMAIL)
+  const currentStaff = (await h.state(ownerCookie)).members.find(r=>r.id===staff.id)
+  await erase(h,{entity:'member',id:staff.id,revision:currentStaff.revision},ownerCookie)
+  const anonymous = await h.db.prepare('SELECT anonymous_id FROM cb_audit_redactions WHERE subject_id=?').bind(recorded.reviewedBy).first()
+  assert.ok(anonymous)
+  const erased = (await storedHostReviews(h)).find(r=>r.id===recorded.id)
+  assert.equal(erased.reviewedBy,anonymous.anonymous_id)
+  assert.equal(erased.reviewedAt,recorded.reviewedAt,'staff erasure preserves the already-reviewed decision')
+ } finally { await h.close() }
+})
+
+test('GUEST-004: a home transfer retires the previous draft and guest erasure removes the replacement', async () => {
+ const h = await harness({now:'2026-11-04T22:00:00Z'})
+ try {
+  const home = name=>h.cmd('property.save',{name,ownerName:'Karen',ownerEmail:'karen@stay.example',commissionBps:2000})
+  const original = await home('Pacific Loft'), destination = await home('Lakeside Cottage')
+  const booking = await h.cmd('reservation.create',{propertyId:original.id,channel:'airbnb',method:'channel',sourceId:'transfer-stay',start:'2026-11-01',end:'2026-11-03',guestName:'Avery Guest',guestEmail:'avery@stay.example',rentCents:18000,policyName:'Airbnb house policy'})
+  const setup = (propertyId,privateNote,delayHours)=>h.cmd('hostReview.configure',{...hostReviewDraft,propertyId,revision:'',enabled:true,delayHours,privateNote})
+  await setup(original.id,'Thanks for caring for the private loft.',0)
+  await setup(destination.id,'Thanks for caring for the lakeside cottage.',48)
+  await runCron(h)
+  const oldReview = (await storedHostReviews(h))[0]
+  assert.match(oldReview.draft.privateNote,/private loft/)
+  const staff = await h.cmd('member.save',{name:'Lakeside Staff',email:'lakeside@stay.example',pmsRole:'reservation',active:true,propertyIds:[destination.id],actions:['reservations:read','hostReview.edit']})
+  await h.cmd('member.invite',{id:staff.id})
+  const cookie = await h.signIn(staff.email)
+  assert.deepEqual((await h.state(cookie)).hostReviews,[])
+  const prior = (await h.state()).bookings.find(r=>r.id===booking.id)
+  await h.cmd('reservation.amend',{id:prior.id,revision:prior.revision,propertyId:destination.id,start:prior.start,end:prior.end,guestName:prior.guestName,guestEmail:prior.guestEmail})
+  await runCron(h)
+  const [moved] = (await h.state(cookie)).hostReviews
+  assert.equal(moved.bookingId,booking.id)
+  assert.equal(moved.draft,undefined,'new staff must not receive the old home’s text')
+  assert.doesNotMatch((await h.send('/app/reservations',undefined,cookie)).text,/private loft/)
+  assert.equal((await storedHostReviews(h))[0].draft,undefined,'previous text is retired from storage')
+  await h.restart({now:moved.dueAt})
+  await runCron(h)
+  const [replacement] = await storedHostReviews(h)
+  assert.equal(replacement.id,oldReview.id)
+  assert.match(replacement.draft.privateNote,/lakeside cottage/)
+  const current = (await h.state()).bookings.find(r=>r.id===booking.id)
+  await erase(h,{entity:'guest',id:current.id,revision:current.revision})
+  await runCron(h)
+  assert.equal((await storedHostReviews(h))[0].draft,undefined)
+  assert.deepEqual((await h.state()).hostReviews,[])
  } finally { await h.close() }
 })
 
