@@ -26,7 +26,8 @@ async function checkout(root) {
   for (const name of ['package.json','pnpm-lock.yaml','OPERATIONS.json','RUN-LOCALLY.md','ACCEPTANCE.md','SEED-COMMAND-CONTRACT.md','OPERATIONS.md','.node-version','wrangler.jsonc','deploy.json','rer-setup.json','scripts','src','migrations']) await cp(name, join(root,name), { recursive: true })
   await symlink(resolve('node_modules'), join(root,'node_modules'), 'dir')
 }
-test('DATA-001: public CLI archive round trip refuses damaged or populated stores and respects erasure', { timeout: 240_000 }, async () => {
+// The full journey includes eight CLI transfers and multiple D1 starts.
+test('DATA-001: public CLI archive round trip refuses damaged or populated stores and respects erasure', { timeout: 300_000 }, async () => {
   const temporary = await mkdtemp(join(tmpdir(),'cabin-archive-')), source=join(temporary,'source'), restored=join(temporary,'restored'), erased=join(temporary,'erased')
   let h
   try {
@@ -87,7 +88,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const corrupt=join(temporary,'corrupt.rer');await writeFile(corrupt,bytes.replace('Temporary property','Changed property'),{mode:0o600})
     // Checksum damage is a transfer failure (1); restore policy conflicts remain 4.
     await command(erased,['import','--input',corrupt,'--yes'],1)
-    h=await harness({root:source,...identity});await erase(h,{entity:'property',id:p.id,revision:p.revision},await h.signIn(h.auth.OWNER_EMAIL));await h.close();h=null
+    h=await harness({root:source,...identity,workOrderDefaults});await erase(h,{entity:'property',id:p.id,revision:p.revision},await h.signIn(h.auth.OWNER_EMAIL));await h.close();h=null
     await command(source,['export','--output',later])
     await command(erased,['import','--input',old,'--journal',later,'--yes'],4)
     await command(erased,['import','--input',later,'--yes'])
