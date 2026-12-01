@@ -26,10 +26,10 @@ editing labels. Records without a category remain available in the full
 register and export. Use `category` with the stored key in the query string
 on both `/app/maintenance` and `/api/cabin/maintenance.csv`, or use the form.
 The CSV uses the same filter, property grants and server-side task records.
-The owner and managers with operations read access can download it. Changing
-the inspection default affects newly raised work; it does not rewrite
-existing inspection decisions. A manager can adjust the inspector in work
-order settings before accepting the work.
+The owner and managers with operations read access can download it. The
+inspection default applies when work is first raised. Existing work keeps its
+recorded inspection settings. A manager can adjust the inspector in work order
+settings before accepting the work.
 
 The seed's run site has its own copy, assets and build. These settings are
 for the installed workspace. For a deeper adaptation, follow the task

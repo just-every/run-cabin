@@ -156,7 +156,7 @@
       "executable": false
     },
     "docs/adapting.md": {
-      "sha256": "1c6fcd7ef366b830dcf9e54d3795a32bae9196ad7164f97c6e90feaaf7190107",
+      "sha256": "7ddf0020bca81c6868821c80a56f2a7745d9eedd7107105cfe975ddeffd7f83d",
       "executable": false
     },
     "docs/agent-access.md": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "04e4e9ea44cef715d679674dd8cac7cb35662d17d6fb0b7b516a90036406c9fb",
+      "sha256": "d46653591cff8a5201c1331f0942ebe6beeb3817ab576651df70318a1d484d84",
       "executable": false
     },
     "OPERATIONS.json": {

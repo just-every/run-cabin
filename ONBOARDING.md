@@ -23,8 +23,8 @@ Cabin owns:
 
 The manifest declares application branding, the first owner, managed secrets
 and optional mail and identity-provider settings. Local setup accepts the
-owner-email flag and keeps mail suppressed. `later` is an installer answer
-for mail; the separate local runtime binding is `development`. The adapter
+owner-email flag and keeps mail suppressed. The installer answer for mail is
+`later`. The local runtime binding is `development`. The adapter
 defaults let an interrupted setup resume before saved installer answers exist.
 The branding hook writes the name and colour before the build. See
 [Adapting Cabin](docs/adapting.md) for the installed surfaces and workflow settings.
