@@ -1,3 +1,5 @@
+import { publicPriceSource } from '../pricing/source.ts'
+
 // Portable business history has no live installation or guest capabilities.
 const pause = 'Restored history: review and reconnect before creating new work. Old effects are never replayed.'
 const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
@@ -94,6 +96,7 @@ export function exportRow(table, row) {
  if (kind === 'promotionOffers') { data.restorePaused=true; data.tokenHash=null; delete data.tokenSealed; delete data.checkoutUrl }
  if (kind === 'promotionPolicies') data.enabled=false
  if (kind === 'staffQuotes') { if(data.status==='issued')data.status='expired'; data.tokenHash=null; delete data.tokenSealed }
+ if (kind === 'rateObservations') data.sourceUrl = publicPriceSource(data.sourceUrl)
  if (kind === 'guestOffers') { data.status = 'revoked'; data.tokenHash = 'restored:'+data.id }
  if (kind === 'recoveries') { data.restorePaused = true; data.offerUrl = undefined; data.proposal = undefined }
  if (kind === 'scheduled' && typeof data.content === 'string') data.content = text(data.content)

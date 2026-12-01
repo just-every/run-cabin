@@ -1,5 +1,6 @@
 import { plannerCommand } from '../pricing/planner-commands'
 import { configurePricing,pricingChannel } from '../pricing/calculate'
+import { assignRate,observeRate } from '../pricing/comparison'
 import { quote as priceQuote } from './rules'
 import { localDay } from '../clock'
 import { manualReceipt } from './manual-receipts'
@@ -35,6 +36,8 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
  const verification=await verificationCommand(env,actor,name,input);if(verification!==undefined)return verification
  if(name.startsWith('direct.agreement.'))return agreementCommand(env,actor,name,input)
  if(name.startsWith('direct.stripe.'))return providerCommand(env,actor,name,input)
+ if(name==='direct.pricing.observe')return mutate(env.DB,actor,name,c=>observeRate(c,input))
+ if(name==='direct.pricing.assign')return mutate(env.DB,actor,name,c=>assignRate(c,input))
  if(name==='direct.pricing.save'||name==='direct.pricing.preview')return mutate(env.DB,actor,name,async c=>{
   const propertyId=text(input.propertyId,'property ID'),row=(await homes(env.DB)).find(h=>h.propertyId===propertyId);need(row,'Save this home’s booking settings first',404);need(row.revision===input.revision,'This home changed. Reload before saving.',409)
   if(name==='direct.pricing.preview'){

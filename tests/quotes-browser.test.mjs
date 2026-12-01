@@ -92,3 +92,52 @@ test('the nightly rate planner uploads, fits desktop and phone layouts, and publ
   await expect(page.getByText('Published direct rates',{exact:true})).toBeVisible()
  }finally{await browser?.close();await h.close()}
 })
+
+test('the rate comparison fits desktop and phone and accepts a public price through the staff form',{timeout:120000},async()=>{
+ const {harness}=await import('./harness.mjs'),{pricingHome}=await import('./pricing-support.mjs')
+ const h=await harness({assets:true,now:'2030-01-01T17:00:00Z'})
+ try{
+  const p=await pricingHome(h)
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CABIN_CHROMIUM,args:process.env.CABIN_CHROMIUM?['--no-sandbox']:[]})
+  try{
+   const [name,value]=h.owner.split('=')
+   for(const width of [1440,390]){
+    const context=await browser.newContext({viewport:{width,height:900}})
+    try{
+     await context.addCookies([{name,value,url:h.origin}])
+     const page=await context.newPage()
+     await page.goto(h.origin+'/app/direct')
+     await page.getByRole('link',{name:'Compare rates across channels'}).click()
+     await expect(page.getByRole('heading',{name:'Cross-channel rate comparison'})).toBeVisible()
+     const table=page.getByRole('table',{name:'Expected nightly rates in USD'})
+     await expect(table.getByRole('row')).toHaveCount(61)
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'rate comparison fits viewport')
+     const stalePage=width===1440?await context.newPage():null
+     if(stalePage)await stalePage.goto(page.url())
+     const submit=async (tab,nightly)=>{
+      const form=tab.locator('form').filter({has:tab.getByRole('button',{name:'Save observation'})})
+      await form.getByLabel('Channel observed').selectOption(width===1440?'airbnb':'booking-com')
+      await form.getByLabel('Public price URL').fill('https://stays.example/'+p.home.slug)
+      await form.getByLabel('Nightly rate (USD)').fill(nightly)
+      await form.getByLabel('Cleaning per stay (USD)').fill('75.01')
+      await form.getByLabel('Per extra guest per night (USD)').fill('20.01')
+      await form.getByRole('button',{name:'Save observation'}).click()
+     }
+     await submit(page,'180.01')
+     await expect(page.getByRole('status').filter({hasText:'Public price observation saved.'})).toBeVisible()
+     await expect(table.getByText('Matches expected')).toHaveCount(width===1440?1:2)
+     if(stalePage){
+      await submit(stalePage,'190.01')
+      await expect(stalePage.getByRole('alert').filter({hasText:'The observation changed.'})).toBeVisible()
+      await expect(stalePage.getByText('No open discrepancies for this home.')).toBeVisible()
+      await submit(stalePage,'190.01')
+      await expect(stalePage.getByText('Observed: $190.01 nightly', {exact:false})).toBeVisible()
+      await page.reload()
+      await submit(page,'180.01')
+      await expect(table.getByText('Matches expected')).toHaveCount(1)
+     }
+    }finally{await context.close()}
+   }
+  }finally{await browser.close()}
+ }finally{await h.close()}
+})

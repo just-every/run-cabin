@@ -64,3 +64,23 @@ Airbnb, Vrbo and Booking.com rate publication, accepted readback, discount plans
 unsupported provider combinations, externally booked reservation provenance and
 actual commission and payout reconciliation require the authorized provider
 accounts. PRICE-002 remains partial until those original outcomes are proven.
+
+## Compare rates across channels
+
+In **Direct bookings**, open **Compare rates across channels** and choose a home
+and first night. The next 60 nights show the expected rate for every channel,
+plus cleaning per stay and the fee per additional guest per night. The view
+uses the native rate schedule, channel adjustments and saved nightly floor
+before stay discounts, taxes and platform service fees.
+
+Record the nightly rate and fee amounts from a public listing, along with its
+URL. Cabin keeps the page address without query parameters or fragments and
+refuses private Cabin links. Cabin compares all three amounts with the
+expected amounts when you save.
+An installation owner or a manager with access to the home can assign an open
+discrepancy for follow-up. It stays open after a reload or a pricing settings
+change. Saving a fresh matching observation clears it. If another staff member
+updates the same observation first, Cabin asks you to review the latest price
+before entering a new one. Cabin retains the latest observation for each home,
+date and channel. Archives preserve that observation and its assignment. A
+private or invalid source from older data is omitted on export.
