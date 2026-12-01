@@ -6508,7 +6508,7 @@
       "executable": false
     },
     "tests/owners.test.mjs": {
-      "sha256": "dee50b9e2657bf755847a5565bc4aa8d7aa7b3673152dc45566147b9e173a9eb",
+      "sha256": "cbb87ae83065d49ed38abf5fcf7bbbcd6b41a94c93cb75f744e229ccaab908e7",
       "executable": false
     },
     "tests/pantry-edge.mjs": {
