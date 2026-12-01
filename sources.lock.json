@@ -120,7 +120,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "743e973cfc31c2194530ce2600629fd95bf0444143bc45c80df181ea34e8e95b",
+      "sha256": "9469dc839ec4703b42e8c73a674c2017946cfa050b32197ad3c24e82cf2b3eb5",
       "executable": false
     },
     "composition.lock.json": {
@@ -619,6 +619,14 @@
       "sha256": "6307cc50d86eb8017d461ba912b1c924ca10753ffc1e21a974013e364c4be45b",
       "executable": false
     },
+    "migrations/core/0070_agent_door_relay_privacy.sql": {
+      "sha256": "fb9e276013234f2f3afbd10dc654e93edc361b2165fd4cb2c0273ce44ab70a7a",
+      "executable": false
+    },
+    "migrations/core/0071_business_retired.sql": {
+      "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -632,7 +640,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c5c6f1fe3a990fc53fae51ea7acfdfa3ed8d99ac9123af9b76c7038d9a480a55",
+      "sha256": "d006c0d93af44e81db14797ec52759b47ad606b191bd5077365ff63af12459e7",
       "executable": false
     },
     "packaging.json": {
@@ -640,7 +648,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "a9ee1261b29c5539c57fd6e3bf7361e0aa15f498751dcce4e6b85d12206de95f",
+      "sha256": "9a3db526c0a4003d37ac381f03f38f0d416ddd81bbd997d949bc68185499315a",
       "executable": false
     },
     "public/activity.css": {
@@ -1016,7 +1024,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "85cb149cdd3491cfba1835743e46d8f5378d5a6c7e641bb40d75214e6c7f55fc",
+      "sha256": "3648293f533e598a9ef909287561a7e617be0e73c55ef66eb752c056c1dd6d26",
       "executable": false
     },
     "rer-project.json": {
@@ -3771,6 +3779,10 @@
       "sha256": "0f6eefe2e2263442c222e1d440daa52335d560e7db72f6788d005ffc60045d5a",
       "executable": false
     },
+    "src/modules/agent-door/business-state.ts": {
+      "sha256": "fdce33b3b16e60856bde4089a9924d6df6c8ce864d48227c04b695764041a18a",
+      "executable": false
+    },
     "src/modules/agent-door/capabilities.d.mts": {
       "sha256": "af9a1d9f81a15df8caef2ab257c24b031dab60690984df557b9b82022888f339",
       "executable": false
@@ -3805,6 +3817,10 @@
     },
     "src/modules/agent-door/conformance/authority.mjs": {
       "sha256": "5a65a157a288507bb884105abbab65a0876b066f742a8474b33528333c9c0a73",
+      "executable": false
+    },
+    "src/modules/agent-door/conformance/business-stop.mjs": {
+      "sha256": "cefe5f3a8f37295e8080c3656a21405c9d7fa0f56be3dd46210d9119fa06333e",
       "executable": false
     },
     "src/modules/agent-door/conformance/crypto.mjs": {
@@ -3995,6 +4011,10 @@
       "sha256": "7647b1f8e8ab591423b645e37ac09bcddc88d99c269b1f136a69aa8db725fab3",
       "executable": false
     },
+    "src/modules/agent-door/policy-event.ts": {
+      "sha256": "9d4e4126529374aeb266c7f532d85f143f719bf6335f82407298ab6d4c52349f",
+      "executable": false
+    },
     "src/modules/agent-door/policy-store.ts": {
       "sha256": "11446ee7bbbb5ce0fd47c2435c9062a405087ff891c1b3199dfe9566259b36cb",
       "executable": false
@@ -4155,6 +4175,10 @@
       "sha256": "7f6d57ccdd2a7a4c6f0575378c4342a716c81cc3b5ed0974962a3515311644bb",
       "executable": false
     },
+    "src/modules/business-settings/retire.ts": {
+      "sha256": "9fae02fd215668adf25e03a03c6cc5992acd327f6f243b52077264a8a2258952",
+      "executable": false
+    },
     "src/modules/business-settings/role-domain.d.mts": {
       "sha256": "4e318e9b1b6fccb9eb7c17e7dbcbd1c3e0d51267dd9de3fbdf0531f48980f091",
       "executable": false
@@ -4169,6 +4193,10 @@
     },
     "src/modules/business-settings/schema/0002_business_people.sql": {
       "sha256": "51aa39622d866b987d71b6e37c9a8300e7f24c54a55611edaab669ed051b01cd",
+      "executable": false
+    },
+    "src/modules/business-settings/schema/0003_business_retired.sql": {
+      "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
     "src/modules/business-settings/store.ts": {
