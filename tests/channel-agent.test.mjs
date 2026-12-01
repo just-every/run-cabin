@@ -69,7 +69,7 @@ test('SYNC-006: Channels measures closure receipts, keeps an assigned breach aft
   assert.equal(exception.openedAt,'2026-12-01T12:02:01.000Z')
   assert.match((await page()).text,/Vrbo · Closure confirmation missing after two minutes/)
 
-  await h.restart()
+  await h.restart({now:'2026-12-01T12:02:11.000Z'})
   assert.deepEqual((await actions()).filter(a=>a.closureException).map(a=>a.closureException),[exception])
   assert.match((await page()).text,/assigned to <strong>Jordan Venue<\/strong>/)
   const manager=await h.person('ClosureManager','manager')
@@ -87,6 +87,9 @@ test('SYNC-006: Channels measures closure receipts, keeps an assigned breach aft
   assert.match(blocked.value.error,/New direct bookings are temporarily paused/)
   assert.equal(sessions.size,1,'blocked checkout makes no new payment session')
   assert.equal((await h.send('/book/cedar-house/quote',{...freshDates,guests:2})).status,200)
+  const search=await h.send('/book?'+new URLSearchParams({...freshDates,guests:2}))
+  assert.match(search.text,/Cedar House/)
+  assert.doesNotMatch(search.text,/Lake Loft/)
   assert.equal((await h.send(stayPath+'/refresh',{})).value.stay.phase,'confirmed')
   assert.equal((await h.send(stayPath+'/agreement')).text,agreement)
   assert.deepEqual((await h.state()).bookings,[held])
@@ -95,9 +98,9 @@ test('SYNC-006: Channels measures closure receipts, keeps an assigned breach aft
 
   await runner(receipts.get('vrbo'))
   const confirmed=(await actions()).find(a=>a.channel==='vrbo')
-  assert.deepEqual(confirmed.closureException,{...exception,resolvedAt:'2026-12-01T12:02:01.000Z',resolution:'confirmed'})
+  assert.deepEqual(confirmed.closureException,{...exception,resolvedAt:'2026-12-01T12:02:11.000Z',resolution:'confirmed'})
   const recovered=(await page()).text
-  assert.match(recovered,/· 121 seconds/)
+  assert.match(recovered,/· 131 seconds/)
   assert.match(recovered,/Closure exception resolved/)
   assert.doesNotMatch(recovered,/Closure confirmation missing after two minutes/)
   assert.match(recovered,/Direct bookings paused/)

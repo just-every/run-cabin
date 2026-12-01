@@ -6228,7 +6228,7 @@
       "executable": false
     },
     "tests/channel-agent.test.mjs": {
-      "sha256": "4f90715a92400fa5520fd5f43c409ba5d0e46c39edfabe8a12e403529c0d6649",
+      "sha256": "b1fccf312ddecd93831369d6f068aad3a0d0f9b2000432cad09f7ac8b0c6fc42",
       "executable": false
     },
     "tests/cleaner-mobile.test.mjs": {
