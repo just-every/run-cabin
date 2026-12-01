@@ -15,7 +15,7 @@
 .cabin .segmented{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--wash)}
 .cabin .segmented a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9px;color:var(--ink-2);text-decoration:none;font-weight:500;font-size:13.5px}
 .cabin .segmented a:hover{background:var(--rer-surface)}
-.cabin .segmented a[aria-current]{background:var(--pine);color:var(--pine-text);font-weight:600}
+.cabin .segmented a[aria-current]{background:var(--cabin-accent);color:var(--cabin-accent-text);box-shadow:inset 0 0 0 1px var(--pine);font-weight:600}
 .cabin .cal-tools .button.primary{min-height:44px;padding:0 18px;border-radius:12px}
 .cabin .cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:12px;align-items:start}
 /* Month gives the days the room: a narrower label column and panel. */

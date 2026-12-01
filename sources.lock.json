@@ -672,7 +672,7 @@
       "executable": false
     },
     "public/booking.css": {
-      "sha256": "d0fff4a3c1afa7225d56ee3c4ef6e539e4a57d0cf95dbc3e83252783efec8e8b",
+      "sha256": "5bca4d826d78035c84ca85075a1149ff39039d73b98bda8dcd992df877e76837",
       "executable": false
     },
     "public/brand/badge.svg": {
@@ -720,7 +720,7 @@
       "executable": false
     },
     "public/cabin.css": {
-      "sha256": "7c3452721526929ae57eab9c6ad5e998a4cc8f0fe69ec9ebaccf1d61dac5d507",
+      "sha256": "b1e79c98186c56d417dbecf9a5c09f60b8b9368acc359e01952eec1aee8b2483",
       "executable": false
     },
     "public/cabin.js": {
@@ -728,7 +728,7 @@
       "executable": false
     },
     "public/calendar.css": {
-      "sha256": "00ba902dfd254a604359697a8a7ef17756b02ee9f1334e58aa0df6b8c2ab027a",
+      "sha256": "b5b0b1056f8907e215ddf77fc28561b5efb160b5adb62a5ee46d63e3c0ed9ce9",
       "executable": false
     },
     "public/cleaner-draft-store.js": {
@@ -812,11 +812,11 @@
       "executable": false
     },
     "public/ops.css": {
-      "sha256": "e1e5d8d1762551e6af9c9c57bcb75eb6b495ec04fcacb67b0e6b182a2f0cc383",
+      "sha256": "2a1d6e80ba37dbcc4cd10b5fcdac316383f6ce9eea3b5abfa30cce7df710e031",
       "executable": false
     },
     "public/owners.css": {
-      "sha256": "76137ef762bd412a108232c4265ad2e94f98fa7d714c6ea2d67254d12bfffdc2",
+      "sha256": "bbadb9c34aacb7a39907d063c0d9c416c0c3e7d4c297d45fbe0784476a30fb40",
       "executable": false
     },
     "public/photo-files.js": {
@@ -828,7 +828,7 @@
       "executable": false
     },
     "public/recovery.css": {
-      "sha256": "135f4b9a6a4a3f7371fbac023c17fc614505d334cded89628428f722afda5825",
+      "sha256": "6937a575f4db9d2e7a17f671985aeb688a4068c948a919c8a558f35501e703d9",
       "executable": false
     },
     "public/rer-theme.css": {
@@ -6216,7 +6216,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "6b7abe1e770f42291681862eaa42a9d15e00b22a0ffa63c030ed03ab0135e72c",
+      "sha256": "e08a882e9d43cc52bc2b3cee3dd477fdc64344231ec85dcb499a88022601ff14",
       "executable": false
     },
     "tests/audit.test.mjs": {

@@ -33,7 +33,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     for (const path of [source,restored,erased]) await checkout(path)
     await exec(process.execPath, [resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'], { cwd:source, env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}, maxBuffer:2e6 })
     h=await harness({root:source,outbound:archiveEdge})
-    const preview=await h.cmd('import.preview',{csv:'external_id,name,owner_name,owner_email,commission_bps\nhome-one,Temporary property,Temporary host,temporary@stay.example,1500\n'})
+    const preview=await h.cmd('import.preview',{csv:'Property ID,Property name,Owner name,Owner email,Commission (%),Register reference\nhome-one,Temporary property,Temporary host,temporary@stay.example,15,REG-042\n'})
     await h.cmd('import.approve',{id:preview.id,fingerprint:preview.fingerprint})
     const p=(await h.state()).properties[0]
     const cleaner=await h.person('Taylor')
@@ -56,7 +56,8 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await command(restored,['export','--output',again])
     let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
-    assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
+    assert.equal(rows(bytes).flatMap(part=>part.items).find(item=>item.table==='cb_properties'&&item.row.id===p.id)?.row.register_reference,'REG-042')
+    assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)
     const corrupt=join(temporary,'corrupt.rer');await writeFile(corrupt,bytes.replace('Temporary property','Changed property'),{mode:0o600})
     // Checksum damage is a transfer failure (1); restore policy conflicts remain 4.
