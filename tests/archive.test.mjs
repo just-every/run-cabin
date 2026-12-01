@@ -44,7 +44,6 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const turnover=await h.cmd('turnover.prepare',{bookingId:booking.id,cleanerId:cleaner.id,checklist:['Linen changed']})
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
-    const proof=await populateArchive(h,p,cleaner)
     const taxes=await taxPeriods(h),[state]=taxes.jurisdictions
     const report=await taxes.prepare('2026-01','month')
     const approved=await taxes.approve(report)
@@ -57,6 +56,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     for(const [kind,reference,amountCents] of [['rejection','ARCHIVE-REJECTED',0],['acknowledgement','ARCHIVE-ACCEPTED',0],['payment','ARCHIVE-PAID',1000]]){
       evidence.push(await h.cmd('tax.evidence.record',{...target,kind,reference,amountCents,document:'Document in finance archive'}))
     }
+    const proof=await populateArchive(h,p,cleaner)
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash

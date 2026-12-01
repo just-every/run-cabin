@@ -6180,7 +6180,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "8f92139fb666d0fa9cf307efe604fc815d946915c74665dfda33846399286791",
+      "sha256": "07587c730c9aa6807d036faffdf640c2ffcca6e33384aed967cb6eaa3b9d7731",
       "executable": false
     },
     "tests/audit.test.mjs": {
