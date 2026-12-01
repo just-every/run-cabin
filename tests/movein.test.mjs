@@ -88,3 +88,117 @@ test('a host moves native provider exports into reconciled listings, guests and 
   }
  }finally{await h.close()}
 })
+
+test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile replay-safe calendar and balances', async () => {
+ const h = await harness({ now: '2026-10-17T12:00:00Z' })
+ try {
+  const names = ['reservations.csv', 'listings.csv', 'opening.csv', 'cabin-cutover-lodgify.csv']
+  const files = await Promise.all(names.map(async name => ({ name, text: await readFile(`tests/fixtures/movein/lodgify/${name}`, 'utf8') })))
+  const mappings = [
+   { file: 'reservations.csv', kind: 'reservations', dateOrder: 'dmy', columns: {
+    'Reservation ID': 'Id', 'Reservation type': 'Type', 'Channel': 'Source', 'Channel detail': 'SourceText',
+    'Guest name': 'Name', 'Guest email': 'Contact email', 'Guest phone': 'Phone', 'Arrival': 'DateArrival',
+    'Departure': 'DateDeparture', 'Listing ID': 'House_Id', 'Listing name': 'HouseName', 'Status': 'Status',
+   } },
+   { file: 'listings.csv', kind: 'listings', columns: {
+    'Listing ID': 'Rental number', 'Listing name': 'Rental label', 'Owner name': 'Managed by',
+    'Owner email': 'Owner inbox', 'Commission percent': 'Management rate',
+   } },
+   { file: 'opening.csv', kind: 'balances', columns: {
+    'Balance ID': 'Cutover reference', 'Listing ID': 'Rental number', 'Owner email': 'Payee',
+    'Opening balance': 'Unpaid at cutover', 'Currency': 'Currency', 'As of': 'Statement cutoff',
+   } },
+  ]
+  const input = { provider: 'lodgify', asOf: '2026-10-17', files, mappings }
+  const postFiles = async (name, cookie, withMappings = false) => {
+   const form = new FormData()
+   for (const file of files) form.append('sourceFiles', new File([file.text], file.name, { type: 'text/csv' }))
+   if (withMappings) {
+    form.set('provider', input.provider)
+    form.set('asOf', input.asOf)
+    form.set('mappings', JSON.stringify(mappings))
+   }
+   const encoded = new Response(form)
+   return h.mf.dispatchFetch(`${h.origin}/app/action?name=${name}&returnTo=/app/import`, {
+    method: 'POST', headers: { origin: h.origin, cookie, 'content-type': encoded.headers.get('content-type') },
+    body: new Uint8Array(await encoded.arrayBuffer()),
+   })
+  }
+
+  const page = await h.send('/app/import', undefined, h.owner)
+  assert.equal(page.status, 200)
+  assert.match(page.text, /Map CSV columns/)
+  assert.match(page.text, /Preview Lodgify import/)
+  assert.equal((await postFiles('import.provider.columns', '')).status, 401)
+  const manager = await h.person('MoveInManager', 'manager')
+  await h.cmd('import.provider.preview', input, manager.cookie, 403)
+  const headings = await postFiles('import.provider.columns', h.owner)
+  assert.equal(headings.status, 200)
+  const columns = await headings.json()
+  assert.deepEqual(columns.reports.map(report => report.name), names.slice(0, 3))
+  assert.ok(columns.reports[0].columns.includes('Contact email'))
+  assert.doesNotMatch(JSON.stringify(columns), /parker@guest\.example/)
+  const invalid = structuredClone(input)
+  invalid.mappings[0].columns['Guest email'] = 'Missing heading'
+  await h.cmd('import.provider.preview', invalid, h.owner, 422)
+  assert.equal((await h.state()).importJobs.length, 0)
+
+  const preview = await postFiles('import.provider.preview', h.owner, true)
+  assert.equal(preview.status, 200)
+  const html = await preview.text()
+  assert.match(html, /Lodgify move-in/)
+  assert.match(html, /Guest email ← Contact email/)
+  assert.match(html, /Juniper, Lake House/)
+  assert.match(html, /parker@guest\.example/)
+  assert.doesNotMatch(html, /old@guest\.example/)
+  assert.match(html, /Opening owner balances · 2/)
+  assert.match(html, /Import accepted records/)
+  const state = await h.state()
+  const job = state.importJobs.find(job => job.provider === 'lodgify')
+  assert.equal(job.status, 'review')
+  assert.equal(state.properties.length + state.bookings.length + state.guests.length, 0)
+  assert.deepEqual(job.plan.refusals, [])
+  assert.deepEqual(job.plan.homes.map(home => home.externalId).sort(), ['009', '010'])
+  assert.deepEqual(job.reconciliation.source, { reservations: 3, futureNights: 3, ownerBalanceCents: 127549 })
+  assert.ok(job.reconciliation.matched)
+  const changed = structuredClone(input)
+  changed.mappings[0].columns['Guest email'] = 'Email'
+  const other = await h.cmd('import.provider.preview', changed)
+  assert.notEqual(other.fingerprint, job.fingerprint)
+  await h.cmd('import.provider.apply', { id: job.id, fingerprint: other.fingerprint }, h.owner, 409)
+  const approval = { id: job.id, fingerprint: job.fingerprint }
+  const imported = await h.cmd('import.provider.apply', approval)
+  assert.deepEqual(imported.reconciliation.destination, job.reconciliation.source)
+  assert.deepEqual((await h.db.prepare('SELECT source_id, amount_cents FROM cb_opening_balances ORDER BY source_id').all()).results, [
+   { source_id: 'owner-009-20261017', amount_cents: 140053 },
+   { source_id: 'owner-010-20261017', amount_cents: -12504 },
+  ])
+  const saved = await h.accessState()
+  const stay = saved.bookings.find(booking => booking.guestName === 'Parker Finch')
+  assert.equal(stay.channel, 'airbnb')
+  assert.equal(stay.start, '2026-11-08')
+  assert.equal(stay.guestEmail, 'parker@guest.example')
+  const calendar = await h.send('/app/calendar?from=2026-11-08&days=7', undefined, h.owner)
+  assert.equal(calendar.status, 200)
+  assert.match(calendar.text, /Parker Finch/)
+  const overlap = await h.cmd('reservation.request', {
+   propertyId: stay.propertyId, channel: 'direct', start: '2026-11-09', end: '2026-11-10', guestName: 'Test overlap',
+  })
+  assert.equal(overlap.status, 'declined')
+  const signed = await h.cmd('import.provider.signoff', { ...approval, confirm: 'yes' })
+  assert.equal(signed.status, 'signed-off')
+
+  await h.cmd('import.provider.apply', approval, h.owner, 409)
+  await h.cmd('import.provider.apply', { id: other.id, fingerprint: other.fingerprint }, h.owner, 409)
+  const replay = await h.cmd('import.provider.preview', input)
+  for (const family of ['homes', 'stays', 'guests', 'balances']) assert.deepEqual(replay.plan[family], [], family)
+  assert.match(replay.plan.refusals[0].reason, /already exists/)
+  await h.cmd('import.provider.apply', { id: replay.id, fingerprint: replay.fingerprint }, h.owner, 409)
+  const afterReplay = await h.state()
+  assert.deepEqual(afterReplay.bookings.map(booking => booking.id), saved.bookings.map(booking => booking.id))
+  assert.equal(afterReplay.properties.length, 2)
+  assert.equal(afterReplay.guests.length, 3)
+  assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM cb_movein_guests').first()).n, 3)
+  assert.equal((await h.db.prepare('SELECT COUNT(*) AS n FROM cb_opening_balances').first()).n, 2)
+ } finally { await h.close() }
+})

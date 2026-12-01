@@ -4,7 +4,7 @@ import { canonicalJson } from '../../modules/import-kit/src/d1/index.ts'
 import { providerPlan, listingId } from './provider-plan'
 import { installRecords, removeRecords, type Inventory } from './provider-records'
 import { comparison, plannedTotals, importedTotals } from './reconcile'
-import type { Normalized } from './providers'
+import { lodgifyColumns, type Normalized } from './providers'
 interface Saved {id:string;actor_id:string;provider:string;fingerprint:string;plan:string;status:string;created_at:string;imported_at:string|null;signed_off_at:string|null;explanations:string|null;inventory:string|null}
 async function saved(db:D1Database,actor:Actor,id:string){
  const row=await db.prepare('SELECT * FROM cb_provider_moveins WHERE id=? AND actor_id=?').bind(id,actor.id).first<Saved>()
@@ -23,6 +23,9 @@ export async function providerJobs(db:D1Database,actor:Actor){
 /** Owner session and cb_meta fences cover preview, approval, sign-off and reversal alike. */
 export async function providerCommand(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>){
  owner(actor);await assertLive(db,actor)
+ if(name==='import.provider.columns'){
+  try{return lodgifyColumns(input.files)}catch(error){need(false,(error as Error).message,422)}
+ }
  if(name==='import.provider.preview'){
   const plan=await providerPlan(db,input),id=newId(),fingerprint=await sha(canonicalJson(plan))
   await mutate(db,actor,name,c=>{c.entityId=id;c.queries.push(query('INSERT INTO cb_provider_moveins(id,actor_id,provider,fingerprint,plan,status,created_at) VALUES(?,?,?,?,?,?,?)',id,actor.id,plan.provider,fingerprint,JSON.stringify(plan),'review',c.now))})

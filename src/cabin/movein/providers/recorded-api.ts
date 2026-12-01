@@ -1,7 +1,7 @@
 /** Offline schema adapter only. The application upload path accepts CSV, never
  * credentials or a live API. Synthetic response fixtures exercise these shapes. */
 import { channel, date, status } from './csv'
-import type { Provider, SourceGuest, SourceStay } from './types'
+import type { FixedReportProvider, SourceGuest, SourceStay } from './types'
 
 type ObjectValue = Record<string, unknown>
 export interface RecordedResponses { listings: unknown; reservations: unknown; guests?: unknown; ownerStatements?: unknown; importedCalendars?: unknown }
@@ -35,7 +35,7 @@ const contact = (items: unknown, field: string) => {
   return string((records.find(row => row.is_default === true) || records[0] || {})[field])
 }
 
-export function adaptRecordedApi(provider: Provider, input: RecordedResponses): RecordedResult {
+export function adaptRecordedApi(provider: FixedReportProvider, input: RecordedResponses): RecordedResult {
   const out: RecordedResult = { listings: [], guests: [], stays: [], statementEvidence: [], calendars: [], refusals: [], warnings: ['Offline recorded-response fixture validation only; no API account was contacted. Owner agreements, opening balances and retained channel links still require a reconciled Cabin cutover file.'] }
   if (!['guesty', 'hostaway', 'ownerrez'].includes(provider)) throw new Error('Unsupported provider')
   const listingRows = provider === 'ownerrez' ? ownerItems(input.listings) : provider === 'hostaway' ? hostItems(input.listings) : guestyItems(input.listings)

@@ -10,13 +10,13 @@ export interface Cutover {
 }
 export const isCutover = (name: string) => /(?:^|\/)cabin-cutover(?:-[a-z0-9_-]+)?\.(csv|tsv)$/i.test(name)
 
-export function readCutover(provider: Provider, tables: Table[], out: Normalized): Cutover {
+export function readCutover(provider: Provider, tables: Table[], out: Normalized, mapped: Table[] = []): Cutover {
   const result: Cutover = { homes: new Map(), reservations: new Map(), links: [], balances: [] }
   const duplicates = new Set<string>()
   const reservationDuplicates = new Set<string>()
   const refuse = (row: Row, kind: string, reason: string, externalId?: string) => out.refusals.push({ ...row.location, kind, reason, ...(externalId ? { externalId } : {}) })
-  for (const table of tables) {
-    out.mappings.push({ file: table.name, kind: 'Cabin supplemental cutover (operator supplied)', columns: table.columns })
+  for (const table of tables) out.mappings.push({ file: table.name, kind: 'Cabin supplemental cutover (operator supplied)', columns: table.columns })
+  for (const table of [...tables, ...mapped]) {
     for (const row of table.rows) {
       const r = row.values, kind = key(value(r, 'Record type')), id = value(r, 'Listing ID')
       // Reconciliation sees all parseable USD balances even if business validation refuses them.
