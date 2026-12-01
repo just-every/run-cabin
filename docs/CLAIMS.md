@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:MIGRATE-005:start -->
+MIGRATE-005 · Migration from reservation source D · partial.
+
+Evidence: `src/cabin/movein/providers/lodgify.ts`, `tests/movein.test.mjs`, `docs/move-in-formats.md`.
+
+Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs. The reviewed move-in uses supplementary owner terms, opening balances and feeds. Row refusals, replay protection and installation isolation are tested with a synthetic export. Refunds, agreements, media, website redirects and migrated guest access need separate evidence.
+<!-- contract-status:MIGRATE-005:end -->

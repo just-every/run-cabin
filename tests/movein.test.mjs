@@ -88,3 +88,109 @@ test('a host moves native provider exports into reconciled listings, guests and 
   }
  }finally{await h.close()}
 })
+
+test('Lodgify booking reports keep native dates and IDs, report refused rows, and stay within the owner installation', async t => {
+  const asOf = '2026-10-17'
+  const company = await harness({ now: `${asOf}T12:00:00Z` })
+  t.after(() => company.close())
+  const other = await harness({ now: `${asOf}T12:00:00Z`, auth: { OWNER_EMAIL: 'owner@other.example' } })
+  t.after(() => other.close())
+  const fixtureDir = new URL('./fixtures/movein/lodgify/', import.meta.url)
+  const nativeName = 'HarborPine_BookingReport_20261017.csv'
+  const files = await Promise.all([nativeName, 'cabin-cutover-lodgify.csv'].map(async name => ({
+    name, text: await readFile(new URL(name, fixtureDir), 'utf8'),
+  })))
+  const input = { provider: 'lodgify', asOf, files }
+  const page = await company.send('/app/import', undefined, company.owner)
+  assert.equal(page.status, 200)
+  assert.match(page.text, /<option value="lodgify"[^>]*>Lodgify<\/option>/)
+
+  const form = new FormData()
+  form.set('provider', input.provider)
+  form.set('asOf', asOf)
+  for (const file of files) form.append('sourceFiles', new File([file.text], file.name, { type: 'text/csv' }))
+  const encoded = new Response(form)
+  const preview = await company.mf.dispatchFetch(company.origin + '/app/action?name=import.provider.preview&returnTo=/app/import', {
+    method: 'POST',
+    headers: { origin: company.origin, cookie: company.owner, 'content-type': encoded.headers.get('content-type') },
+    body: new Uint8Array(await encoded.arrayBuffer()),
+  })
+  const previewHtml = await preview.text()
+  assert.equal(preview.status, 200, previewHtml)
+  const before = await company.state()
+  const [job] = before.importJobs
+  assert.ok(job, previewHtml.match(/role="alert"[^>]*>([^<]+)/)?.[1] ?? 'owner upload saved a reviewed plan')
+  assert.equal(before.properties.length, 0)
+  assert.equal(job.provider, 'lodgify')
+  assert.ok(job.plan.mappings.some(m => m.file === nativeName && m.kind === 'Lodgify Reservations booking report'))
+  assert.deepEqual(job.reconciliation.source, { reservations: 17, futureNights: 29, ownerBalanceCents: 125050 })
+
+  const expectedRefusals = [
+    ['0714211', 12, /Tentative/],
+    ['0714212', 13, /Declined/],
+    ['0714213', 14, /DD\/MM\/YYYY/],
+    ['0714214', 15, /House_Id is missing/],
+    ['0714202', 16, /Duplicate source reservation ID/],
+    ['0714215', 17, /unsupported channel/i],
+    ['0714216', 18, /Type must be Booking/],
+  ]
+  assert.equal(job.plan.refusals.length, expectedRefusals.length)
+  for (const [id, row, reason] of expectedRefusals) {
+    const refusal = job.plan.refusals.find(r => r.externalId === id && r.row === row && r.file === nativeName)
+    assert.ok(refusal, `refusal for ${id} on source row ${row}`)
+    assert.match(refusal.reason, reason)
+  }
+
+  const approval = { id: job.id, fingerprint: job.fingerprint }
+  const manager = await company.person('Manager', 'manager')
+  assert.deepEqual((await company.state(manager.cookie)).importJobs, [])
+  await company.cmd('import.provider.apply', approval, manager.cookie, 403)
+  assert.deepEqual((await other.state()).importJobs, [])
+  await other.cmd('import.provider.apply', approval, other.owner, 404)
+  await other.state(company.owner, 401)
+
+  const applied = await company.cmd('import.provider.apply', approval)
+  assert.deepEqual(applied.reconciliation.destination, { reservations: 10, futureNights: 22, ownerBalanceCents: 125050 })
+  const imported = await company.accessState()
+  const home = imported.properties.find(p => p.id === 'migrate:lodgify:681426')
+  assert.equal(home.name, 'Cabaña Brisa, East')
+  assert.equal(home.ownerName, 'Marisol Duarte')
+  assert.equal(home.commissionBps, 1850)
+  assert.ok(imported.connections.some(link => link.propertyId === home.id && link.channel === 'airbnb'))
+
+  const bookings = new Map(imported.bookings.map(booking => [booking.uid, booking]))
+  const airbnb = bookings.get('lodgify:0714202')
+  assert.equal(airbnb.propertyId, home.id)
+  assert.equal(airbnb.guestName, 'Ana, "Naná" Gómez')
+  assert.equal(airbnb.guestEmail, 'ana@example.com')
+  assert.equal(airbnb.guestPhone, '+1 202 555 0122')
+  assert.equal(airbnb.channel, 'airbnb')
+  assert.equal(airbnb.channelRef, 'HM-SYNTH-0714202')
+  assert.equal(airbnb.status, 'confirmed')
+  assert.equal(bookings.get('lodgify:0714201').start, '2026-10-08')
+  assert.equal(bookings.get('lodgify:0714203').start, '2026-11-02')
+  assert.equal(bookings.get('lodgify:0714203').end, '2026-11-05')
+  assert.equal(bookings.get('lodgify:0714203').channel, 'direct')
+  assert.equal(bookings.get('lodgify:0714204').channel, 'vrbo')
+  assert.equal(bookings.get('lodgify:0714204').guestEmail, undefined)
+  assert.equal(bookings.get('lodgify:0714204').guestPhone, undefined)
+  assert.equal(bookings.get('lodgify:0714205').channel, 'booking.com')
+
+  await company.cmd('import.provider.apply', approval, company.owner, 409)
+  const replay = await company.cmd('import.provider.preview', input)
+  assert.equal(replay.plan.homes.length, 0)
+  assert.match(replay.plan.refusals.find(r => r.externalId === '681426').reason, /already exists/)
+  await company.cmd('import.provider.apply', { id: replay.id, fingerprint: replay.fingerprint }, company.owner, 409)
+  assert.equal((await company.state()).bookings.length, 10)
+  assert.equal((await company.db.prepare('SELECT COUNT(*) AS count FROM cb_movein_guests').first()).count, 10)
+  assert.equal((await company.db.prepare('SELECT COUNT(*) AS count FROM cb_opening_balances').first()).count, 2)
+
+  const otherFiles = files.map(({ name, text }) => ({ name, text: text.replaceAll('Cabaña Brisa, East', 'Other Coast Cabin') }))
+  const otherJob = await other.cmd('import.provider.preview', { ...input, files: otherFiles })
+  await other.cmd('import.provider.apply', { id: otherJob.id, fingerprint: otherJob.fingerprint })
+  assert.equal((await other.state()).properties.find(p => p.id === home.id).name, 'Other Coast Cabin')
+  assert.equal((await company.state()).properties.find(p => p.id === home.id).name, 'Cabaña Brisa, East')
+  await company.cmd('import.provider.undo', { id: job.id })
+  assert.equal((await company.state()).bookings.length, 0)
+  assert.equal((await other.state()).bookings.length, 10)
+})

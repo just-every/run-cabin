@@ -917,10 +917,10 @@ Judged from the code and tests at commit `e75ff32ce3ee7057c560b4838771d56e7c8705
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 13 | 0 | 0 | 13 |
-| Target and push further | 48 | 39 | 18 | 105 |
-| All | 61 | 39 | 18 | 118 |
+| Target and push further | 48 | 40 | 17 | 105 |
+| All | 61 | 40 | 17 | 118 |
 
-**118 clauses: 61 done, 39 partial, 18 missing.**
+**118 clauses: 61 done, 40 partial, 17 missing.**
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1006,7 +1006,7 @@ Judged from the code and tests at commit `e75ff32ce3ee7057c560b4838771d56e7c8705
 | `MIGRATE-002` | Migration from reservation source A | target | partial | `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs` | Documented CSV reports plus explicit supplementary owner terms, USD opening balances and iCal links; immutable preview, row refusals, guarded apply and undo and totals sign-off. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open. |
 | `MIGRATE-003` | Migration from reservation source B | target | partial | `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs` | Documented CSV reports plus explicit supplementary owner terms, USD opening balances and iCal links; immutable preview, row refusals, guarded apply and undo and totals sign-off. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open. |
 | `MIGRATE-004` | Migration from reservation source C | target | partial | `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs` | Documented CSV reports plus explicit supplementary owner terms, USD opening balances and iCal links; immutable preview, row refusals, guarded apply and undo and totals sign-off. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open. |
-| `MIGRATE-005` | Migration from reservation source D | target | missing |  | No implementing flow in the audited tree. |
+| `MIGRATE-005` | Migration from reservation source D | target | partial | `src/cabin/movein/providers/lodgify.ts`, `tests/movein.test.mjs`, `docs/move-in-formats.md` | The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs. The reviewed move-in uses supplementary owner terms, opening balances and feeds. Row refusals, replay protection and installation isolation are tested with a synthetic export. Refunds, agreements, media, website redirects and migrated guest access need separate evidence. |
 | `MIGRATE-006` | Switching from automation and field-operations sources | target | missing |  | No implementing flow in the audited tree. |
 | `MIGRATE-007` | CSV history, cutover rehearsal and accountable go-live | target | partial | `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`; `src/cabin/ui/movein.ts`; `tests/movein.test.mjs` | Source versus saved reservation counts, future nights and opening owner balances; owner sign-off requires every difference and refused row accounted for. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Full vendor history, live API parallel-run cutover and channel partner account reconnection remain open. |
 | `MOBILE-001` | Native manager and field-team apps | target | missing |  | No implementing flow in the audited tree. |

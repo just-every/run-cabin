@@ -9,8 +9,9 @@ Upload every `.csv` in one provider directory, choose that provider, and set cut
 | `guesty/` | Guesty reservations report, configured documented columns | Properties report and `cabin-cutover-guesty.csv` |
 | `hostaway/` | Financial Reporting > Rental Activity > Reservations report | `cabin-cutover-hostaway.csv` |
 | `ownerrez/` | Reports > Stay Reports > Date Range, CSV projection of official display headers | `cabin-cutover-ownerrez.csv` |
+| `lodgify/` | Reservations booking CSV (download icon), with day-first dates | `cabin-cutover-lodgify.csv` |
 
-Each bundle normalizes to 2 homes, 3 reservation rows (2 confirmed, 1 canceled), 3 guest records, 7 confirmed future nights, 2 opening balance lines totaling **175042 USD cents**, and 6 retained channel links, with no parser refusals.
+The Guesty, Hostaway, and OwnerRez bundles each normalize to 2 homes, 3 reservation rows (2 confirmed, 1 canceled), 3 guest records, 7 confirmed future nights, 2 opening balance lines totaling **175042 USD cents**, and 6 retained channel links, with no parser refusals. The Lodgify fixture contains 17 booking report rows. Ten accepted bookings contribute 22 future nights. The seven refused rows cover pending or ambiguous status, invalid date, missing rental ID, duplicate booking, unsupported source, and an inquiry. Two opening balance lines total **125050 USD cents**.
 
 The Cabin cutover CSV is explicitly operator-supplied supplemental data. It carries real-source ID mappings, owner terms, verified opening balances, and existing external channel feed URLs that are absent from the native report. OwnerRez's report lacks booking channel/status, so those values are supplemental too. The canceled OwnerRez row represents a report snapshot whose cancellation was verified afterward at cutover; the fixture does not invent a native status column.
 

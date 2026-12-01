@@ -1,4 +1,4 @@
-Verified against public provider documentation on 17 October 2026. These are specific report profiles, not a promise that every report from a provider has the same columns. The importer accepts UTF-8 CSV, semicolon CSV, and TSV, preserves IDs as strings, and reports physical source line numbers. XLSX/PDF must first be exported or saved as CSV. No spreadsheet formulas are evaluated.
+Each profile follows the columns of a specific report. The importer accepts UTF-8 CSV, semicolon CSV, and TSV, preserves IDs as strings, and reports physical source line numbers. XLSX/PDF must first be exported or saved as CSV. No spreadsheet formulas are evaluated.
 
 Upload the native report files together with a separate `cabin-cutover-PROVIDER.csv`. The latter is **Cabin's operator-supplied cutover inventory**, not a provider export. Owners, management agreements, financial balances and retained channel feeds must be checked against the source account before supplying it. Missing business terms have no defaults.
 
@@ -28,9 +28,15 @@ The importer reads `Booking #`, `Property`, `Arrival`, `Departure`, `Guest`, `Ph
 
 The OwnerRez fixture's canceled booking represents a report snapshot followed by a cancellation verified in the cutover inventory; cancellation is explicitly supplemental, not a fabricated native report column. For a current-only report, canceled reservations absent from the source report cannot be recovered by this import.
 
+### Lodgify
+
+Open **Reservations** in Lodgify and click the download icon at the bottom of the left panel. In Cabin, choose **Move in → Lodgify**, upload that original booking CSV and `cabin-cutover-lodgify.csv`, then select **Preview exports** and review the rows before importing. Supply one cutover home per `House_Id` with its owner and commission, plus reconciled USD opening balances and any iCal links you want to retain. [Lodgify booking report instructions and sample headers](https://help.lodgify.com/hc/en-us/articles/360002880733-Download-an-Excel-file-of-your-bookings).
+
+Cabin uses `Id` for the booking, `House_Id` and `HouseName` for the rental, `Name`, `Email` and `Phone` for the guest, and `DateArrival` and `DateDeparture` for day-first `DD/MM/YYYY` dates (ISO dates also work). Blank guest email or phone is allowed. `SourceText` takes precedence over `Source` so that a row marked `Manual,Airbnb` imports as Airbnb. Blank `SourceText` with a manual or website source maps to direct. `Type` must be `Booking`. `Booked` imports as confirmed. An explicit cancellation can import as canceled, while `Declined` requires separate review because it can also represent a rejected or expired request. Open and tentative records, unsupported channels, and duplicates appear in the review. The CSV supplies booking history and future stays. Use separate exports for payments, guest agreements, website content, and media. [Lodgify booking and quote statuses](https://help.lodgify.com/hc/en-us/articles/360002852314-What-is-a-quote-status).
+
 ## Cabin supplemental cutover CSV
 
-The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, or `ownerrez`) and `Record type`. Header order is arbitrary; unused columns may be blank.
+The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez`, or `lodgify`) and `Record type`. Header order is arbitrary; unused columns may be blank.
 
 | Record type | Required columns | Meaning |
 | --- | --- | --- |
@@ -71,7 +77,7 @@ The API adapter refuses Guesty multi-segment stays rather than assigning all nig
 
 ## Synthetic bundles and reproducing evidence
 
-[Each native CSV bundle](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) contains a native `reservations.csv` and an explicitly named Cabin cutover CSV; Guesty also includes `properties.csv`. At cutover `2026-10-17`, each bundle has 2 homes, 3 reservations (2 confirmed and 1 canceled), 7 future nights, 2 opening balance lines totaling USD 1750.42, 6 retained feeds, and zero parser refusals. `calendar.example.com` links are reserved-domain examples, not working provider connections.
+[The native CSV bundles](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein) include the report and a Cabin cutover CSV. The Guesty, Hostaway, and OwnerRez fixtures each have two homes, three reservations, and no refusals. The Lodgify booking report has 17 data rows, with 10 accepted stays and seven refusals. `calendar.example.com` links are reserved-domain examples.
 
 [API harness fixtures](https://github.com/just-every/run-cabin/tree/main/tests/fixtures/movein/api) contain one response bundle per provider. The public move-in flow test includes recorded-response adapter assertions. From the application root, run:
 
