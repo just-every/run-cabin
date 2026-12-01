@@ -6423,6 +6423,10 @@
       "sha256": "ebfbe0ce6edf6376f82ce44b8a786530fdafbe05029f3f779f7bf99603f69952",
       "executable": false
     },
+    "tests/hospitable-movein.test.mjs": {
+      "sha256": "3aa8a2a5b6b53f9abe85b48e6ff43c5a4e2b87b703b46d8c877fa35f26f5e154",
+      "executable": false
+    },
     "tests/hosted-backup.test.mjs": {
       "sha256": "6299479e6a230e9aa0ee70f984102e41ac430f61ee4204b6a38f21e9710d2ef0",
       "executable": false

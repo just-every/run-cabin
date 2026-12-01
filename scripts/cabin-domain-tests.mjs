@@ -8,7 +8,7 @@ const groups={
  operations:['cabin','readiness','dispatch','turnovers','work-orders','property-register','calendar','calendars-sync','issues','data-custody'],
  finance:['finance','ledger','allocations','month-close','taxes','audit'],
  guests:['security','inbox','promotions','guest-portal','guests','replies','owners','website'],
- restart:['direct','lifecycle','recovery','recovery-authority','demo','privacy','reservations','movein','movein-register'],
+ restart:['direct','lifecycle','recovery','recovery-authority','demo','privacy','reservations','movein','hospitable-movein','movein-register'],
 }
 export async function domainArguments(group){
  if(!Object.hasOwn(groups,group))throw Error('Choose '+Object.keys(groups).join(', ')+' domain coverage')
