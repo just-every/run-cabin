@@ -76,7 +76,7 @@ test('REPORT-001: desktop and phone reports filter, explain denominators, drill 
 
 
 test('REPORT-002: desktop and phone save current filters and explicitly approve visible scoped delivery',{timeout:120000},async()=>{
- let failMail=false;const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,auth:{CABIN_TEST_MAIL_EDGE:'true'},outbound:async request=>{const m=await request.json();return failMail&&m.text.includes('/api/cabin/report-artifacts/')?new Response('Provider refused',{status:503}):Response.json({status:'accepted',provider:'test',providerMessageId:'synthetic-cabin-1'})}});let browser
+ let failMail=false;const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,auth:{CABIN_TEST_MAIL_EDGE:'true'},outbound:async request=>{const m=await request.json();return failMail&&m.text.includes('/owners/reports/')?new Response('Provider refused',{status:503}):Response.json({status:'accepted',provider:'test',providerMessageId:'synthetic-cabin-1'})}});let browser
  try{
   const b=await reportBooks(h);browser=await chromium.launch({headless:true,...(process.env.CABIN_CHROMIUM?{executablePath:process.env.CABIN_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CABIN_CHROMIUM?['--no-sandbox']:[])]})
   const evidence=process.env.CABIN_SHARING_SHOTS??'./test-results/report-sharing';await mkdir(evidence,{recursive:true})

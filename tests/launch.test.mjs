@@ -75,6 +75,10 @@ test('a fresh public-source clone installs, sets up, signs in and preserves a na
        await expect(page.locator('main')).not.toContainText(new RegExp('license key|upgrade to|payment required|paid tier','i'))
        await page.screenshot({path:join(evidence,area.path.split('/').at(-1)+'-'+width+'.png')})
       }
+      const preview=await page.goto(ready.url+'/app/owners/preview?property='+encodeURIComponent(propertyId))
+      assert.equal(preview.status(),200)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+      await page.screenshot({path:join(evidence,'owner-portal-'+width+'.png')})
      }
     }
    assert.deepEqual([...destinations],[ready.url],'the browser needs only its local installation')

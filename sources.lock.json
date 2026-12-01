@@ -6444,7 +6444,7 @@
       "executable": false
     },
     "tests/launch.test.mjs": {
-      "sha256": "4050da29caa10ca97109eabb5895a4cc5437855fc3369713739a175955eee697",
+      "sha256": "f0eba6918eaba3d7ef5c63b3d140c149a75f13c9098f5686da771466bdc259a5",
       "executable": false
     },
     "tests/ledger.test.mjs": {
@@ -6544,7 +6544,7 @@
       "executable": false
     },
     "tests/readiness-browser.test.mjs": {
-      "sha256": "34f5705ecfb9f357d698068933f7350dcce4d46f5279504705d933eb1ebdbfc2",
+      "sha256": "155042b88fb6b5a1458173bfcab887ca8238754c68340b00c859afd83f388055",
       "executable": false
     },
     "tests/readiness-helpers.mjs": {
