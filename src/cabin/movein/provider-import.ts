@@ -35,6 +35,7 @@ export async function providerCommand(db:D1Database,actor:Actor,name:string,inpu
   need(input.fingerprint===row.fingerprint,'Approve the exact preview fingerprint',409)
   need(row.status==='review','This move-in has already been imported or undone',409)
   need(plan.homes.length>0,'Correct the refused listing rows and preview again before importing',409)
+  need(plan.provider!=='lodgify'||plan.stays.length>0,'Supply a Lodgify Reservations report with at least one accepted booking and preview again',409)
   await mutate(db,actor,name,async c=>{
    fence(c,row);c.entityId=id
    for(const home of plan.homes){

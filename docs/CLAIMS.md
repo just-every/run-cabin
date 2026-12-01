@@ -273,7 +273,7 @@ CABIN-11 · Move-in with preview, reconciliation and undo · done.
 
 Evidence: `src/cabin/movein/`; `tests/movein.test.mjs`; `tests/movein-register.test.mjs`.
 
-Assessment: The property register retains native edits on undo. The three supported provider reports require explained reconciliation differences before sign-off.
+Assessment: The property register retains native edits on undo. Supported provider reports require explained reconciliation differences before sign-off.
 <!-- contract-status:CABIN-11:end -->
 
 <!-- contract-status:MIGRATE-001:start -->
@@ -283,3 +283,11 @@ Evidence: `src/cabin/movein/csv.ts`; `src/cabin/movein/index.ts`; `src/cabin/mov
 
 Assessment: Exact original CSV bytes and source fingerprint accompany normalized accepted rows and persisted per-row refusals. Owner-only immutable-plan approval publishes homes without users, inventory or funds. Commit-time collision/authority guards, resumable batches and durable journals support safe undo that preserves edits and dependent owner/tax/ledger/operational work. Erasure retires retained source and withdrawn previews. Product forms, reload, approval, native edit and retained undo dispositions exercised locally at 1440 and 390.
 <!-- contract-status:MIGRATE-001:end -->
+
+<!-- contract-status:MIGRATE-005:start -->
+MIGRATE-005 · Migration from reservation source D · partial.
+
+Evidence: `src/cabin/movein/providers/lodgify.ts`; `tests/movein.test.mjs`; `docs/move-in-formats.md`.
+
+Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs, with supplemental owner terms, opening balances and feeds. The preview lists the handling of every CSV column and identifies missing artifacts. Imported stays require a home-specific schedule for automatic reminders and suppress historical messages. Refusals, reconciliation, replay protection, new Cabin guest links and installation isolation are tested with synthetic data. Property content and media, rates, messages, agreements, payment and refund history, tasks, website redirects and original guest links remain open.
+<!-- contract-status:MIGRATE-005:end -->

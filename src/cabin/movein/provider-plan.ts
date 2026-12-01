@@ -32,6 +32,8 @@ export async function providerPlan(db:D1Database,input:Record<string,unknown>):P
   stays.push(stay)
  }
  plan.stays=stays
+ const acceptedGuests=new Set(stays.map(stay=>stay.guestId))
+ plan.guests=plan.guests.filter(guest=>acceptedGuests.has(guest.externalId))
  const balances=[] as Normalized['balances'],balanceIds=new Set<string>()
  for(const b of plan.balances){
   const home=homes.find(h=>h.externalId===b.listingId)
