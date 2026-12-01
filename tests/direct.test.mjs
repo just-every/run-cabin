@@ -453,6 +453,7 @@ test('a chargeback packet needs fresh approval after revision and preserves its 
    method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
    body:new URLSearchParams(input)
   })
+  await h.cmd('direct.chargeback.open',{...facts,dueAt:'2030-02-30T10:30'},h.owner,400)
   const formOpen = await formPost('direct.chargeback.open',{...facts,dueAt:'2030-01-10T17:45'})
   assert.equal(formOpen.status,200)
   assert.match(await formOpen.text(),/Case opened/)
@@ -479,8 +480,8 @@ test('a chargeback packet needs fresh approval after revision and preserves its 
   assert.equal((await h.send(download(approved),undefined,h.owner)).text,original.text)
 
   const second = (await incoming('riley@stay.example','update','I used the cabin for both nights.')).message
-  const updatedDueAt = '2030-01-09T18:30:00.000Z'
-  const revised = await h.cmd('direct.chargeback.revise',{...approval(approved),reason:facts.reason,dueAt:updatedDueAt})
+  const updatedDueAt = '2030-01-09T18:30:00.500Z'
+  const revised = await h.cmd('direct.chargeback.revise',{...approval(approved),reason:facts.reason,dueAt:'2030-01-09T18:30:00.5'})
   assert.equal(revised.status,'draft')
   assert.notEqual(revised.revision,approved.revision)
   await h.cmd('direct.chargeback.approve',approval(approved),h.owner,409)
@@ -518,6 +519,7 @@ test('a chargeback packet needs fresh approval after revision and preserves its 
   assert.doesNotMatch((await h.send(payPage,undefined,outside)).text,/DISPUTE-110/)
   await h.cmd('direct.chargeback.revise',{...approval(revised),reason:facts.reason,dueAt:at},outside,404)
 
+  await incoming('riley@stay.example','later','A message received after approval.')
   await h.restart({now:'2030-01-10T19:00:00Z'})
   assert.match((await h.send(payPage,undefined,h.owner)).text,/Deadline passed/)
   assert.equal((await h.send(download(revised),undefined,h.owner)).text,file.text)

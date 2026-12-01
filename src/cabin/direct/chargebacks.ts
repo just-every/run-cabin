@@ -4,7 +4,7 @@ import { sensitiveTextRedactor } from '../connections/redaction'
 import { turnoverPhoto } from '../domain'
 import { approve, exact, manager, need, newId, query, sha, text, type Actor, type Approval, type Booking, type Context, type StoredPhoto } from '../model'
 import { hasAction, requireProperty } from '../permissions/policy'
-import { assertLive, load, mutate } from '../storage'
+import { assertLive, mutate } from '../storage'
 import { signedAgreement } from './public-ui'
 import type { DirectStay } from './types'
 
@@ -53,9 +53,9 @@ export async function chargebackCases(db: D1Database, actor: Actor, booking: Boo
 
 function deadline(value: unknown) {
   const raw = text(value, 'response deadline in UTC', 24)
-  need(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{3})?)?Z?$/.test(raw), 'Enter a valid response deadline in UTC')
-  const utc = raw.replace(/Z$/, '')
-  const expected = (utc.length === 16 ? utc + ':00.000' : utc.length === 19 ? utc + '.000' : utc) + 'Z'
+  need(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z?$/.test(raw), 'Enter a valid response deadline in UTC')
+  const [seconds, milliseconds = ''] = raw.replace(/Z$/, '').split('.')
+  const expected = (seconds.length === 16 ? seconds + ':00' : seconds) + '.' + milliseconds.padEnd(3, '0') + 'Z'
   const date = new Date(expected)
   need(Number.isFinite(date.getTime()) && date.toISOString() === expected, 'Enter a valid response deadline in UTC')
   return expected
@@ -157,7 +157,9 @@ export async function chargebackDownload(db: D1Database, actor: Actor, id: strin
   const [row] = await cases(db, 'id', id)
   need(row, 'Chargeback case not found', 404)
   requireProperty(actor, row.propertyId)
-  const booking = (await load(db)).bookings.find(b => b.id === row.bookingId)
+  const saved = await db.prepare("SELECT data FROM cb_records WHERE kind='bookings' AND id=?")
+    .bind(row.bookingId).first<string>('data')
+  const booking: Booking | undefined = saved ? JSON.parse(saved) : undefined
   need(disputeStay(booking) && booking.propertyId === row.propertyId, 'Chargeback case not found', 404)
   exact(row, revision)
   const confirmCurrent = async () => {

@@ -20,7 +20,8 @@ export function chargebackPanel(state: any, booking: Booking, rows: ChargebackCa
     const agreements = packet.agreements.map(a => `<pre class="agreement">${h(a.document)}</pre>`).join('')
     const messages = packet.messages.map(m => `<h5>${h(m.subject)}</h5><p>${m.direction === 'in' ? 'Received' : 'Sent'} · ${h(m.channel)} · ${h(m.at)}</p><pre class="agreement">${h(m.text)}</pre>`).join('')
     const turnovers = packet.turnovers.map(t => `<p>${h(t.at)} · ${h(t.caption)}</p><ul>${t.checks.map(c => `<li>${h(c)}</li>`).join('')}</ul><ul>${t.photos.map((p, i) => `<li><a href="${path}/photos/${encodeURIComponent(p.id)}">View turnover photo ${i + 1}</a></li>`).join('')}</ul>`).join('')
-    const due = new Date(row.dueAt).getTime() <= Date.now() ? ' · Deadline passed' : ''
+    const deadline = row.dueAt.replace('T', ' ').replace(/(?:\.000)?Z$/, ' UTC')
+    const due = Date.parse(row.dueAt) <= Date.now() ? ' · Deadline passed' : ''
     const approval = row.approval
       ? `<p>Approved <time datetime="${h(row.approval.at)}">${h(row.approval.at)}</time>. <a href="${path}/packet.json">Download approved packet (JSON)</a></p>`
       : (hasAction(state.actor, 'direct.chargeback.approve') ? form('direct.chargeback.approve', page, target
@@ -29,7 +30,7 @@ export function chargebackPanel(state: any, booking: Booking, rows: ChargebackCa
       ? `<details><summary>Update deadline or refresh evidence</summary>${form('direct.chargeback.revise', page,
         target + inputs(row.reason, row.dueAt.slice(0, -1)), 'Save and rebuild draft')}</details>` : ''
     return `<article class="record"><h3>${h(row.reference)}</h3><p>${h(row.reason)}</p>
-      <p>Response due <time datetime="${h(row.dueAt)}">${h(row.dueAt)}</time>${due} · ${row.status === 'draft' ? 'Needs approval' : 'Approved for manual submission'}</p>
+      <p>Response due <time datetime="${h(row.dueAt)}">${h(deadline)}</time>${due} · ${row.status === 'draft' ? 'Needs approval' : 'Approved for manual submission'}</p>
       <details><summary>Review exact evidence</summary>
         <p>${h(packet.reservation.property)} · ${h(packet.reservation.channel)}${packet.reservation.reference ? ' · ' + h(packet.reservation.reference) : ''} · ${h(packet.reservation.start)} to ${h(packet.reservation.end)}</p>
         <h4>Signed agreements</h4>${agreements || '<p>No signed agreement in this packet.</p>'}
@@ -39,7 +40,7 @@ export function chargebackPanel(state: any, booking: Booking, rows: ChargebackCa
   }).join('')
   const open = hasAction(state.actor, 'direct.chargeback.open') ? `<details><summary>Open a chargeback case</summary>
     ${form('direct.chargeback.open', page, hidden('bookingId', booking.id) + field('reference', 'Dispute reference', 'text', '', 'maxlength="200"') + inputs('', ''), 'Open case and build draft')}</details>` : ''
-  return panel('Reservation payments', `<p><a href="/app/calendar?reservation=${encodeURIComponent(booking.id)}">Back to reservation</a> · <a href="/app/direct">All direct bookings</a></p>
+  return panel('Payment status', `<p><a href="/app/calendar?reservation=${encodeURIComponent(booking.id)}">Back to reservation</a> · <a href="/app/direct">All direct bookings</a></p>
     <h3>${h(booking.guestName || booking.summary)} · ${h(propertyName(state, booking.propertyId))}</h3><p>${h(paymentState(state, booking).label)}</p>`)
     + panel('Chargeback cases', '<p>Review the saved evidence and deadline, then download the approved packet for manual submission to your provider. Updating the evidence or deadline requires a new approval. Private access links and codes are obscured.</p>' + records + open)
 }

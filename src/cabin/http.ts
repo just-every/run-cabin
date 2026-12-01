@@ -199,11 +199,11 @@ async function inputBody(request:Request):Promise<Record<string,unknown>>{
  if(typeof input.lines==='string'){try{input.lines=JSON.parse(input.lines)}catch{fail('Statement lines must be a JSON array')}}
  return input
 }
-async function reservationPayments(env:Bindings,actor:Actor,reservation:string,notice:{message?:string;error?:string}={}) {
+async function reservationPayments(env:Bindings,actor:Actor,reservation:string,notice:{name?:string;result?:any;error?:string}={}) {
  const state=await snapshot(env,actor)
  const booking=state.bookings.find((b:{id:string})=>b.id===reservation)
  const chargebacks=await chargebackCases(env.DB,actor,booking)
- return renderApp(state,'/app/direct',{reservation,chargebacks,...notice})
+ return renderApp(state,'/app/direct',{reservation,chargebacks,error:notice.error,message:notice.name?actionMessage(notice.name,notice.result,env.AUTH_LOCAL==='true',state):undefined})
 }
 /** The owner's sign-in settings, read through Base's own JSON answer for this session. */
 async function signInSettings(request:Request,env:Bindings){
@@ -281,7 +281,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
    if(back==='/app/direct'){
     const reservation=new URLSearchParams(returnQuery).get('reservation')
-    if(reservation)return await reservationPayments(env,who,reservation,{message:actionMessage(name,result,env.AUTH_LOCAL==='true',null)})
+    if(reservation)return await reservationPayments(env,who,reservation,{name,result})
    }
    const state=await snapshot(env,who);return renderApp(state,back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),result,thread})
   }else if(path==='/api/cabin/command'||path==='/api/cabin/agent/command'){
