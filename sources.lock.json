@@ -6544,7 +6544,7 @@
       "executable": false
     },
     "tests/readiness-browser.test.mjs": {
-      "sha256": "9e59cd874ba9106b52508f15bfa08ee23b8472f0d509cd541c17739add9afd84",
+      "sha256": "42217387f7af2123034349d31c5ba25902ae4fc0af2dca40657d596fa4e244e4",
       "executable": false
     },
     "tests/readiness-helpers.mjs": {

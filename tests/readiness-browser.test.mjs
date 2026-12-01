@@ -60,18 +60,22 @@ test('REPORT-001: desktop and phone reports filter, explain denominators, drill 
     const nav=page.locator('.rail nav')
     assert.deepEqual([await page.locator('.rail [data-rer-name]').innerText(),(await page.title()).split(' · ').at(-1),await nav.getAttribute('aria-label')],[setupName,setupName,setupName+' workspace'])
     if(process.env.CABIN_REPORT_SHOTS){
-     const screens=[['workspace','/app/reports?'+reportMonth],['channels','/app/channels'],['move-in','/app/movein'],['questions','/app/questions'],['owner-portal','/app/owners/preview?property='+encodeURIComponent(b.p.id)]]
-     for(const size of [1440,390]){
-      await page.setViewportSize({width:size,height:1000})
-      for(const [label,path] of screens){
-       const response=await page.goto(h.origin+path)
-       assert.equal(response.status(),200,label)
-       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' fits '+size)
-       await page.screenshot({path:join(evidence,label+'-'+size+'.png')})
+     const owner=await browser.newContext()
+     try{
+      const [name,value]=h.owner.split('=')
+      await owner.addCookies([{name,value,url:h.origin}])
+      const view=await owner.newPage()
+      const screens=[['workspace','/app/reports?'+reportMonth],['channels','/app/channels'],['move-in','/app/import'],['questions','/app/questions'],['owner-portal','/app/owners/preview?property='+encodeURIComponent(b.p.id)]]
+      for(const size of [1440,390]){
+       await view.setViewportSize({width:size,height:1000})
+       for(const [label,path] of screens){
+        const response=await view.goto(h.origin+path)
+        assert.equal(response.status(),200,label)
+        assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' fits '+size)
+        await view.screenshot({path:join(evidence,label+'-'+size+'.png')})
+       }
       }
-     }
-     await page.setViewportSize({width,height:1000})
-     await page.goto(h.origin+'/app/reports?'+reportMonth)
+     }finally{await owner.close()}
     }
     await page.getByText('Occupancy denominator',{exact:true}).click();await expect(page.getByText(/Occupancy = distinct confirmed guest nights/)).toBeVisible()
     await page.getByText('Accounting basis',{exact:true}).click();await expect(page.getByText(/Financial rows use immutable journal effective dates/)).toBeVisible()
