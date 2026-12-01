@@ -189,3 +189,6 @@
 .cabin .panel.narrow{max-width:640px}
 
 .cabin-icon-tooltip{position:fixed;inset:auto;margin:0;border:0;z-index:10000;max-width:240px;padding:6px 10px;border-radius:6px;background:#123c31;color:#fff;font-size:13px;line-height:1.4;pointer-events:none;box-shadow:0 2px 8px #0002}
+.listing-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.listing-photos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.listing-photos img{max-width:100%;object-fit:cover;border-radius:8px}

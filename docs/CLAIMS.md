@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:SYNC-005:start -->
+SYNC-005 · Listing content and distribution · partial.
+
+Evidence: `src/cabin/listings/review.ts`; `src/cabin/ui/channels.ts`; `tests/listing-reviews.test.mjs`.
+
+Remaining: Managers review property and booking-site content, preserve channel description overrides, and approve current revisions for per-channel JSON downloads using only selected gallery photos. Live OTA publishing, supported fee mapping, provider acceptance and rejections, and approved Google Vacation Rentals connectivity and referrals remain open.
+<!-- contract-status:SYNC-005:end -->
