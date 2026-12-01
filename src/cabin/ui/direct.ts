@@ -1,5 +1,5 @@
 import { pricingSettings,pricingPreview,priceDetails } from '../pricing/ui'
-import { chargebackLink,chargebackPanel } from '../direct/chargeback-ui'
+import { chargebackLink,chargebackPanel,type ChargebackForm } from '../direct/chargeback-ui'
 import { canReadChargebacks,disputeStay,type ChargebackCase } from '../direct/chargebacks'
 import { collectionPanel,manualReceiptPanel } from '../direct/collection-ui'
 import { promotionPanel } from '../promotions/ui'
@@ -122,7 +122,7 @@ function stayRecord(state: any, stay: any, showPaymentsLink = true) {
   return `<article class="record"><div class="record-title"><h3>${h(stay.guestName)} · ${h(propertyName(state, stay.propertyId))}</h3>${badge(stay.phase)}</div><p>${h(dateLabel(stay.start))} → ${h(dateLabel(stay.end))} (checkout) · ${h(stay.email)}</p><p class="muted">Created ${h(timeLabel(stay.createdAt,stay.timeZone))}</p>${pending || stay.error ? `<p><strong>Manager review</strong> · ${stay.phase === 'held' ? 'Nights held; payment and confirmation are pending.' : stay.phase === 'paid' ? 'Payment recorded; confirmation checks are pending.' : 'Review the recorded issue below.'}</p>` : ''}${stay.error ? `<p class="link-error" role="alert">${h(stay.error)}</p>` : ''}${quote(stay)}${mailStatus(state,stay)}<p>Payment: ${stay.paymentId ? (stay.paymentMode==='live'?'Paid':'Paid in test mode') : 'no payment recorded'}.</p><p>Identity check: ${stay.requireIdentity?badge(identityLabel(stay.identity?.status)):'Not required'}.</p>${signature ? `<p>Agreement signed by ${h(signature.name)} at ${h(timeLabel(signature.at,stay.timeZone))}. <a href="/api/cabin/direct/stays/${encodeURIComponent(stay.id)}/agreement">View signed agreement</a></p><details><summary>Signed agreement text</summary><pre>${h(signature.text)}</pre></details>` : '<p>Agreement: no signature recorded.</p>'}${!state.managed ? form('direct.refresh', 'direct', hidden('id', stay.id), 'Refresh payment and identity status', 'class="quiet"') : ''}${stay.checkedOutAt?`<p>Checked out ${h(timeLabel(stay.checkedOutAt,stay.timeZone))}</p>`:stay.phase==='confirmed'?checkoutAction(state,stay):''}${depositActions(stay, state.managed)}${settlementPanel(stay,state)}${taxForms(stay)}${payments ? '<p>' + payments + '</p>' : ''}</article>`
 }
 
-export function direct(state: any,result?:any,reservation?:string|null,chargebacks:ChargebackCase[]=[]) {
+export function direct(state: any,result?:any,reservation?:string|null,chargebacks:ChargebackCase[]=[],failed?:ChargebackForm) {
   if (!manager(state)) return '<h1>Page unavailable</h1><p>Your role cannot access this page.</p>'
   const stays = [...state.direct.stays].sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))
   if (reservation) {
@@ -130,7 +130,7 @@ export function direct(state: any,result?:any,reservation?:string|null,chargebac
     if (!canReadChargebacks(state.actor) || !disputeStay(booking)) return heading('Payments', 'Reservation unavailable', 'Open a guest stay from the calendar to view its payments.')
     const stay = stays.find(s => s.bookingId === reservation)
     return '<div class="page-heading"><h1>Reservation payments</h1></div>'
-      + chargebackPanel(state, booking, chargebacks)
+      + chargebackPanel(state, booking, chargebacks, failed)
       + (stay ? panel('Direct payment details', stayRecord(state, stay, false)) : '')
   }
   return heading('Direct bookings', 'Your homes, booked directly', 'Publish booking rules, review guest agreements and payment status, and manage damage deposits and tax filing evidence.')

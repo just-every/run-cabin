@@ -5,6 +5,7 @@ import { rentalOwnerResponse } from './permissions/rental-owner'
 import { ownerAction } from './owners/actions'
 import { commandScope } from './permissions/commands'
 import { chargebackCases,chargebackDownload,chargebackPath } from './direct/chargebacks'
+import type { ChargebackForm } from './direct/chargeback-ui'
 import { readScope } from './permissions/reads'
 import { hasAction } from './permissions/policy'
 import { readReport } from './reports/read'
@@ -199,11 +200,12 @@ async function inputBody(request:Request):Promise<Record<string,unknown>>{
  if(typeof input.lines==='string'){try{input.lines=JSON.parse(input.lines)}catch{fail('Statement lines must be a JSON array')}}
  return input
 }
-async function reservationPayments(env:Bindings,actor:Actor,reservation:string,notice:{name?:string;result?:any;error?:string}={}) {
+async function reservationPayments(env:Bindings,actor:Actor,reservation:string,notice:{name?:string;result?:any;error?:string;status?:number;chargebackForm?:ChargebackForm}={}) {
  const state=await snapshot(env,actor)
  const booking=state.bookings.find((b:{id:string})=>b.id===reservation)
  const chargebacks=await chargebackCases(env.DB,actor,booking)
- return renderApp(state,'/app/direct',{reservation,chargebacks,error:notice.error,message:notice.name?actionMessage(notice.name,notice.result,env.AUTH_LOCAL==='true',state):undefined})
+ const page=await renderApp(state,'/app/direct',{reservation,chargebacks,chargebackForm:notice.chargebackForm,error:notice.error,message:notice.name?actionMessage(notice.name,notice.result,env.AUTH_LOCAL==='true',state):undefined})
+ return notice.status&&page.ok?new Response(page.body,{status:notice.status,headers:page.headers}):page
 }
 /** The owner's sign-in settings, read through Base's own JSON answer for this session. */
 async function signInSettings(request:Request,env:Bindings){
@@ -221,7 +223,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  if(path.startsWith('/stay/'))return guestStayResponse(request,runtimeBindings(original))
  if(path==='/inbound/sms')return smsResponse(request,runtimeBindings(original))
  if(!path.startsWith('/api/cabin/')&&path!=='/app'&&!path.startsWith('/app/'))return null
- const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',thread=new URLSearchParams(returnQuery).get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined
+ const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',thread=new URLSearchParams(returnQuery).get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,chargebackForm:ChargebackForm|undefined
  try{
   need(url.origin===env.AUTH_ORIGIN&&(!request.headers.has('host')||request.headers.get('host')===url.host),'Wrong application origin',403)
   need(request.method==='GET'||request.method==='POST','Method not allowed',405)
@@ -275,7 +277,9 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(path==='/api/cabin/questions')return json(answer)
    return renderApp(await snapshot(env,who),'/app/questions',{questionAnswer:answer})
   }else if(path==='/app/action'){
-   const input=await inputBody(request),name=url.searchParams.get('name')??'',result=await execute(request,env,who,name,input)
+   const input=await inputBody(request),name=url.searchParams.get('name')??''
+   if(name.startsWith('direct.chargeback.'))chargebackForm={name,input}
+   const result=await execute(request,env,who,name,input)
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
@@ -296,7 +300,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
   if(path==='/app/action'&&who){try{
    const reservation=new URLSearchParams(returnQuery).get('reservation')
-   if(back==='/app/direct'&&reservation)return await reservationPayments(env,who,reservation,{error:message})
+   if(back==='/app/direct'&&reservation)return await reservationPayments(env,who,reservation,{error:message,status:chargebackForm?status:undefined,chargebackForm:status===400||status===409?chargebackForm:undefined})
    return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
   return json({error:message},status)

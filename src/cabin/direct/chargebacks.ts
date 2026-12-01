@@ -33,7 +33,8 @@ export function canReadChargebacks(actor: Actor) {
 }
 
 export function disputeStay(booking: Booking | undefined): booking is Booking {
-  return !!booking && (booking.kind ?? 'stay') === 'stay' && !booking.guestErasedAt && !booking.restorePaused
+  // Restoring a stay pauses service. Local evidence review and download remain available.
+  return !!booking && (booking.kind ?? 'stay') === 'stay' && !booking.guestErasedAt
 }
 
 async function cases(db: D1Database, field: 'id' | 'bookingId', id: string) {
@@ -116,7 +117,9 @@ export function chargebackCommand(db: D1Database, actor: Actor, name: string, in
       row = existing!
       need(input.confirm === 'yes', 'Confirm you reviewed this evidence and response deadline')
       approve(c, 'chargebackCases', row, input.revision)
-      for (const turnover of row.packet.turnovers) for (const photo of turnover.photos) await verifiedPhoto(db, actor, photo)
+      for (const turnover of row.packet.turnovers) {
+        for (const photo of turnover.photos) await verifiedPhoto(db, actor, row, turnover.id, photo)
+      }
     } else {
       need(opening || name === 'direct.chargeback.revise', 'Unknown chargeback command', 404)
       const redact = sensitiveTextRedactor(accessSecrets(c.data))
@@ -144,8 +147,8 @@ export function chargebackCommand(db: D1Database, actor: Actor, name: string, in
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff' }
 export const chargebackPath = /^\/api\/cabin\/direct\/chargebacks\/([\w-]+)\/([\w-]+)\/(packet\.json|photos\/([\w-]+))$/
 
-async function verifiedPhoto(db: D1Database, actor: Actor, photo: StoredPhoto) {
-  const saved = await turnoverPhoto(db, actor, photo.id, true)
+async function verifiedPhoto(db: D1Database, actor: Actor, row: ChargebackCase, turnoverId: string, photo: StoredPhoto) {
+  const saved = await turnoverPhoto(db, actor, photo.id, true, { id: turnoverId, bookingId: row.bookingId, propertyId: row.propertyId })
   const bytes = new Uint8Array(saved.bytes)
   need(saved.mimeType === photo.mimeType && await sha(bytes) === photo.sha256, 'Turnover photo evidence changed. Refresh the packet for a new review.', 409)
   return bytes
@@ -168,9 +171,10 @@ export async function chargebackDownload(db: D1Database, actor: Actor, id: strin
     await assertLive(db, actor)
   }
   if (photoId) {
-    const photo = row.packet.turnovers.flatMap(t => t.photos).find(p => p.id === photoId)
-    need(photo, 'Photo not found in this revision', 404)
-    const bytes = await verifiedPhoto(db, actor, photo)
+    const turnover = row.packet.turnovers.find(t => t.photos.some(p => p.id === photoId))
+    const photo = turnover?.photos.find(p => p.id === photoId)
+    need(turnover && photo, 'Photo not found in this revision', 404)
+    const bytes = await verifiedPhoto(db, actor, row, turnover.id, photo)
     await confirmCurrent()
     return new Response(bytes, { headers: { ...privateHeaders, 'content-type': photo.mimeType, 'content-security-policy': "default-src 'none'; sandbox" } })
   }
@@ -179,7 +183,7 @@ export async function chargebackDownload(db: D1Database, actor: Actor, id: strin
   for (const turnover of row.packet.turnovers) {
     const photos = []
     for (const photo of turnover.photos) {
-      const bytes = await verifiedPhoto(db, actor, photo)
+      const bytes = await verifiedPhoto(db, actor, row, turnover.id, photo)
       let binary = ''
       for (const byte of bytes) binary += String.fromCharCode(byte)
       photos.push({ ...photo, base64: btoa(binary) })

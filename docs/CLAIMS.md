@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:PAY-004:start -->
 PAY-004 · Protection partners and chargeback casework · partial.
 
-Evidence: `src/cabin/direct/chargebacks.ts`; `src/cabin/direct/chargeback-ui.ts`; `tests/direct.test.mjs` — synthetic dispute opened from reservation payments; review covers the UTC response deadline, signed agreements, guest correspondence and completed turnover evidence. Revising evidence or the deadline requires fresh approval. The approved JSON packet preserves evidence, photo bytes and the deadline across restart for manual submission..
+Evidence: `src/cabin/direct/chargebacks.ts`; `src/cabin/direct/chargeback-ui.ts`; `tests/direct.test.mjs` — synthetic dispute opened from reservation payments; review covers the UTC response deadline, signed agreements, guest correspondence and completed turnover evidence. Revising evidence or the deadline requires fresh approval. The approved JSON packet preserves evidence, photo bytes and the deadline across restart for manual submission; `tests/archive.test.mjs` verifies the same download after a public CLI export and import while reservation service stays paused.
 
 Remaining: Partner enrollment, provider outcomes and reservation or owner adjustments remain open.
 <!-- contract-status:PAY-004:end -->

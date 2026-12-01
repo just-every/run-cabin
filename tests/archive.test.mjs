@@ -43,6 +43,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const turnover=await h.cmd('turnover.prepare',{bookingId:booking.id,cleanerId:cleaner.id,checklist:['Linen changed']})
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
+    const dispute=await h.cmd('direct.chargeback.open',{bookingId:booking.id,reference:'ARCHIVE-DISPUTE',reason:'Guest disputed the charge.',dueAt:'2026-01-14T18:45'})
+    await h.cmd('direct.chargeback.approve',{id:dispute.id,revision:dispute.revision,confirm:'yes'})
+    const packetPath=`/api/cabin/direct/chargebacks/${dispute.id}/${dispute.revision}/packet.json`
+    const packet=await h.send(packetPath,undefined,h.owner)
+    assert.equal(packet.status,200)
+    assert.equal(packet.value.dueAt,'2026-01-14T18:45:00.000Z')
+    assert.equal(packet.value.packet.turnovers[0].photos[0].base64,(await readFile('tests/fixtures/checklist.png')).toString('base64'))
     const proof=await populateArchive(h,p,cleaner)
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
@@ -54,7 +61,15 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
+    assert.equal(saved.bookings.find(row=>row.id===booking.id).restorePaused,true)
+    const restoredPayments=await h.send('/app/direct?reservation='+booking.id,undefined,signed)
+    assert.match(restoredPayments.text,/ARCHIVE-DISPUTE/)
+    assert.ok(restoredPayments.text.includes(packetPath))
+    const restoredPacket=await h.send(packetPath,undefined,signed)
+    assert.equal(restoredPacket.status,200)
+    assert.equal(restoredPacket.text,packet.text)
+    assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)
@@ -66,7 +81,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await command(erased,['import','--input',old,'--journal',later,'--yes'],4)
     await command(erased,['import','--input',later,'--yes'])
     const proxy=await getPlatformProxy({configPath:join(erased,'wrangler.jsonc'),persist:{path:join(erased,'.wrangler/state/v3')},remoteBindings:false})
-    try { assert.equal(await proxy.env.DB.prepare('SELECT id FROM cb_properties WHERE id=?').bind(p.id).first(),null); assert.equal((await proxy.env.DB.prepare('SELECT COUNT(*) AS n FROM cb_photos').first()).n,0);assert.equal((await proxy.env.DB.prepare('SELECT count(*) AS n FROM cb_guest_guide_files').first()).n,0);for(const table of ['cb_guest_challenges','cb_guest_sessions','cb_guest_limits'])assert.equal((await proxy.env.DB.prepare('SELECT count(*) AS n FROM '+table).first()).n,0) }
+    try { assert.equal(await proxy.env.DB.prepare('SELECT id FROM cb_properties WHERE id=?').bind(p.id).first(),null); assert.equal((await proxy.env.DB.prepare('SELECT COUNT(*) AS n FROM cb_photos').first()).n,0);assert.equal((await proxy.env.DB.prepare('SELECT count(*) AS n FROM cb_guest_guide_files').first()).n,0); assert.equal(await proxy.env.DB.prepare("SELECT id FROM cb_records WHERE kind='chargebackCases' AND id=?").bind(dispute.id).first(),null);for(const table of ['cb_guest_challenges','cb_guest_sessions','cb_guest_limits'])assert.equal((await proxy.env.DB.prepare('SELECT count(*) AS n FROM '+table).first()).n,0) }
     finally { await proxy.dispose() }
   } finally { if(h)await h.close();await rm(temporary,{recursive:true,force:true}) }
 })
