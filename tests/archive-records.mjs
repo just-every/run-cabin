@@ -4,7 +4,7 @@ import {qboEdge} from './qbo-edge.mjs'
 import {populateQboArchive,checkQboArchive} from './qbo-archive.mjs'
 const qbo=qboEdge()
 import { populateExceptionArchive,checkExceptionArchive,reviewExceptionArchive } from './financial-exceptions-archive.mjs'
-import { populateBankArchive,checkBankArchive } from './banking-archive.mjs'
+import { populateBankArchive,checkBankArchive,reviewBankArchive } from './banking-archive.mjs'
 import { collectionBooking,createCollection } from './collection-support.mjs'
 import { homeDay } from './home-calendar.mjs'
 import assert from 'node:assert/strict'
@@ -148,4 +148,5 @@ export async function checkRestored(h,owner,proof) {
  const {PDFDocument}=await import('pdf-lib');assert.ok((await PDFDocument.load(bytes)).getPageCount()>0)
  assert.equal((await h.send(`/api/cabin/statements/${proof.statementId}.pdf`,undefined,'')).status,401)
  await reviewExceptionArchive(h,owner,proof.financialCase)
+ await reviewBankArchive(h,owner,proof.bank)
 }

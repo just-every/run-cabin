@@ -39,9 +39,12 @@ export async function checkBankArchive(h,cookie,proof){
  for(const plan of proof.plans)assert.deepEqual(bank.plans.find(p=>p.id===plan.id),{...plan,restorePaused:true})
  for(const match of [proof.paid,proof.returned])assert.deepEqual(bank.matches.find(m=>m.id===match.id),match)
  assert.deepEqual(state.ledger.journals.filter(j=>j.bankDistribution),proof.journals)
+}
+export async function reviewBankArchive(h,cookie,proof){
  assert.deepEqual(await h.cmd('bank.distribution.match',proof.paidInput,cookie),proof.paid)
  assert.deepEqual(await h.cmd('bank.distribution.return',proof.returnInput,cookie),proof.returned)
  const pending=proof.plans[0]
  const later=await h.cmd('bank.statement.import',{id:proof.account.id,reference:'January bank after restore',from:'2027-01-01',until:'2027-01-31',opening:'100.00',closing:'90.00',evidence:'New bank statement custody',confirm:'yes',csv:'Transaction ID,Date,Amount,Reference\nrestore-debit,2027-01-03,-10.00,Synthetic owner payment\n'},cookie)
  await h.cmd('bank.distribution.match',{...proof.paidInput,id:pending.id,statementId:later.id,transactionId:'restore-debit'},cookie,409)
+ assert.deepEqual((await h.state(cookie)).ledger.journals.filter(j=>j.bankDistribution),proof.journals)
 }

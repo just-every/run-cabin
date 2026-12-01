@@ -6176,7 +6176,7 @@
       "executable": false
     },
     "tests/archive-records.mjs": {
-      "sha256": "e83c0d3111d10e8e37822c1fd1c62038a3ecde15e801bb9b992ee76f2a2a9533",
+      "sha256": "ee77b6cc542180d01a77972ef8bedc50ac7df9b208be093c6e657867fc0e4de0",
       "executable": false
     },
     "tests/archive.test.mjs": {
@@ -6188,7 +6188,7 @@
       "executable": false
     },
     "tests/banking-archive.mjs": {
-      "sha256": "ca31758d673d8ddae8fba7563e1821c56b8c7a745a9bee7b4f91acc3c395f1b3",
+      "sha256": "792917b92ee70f8850c807e82ad66847a08f5ee7bc1bd4d57792d249a51d40ea",
       "executable": false
     },
     "tests/banking-browser.mjs": {
