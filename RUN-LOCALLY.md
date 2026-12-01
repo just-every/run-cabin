@@ -47,6 +47,49 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+## Recover a pinned toolchain download
+
+On a managed machine, the npm registry can be reachable even when RER's direct
+download fails or times out. If that happens, install Cabin's pinned tools
+from npm into a user-local directory, put them on PATH in the current shell,
+and retry the same command:
+
+```sh
+cabin_tools="$HOME/.rer/cabin-toolchain"
+cabin_node="$(tr -d '\r\n' < .node-version)"
+cabin_pnpm="$(node -p 'require("./package.json").packageManager')"
+npm install --prefix "$cabin_tools" --no-save "node@$cabin_node" "$cabin_pnpm"
+export PATH="$cabin_tools/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+Keep that PATH for later launch and verification commands in this checkout.
+The two version commands should match `.node-version` and `packageManager`.
+
+## Resume setup in a Linux container
+
+If setup claims its owner and then prints `Your application is running locally
+failed (Error)`, check whether the container is collecting exited processes:
+
+```sh
+ps -p 1 -o comm=
+ps -eo ppid,stat,comm | awk '$1 == 1 && $2 ~ /^Z/ { print }'
+```
+
+On containers where PID 1 leaves orphaned Worker or build processes defunct,
+RER cannot finish its temporary server cleanup. Use a container init when
+available. In an existing Linux container with Python 3, retry under the
+provided process reaper:
+
+```sh
+python3 scripts/reap-local-processes.py rer dev --foreground
+```
+
+It reaps exited descendants while the app runs. The retry keeps the saved
+owner and database. Use `rer dev --stop` from another shell to stop it.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

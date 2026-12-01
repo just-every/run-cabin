@@ -2,6 +2,7 @@ import type { Normalized } from '../movein/providers'
 import { h, heading, panel, form, field, area, hidden, empty, badge, money, select } from './shared'
 import { atHome } from './ops'
 import type { SourceMapping } from '../movein/providers/types'
+import { cabinProfile } from '../profile'
 
 const providers: [string, string][] = [['guesty', 'Guesty'], ['hostaway', 'Hostaway'], ['ownerrez', 'OwnerRez'], ['lodgify', 'Lodgify'], ['hospitable', 'Hospitable'], ['uplisting', 'Uplisting']]
 const metrics = [
@@ -84,7 +85,13 @@ function providerJob(s: any, job: any) {
 
 function registerReview(j: any) {
   const refusals = j.diagnostics ?? [], conflicts = j.conflicts ?? []
-  return `${j.properties ? table('Accepted properties', ['Home / source ID', 'Owner', 'Commission'], j.properties.map((p: any) => [`${h(p.name)}<small>${h(p.id)}</small>`, `${h(p.ownerName)}<small>${h(p.ownerEmail)}</small>`, `${(p.commissionBps / 100).toFixed(2)}%`])) : ''}${refusals.length ? `<p>${h(refusals.length)} refused rows are excluded from this plan. Correct the CSV and preview again, or approve only the accepted properties.</p>${table('Refused property rows', ['File', 'Row', 'Reason'], refusals.map((d: any) => [h(d.location?.artifact), h(d.location?.row), h(d.message)]))}` : ''}${conflicts.length ? table('Property conflicts', ['Property', 'Reason'], conflicts.map((c: any) => [h(c.propertyId), h(c.reason)])) : ''}`
+  const showReference = j.properties?.some((p: any) => p.registerReference)
+  const columns = ['Home / source ID', 'Owner', 'Commission', ...(showReference ? [cabinProfile.propertyReferenceLabel || 'Register reference'] : [])]
+  const accepted = j.properties ? table('Accepted properties', columns, j.properties.map((p: any) => [
+    `${h(p.name)}<small>${h(p.id)}</small>`, `${h(p.ownerName)}<small>${h(p.ownerEmail)}</small>`, `${(p.commissionBps / 100).toFixed(2)}%`,
+    ...(showReference ? [h(p.registerReference)] : []),
+  ])) : ''
+  return `${accepted}${refusals.length ? `<p>${h(refusals.length)} refused rows are excluded from this plan. Correct the CSV and preview again, or approve only the accepted properties.</p>${table('Refused property rows', ['File', 'Row', 'Reason'], refusals.map((d: any) => [h(d.location?.artifact), h(d.location?.row), h(d.message)]))}` : ''}${conflicts.length ? table('Property conflicts', ['Property', 'Reason'], conflicts.map((c: any) => [h(c.propertyId), h(c.reason)])) : ''}`
 }
 
 function legacyJob(j: any) {
@@ -116,7 +123,7 @@ export function movein(s: any, extras: any) {
     '<label>Native export files<input type="file" name="sourceFiles" accept=".csv,.tsv,text/csv,text/tab-separated-values" multiple required aria-describedby="movein-files"></label><p class="muted" id="movein-files">Select the original exports together. Keep source IDs and column headings intact. In Hospitable, enable the guest name columns before exporting Full Reservation Details. See <a href="/docs/move-in-formats">supported provider reports</a>.</p>' +
     '<label>Supplementary cutover file<input type="file" name="sourceFiles" accept=".csv,.tsv,text/csv,text/tab-separated-values" aria-describedby="movein-supplement"></label><p class="muted" id="movein-supplement">Use the <a href="/docs/move-in-formats">cutover format</a> to supply ownership, commission, opening balances and iCal links. Cabin needs owner terms for each home. OwnerRez also needs channel and status on its reservation rows.</p>' +
     '<p>Preview saves the source mapping and accepted records for review. It creates no homes or reservations.</p>', 'Preview exports', 'enctype="multipart/form-data"')
-  const legacy = `<details class="movein-details"><summary>Property-register CSV · homes only</summary><p>Use the original five-column kit to import homes, owners and commissions.</p>${form('import.preview', 'import', area('csv', 'Property register CSV', 'external_id,name,owner_name,owner_email,commission_bps\nhome-1,Seabreeze Cottage,Morgan Lee,morgan@property.example,1500') + '<p><a href="/docs/move-in">CSV shape and example fixture</a></p>', 'Preview move-in')}</details>`
+  const legacy = `<details class="movein-details"><summary>Property-register CSV · homes only</summary><p>Paste a Cabin property CSV download or use the five-column format to import homes, owners and commissions.</p>${form('import.preview', 'import', area('csv', 'Property register CSV', 'external_id,name,owner_name,owner_email,commission_bps\nhome-1,Seabreeze Cottage,Morgan Lee,morgan@property.example,1500') + '<p><a href="/docs/move-in">CSV formats and example fixture</a></p>', 'Preview move-in')}</details>`
   return heading('Move in with a review', 'Move in', 'Bring your homes, reservations, guests and opening owner balances into Cabin. Preview the exports, import the accepted records, then reconcile and sign off.') +
     panel('Preview provider exports', upload) +
     panel('Import Lodgify CSVs', lodgifyUpload()) +

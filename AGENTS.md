@@ -23,12 +23,16 @@ rer dev
 Without `rer` on PATH, install it once with the installer script, which brings its own Node when there is none:
 `curl -fsSL https://runeditrun.com/install.sh | sh`. With Node 22 or later already installed, `npx -y @runeditrun/rer cli install` does the same.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If RER cannot fetch the pinned pnpm or Node, see
+[toolchain recovery](RUN-LOCALLY.md#recover-a-pinned-toolchain-download) and
+resume the same `rer dev` from this checkout.
+If setup claims the owner and then fails under a Linux container, see
+[container setup recovery](RUN-LOCALLY.md#resume-setup-in-a-linux-container).
 
 ## Run it locally
 
-This guide ships with a composed, runnable foundation edition. To install for a
-real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
+Cabin is a runnable edition. For a lasting install with a real owner, run the
+verbs from this checkout's root. `rer` runs each verb with this checkout's own pinned
 package (`@runeditrun/rer`).
 
 ```sh
@@ -97,11 +101,14 @@ flags, private state, deployment inputs and remote limitations.
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
 
-## Work on this foundation
+## Work on Cabin
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Cabin's product code is under `src/cabin/` and its run site is under
+`src/site/`. The Worker also runs channel polling, turnover dispatch and guest
+message jobs. Local development uses D1 and suppresses outgoing mail.
+
+Start with [Adapt Cabin](docs/adapting.md) for public branding, property
+register extensions, workflow defaults and a runnable business example.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

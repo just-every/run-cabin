@@ -285,6 +285,12 @@
     },
     {
       "binding": "DB",
+      "name": "0070_property_register_reference.sql",
+      "sha256": "b6ff91722ed7b3a09e62a9b5d1f823898773748531b322b63d87943c218f31be",
+      "sql": "ALTER TABLE cb_properties ADD COLUMN register_reference TEXT\n  CHECK (register_reference IS NULL OR length(register_reference) BETWEEN 1 AND 80);\n"
+    },
+    {
+      "binding": "DB",
       "name": "0070_reservation_api.sql",
       "sha256": "6212f7444f9fcedde79031e58ad59db5dd70c72be315ba7e7759fb3f490f61b7",
       "sql": "CREATE TABLE cb_reservation_api_credentials (\n  id TEXT PRIMARY KEY,\n  operator_id TEXT NOT NULL,\n  operator_version INTEGER NOT NULL,\n  member_id TEXT NOT NULL REFERENCES cb_members(id) ON DELETE CASCADE,\n  member_version INTEGER NOT NULL,\n  property_id TEXT NOT NULL REFERENCES cb_properties(id) ON DELETE CASCADE,\n  label TEXT NOT NULL,\n  token_hash TEXT NOT NULL UNIQUE,\n  created_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  revoked_at INTEGER\n);\n"

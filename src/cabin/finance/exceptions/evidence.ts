@@ -17,7 +17,10 @@ export async function caseEvidence(c:Context,row:Pick<FinancialCase,'propertyId'
  const distribution=journals.filter(j=>j.sourceType==='distribution'&&!journals.some(r=>r.reversalOf===j.id))
  // Read-only payment balances are projections, never part of saved revision equality.
  const reservation=booking?structuredClone(booking):null;if(reservation)delete (reservation as any).reservationBalance
- const result={sourceState,booking:reservation,property:c.data.properties.find(p=>p.id===row.propertyId),ledgerSetting:c.data.ledgerSettings.find(s=>s.propertyId===row.propertyId),allocations:c.data.financialAllocations.filter(a=>a.bookingId===row.bookingId),agreement:row.agreement??(booking?.propertyId===row.propertyId?booking.managementTerms:undefined),payouts,journals,assignments,matches,bankStatements,statements,
+ // The optional register reference is outside the financial evidence and may be hidden in state.
+ const property=c.data.properties.find(p=>p.id===row.propertyId)
+ const {registerReference:_,...propertyEvidence}=property??{}
+ const result={sourceState,booking:reservation,property:property&&propertyEvidence,ledgerSetting:c.data.ledgerSettings.find(s=>s.propertyId===row.propertyId),allocations:c.data.financialAllocations.filter(a=>a.bookingId===row.bookingId),agreement:row.agreement??(booking?.propertyId===row.propertyId?booking.managementTerms:undefined),payouts,journals,assignments,matches,bankStatements,statements,
   payableCents:journals.reduce((n,j)=>n-net(j,'ownerLiability'),0),
   recordedDistributionCents:distribution.reduce((n,j)=>n-net(j,'cash'),0),
   bankMatchedDistributionCents:distribution.filter(j=>matched.has(j.id)).reduce((n,j)=>n-net(j,'cash'),0),
