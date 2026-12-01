@@ -99,6 +99,8 @@ export async function checkRestored(h,owner,proof) {
  assert.ok(s.sharing.every(p=>!p.enabled))
  const {calendar}=proof
  assert.deepEqual(s.connections.find(row=>row.id===calendar.id),{...calendar,url:'',restorePaused:true,status:'stale',error:'Reconnect this calendar with a fresh link after reviewing the restore.'})
+ const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:owner,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
+ assert.equal(setup.status,303)
  const calendarStatus=async()=>{
   const page=await h.send('/app/channels',undefined,owner)
   assert.equal(page.status,200)
