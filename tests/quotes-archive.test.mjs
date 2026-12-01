@@ -6,7 +6,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
-import {quoteHarness} from './quotes-support.mjs'
+import {quoteDay,quoteHarness} from './quotes-support.mjs'
 import {harness} from './harness.mjs'
 const exec=promisify(execFile)
 test('RES-006 / DATA-001: public archive restore retains quoted terms without reviving links, inventory holds or email', {timeout:240000},async()=>{
@@ -19,7 +19,11 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   }
   const env={...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'};delete env.RER_LOCAL_OPERATION;delete env.RER_LOCAL_STATE_PATH
   await exec(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),'d1','migrations','apply','foundation','--local'],{cwd:source,env,maxBuffer:2e6})
-  h=await quoteHarness({root:source});const {a,b}=await rooms(h,h.p);const quote=await h.cmd('quote.issue',h.input),path=await h.link(quote),identity={auth:h.auth,owner:h.owner}
+  h=await quoteHarness({root:source});const {a,b,profile}=await rooms(h,h.p)
+  const settings=(await h.state()).homeSettings.find(row=>row.propertyId===h.p.id)
+  await h.cmd('property.profile',{propertyId:h.p.id,revision:profile.revision,homeRevision:settings.revision,roomPool:true})
+  const assigned=await h.cmd('reservation.create',{propertyId:h.p.id,roomAssignment:'automatic',method:'phone',channel:'direct',sourceId:'POOL-ARCHIVE',guestName:'Rae Guest',start:quoteDay(21),end:quoteDay(23),rentDollars:'300',policyName:'Phone booking terms'})
+  const quote=await h.cmd('quote.issue',h.input),path=await h.link(quote),identity={auth:h.auth,owner:h.owner}
   const {inquirySource,sourceInquiry}=await import('./inquiries-support.mjs'),inquiryDoor=await inquirySource(h,{cleaner:false,name:'ZZ synthetic lakeside cabin'})
   await inquiryDoor.settings();await inquiryDoor.read([sourceInquiry],'succeeded',null);await inquiryDoor.review((await h.state()).inquiries[0])
   const inquiryProof=(await h.state()).inquiries[0]
@@ -30,8 +34,16 @@ test('RES-006 / DATA-001: public archive restore retains quoted terms without re
   await exec(cli,['import','--input',archive,'--yes'],{cwd:restored,env,maxBuffer:2e6})
   let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;assert.fail('Restored quotes must cause no external action')}})
   const cookie=await h.signIn(h.auth.OWNER_EMAIL),saved=await h.state(cookie)
-  assert.deepEqual(saved.propertyProfiles.find(p=>p.propertyId===saved.staffQuotes[0].propertyId).inventoryUnits,[a.id,b.id].sort());assert.equal(saved.staffQuotes.length,1);assert.equal(saved.staffQuotes[0].versions[0].price.totalCents,58300);assert.equal(saved.staffQuotes[0].versions[0].price.cancellationPolicy.retainedBps,5000)
-  assert.equal((await h.send(path)).status,404,'old quote link cannot be accepted after restore');assert.equal(saved.bookings.filter(b=>b.status==='confirmed').length,0,'restored quote holds cannot block new inventory')
+  const pool=saved.propertyProfiles.find(p=>p.propertyId===saved.staffQuotes[0].propertyId)
+  assert.deepEqual(pool.inventoryUnits,[a.id,b.id].sort())
+  assert.equal(pool.roomPool,true)
+  const restoredBooking=saved.bookings.find(b=>b.id===assigned.id)
+  assert.deepEqual([restoredBooking.propertyId,restoredBooking.start,restoredBooking.end,restoredBooking.autoAssignedRoom],[assigned.propertyId,assigned.start,assigned.end,true])
+  assert.equal(restoredBooking.lifecycle.history[0].autoAssignedRoom,true)
+  assert.equal(restoredBooking.restorePaused,true)
+  assert.equal(saved.staffQuotes.length,1);assert.equal(saved.staffQuotes[0].versions[0].price.totalCents,58300);assert.equal(saved.staffQuotes[0].versions[0].price.cancellationPolicy.retainedBps,5000)
+  assert.equal((await h.send(path)).status,404,'old quote link cannot be accepted after restore')
+  assert.deepEqual(saved.bookings.filter(b=>b.status==='confirmed').map(b=>b.id),[assigned.id],'only the confirmed reservation keeps its inventory')
   const restoredInquiry=saved.inquiries.find(q=>q.id===inquiryProof.id)
   assert.equal(restoredInquiry.restorePaused,true);assert.equal(restoredInquiry.deadline,inquiryProof.deadline);assert.equal(restoredInquiry.quoteCents,58325)
   assert.equal(saved.threadCases.find(r=>r.id===inquiryProof.threadId).status,'answered')

@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7abcff15cd6c3aaec2af349c7d1ae520512f25016b80a510bba3108a5115a4f5",
+      "sha256": "e00fc29b24253325e0b5c696fff56649628981512a52743c0850e57bde0e52a0",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cbe70bc2a5f33533c8c3a8853fc4808729e7e04a03bb57f23ad124573ff09d6b",
+      "sha256": "b7db8e7e85632d0c54142a438756c971f5cced1148f6faaabc335001b3ba4e60",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "10d76aeb6268b2254dbd2c6caceec1e164c7934b62725a886b90e6b6b0b26865",
+      "sha256": "3f67d01ae40013d01d608b94c21263986bdeb7cd727ce5c728f12bede82ac4b8",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -704,7 +704,7 @@
       "executable": false
     },
     "public/cabin.js": {
-      "sha256": "84043d948951868fb7b235f42b36907457428c1fd0a5116e83a4e24011d831da",
+      "sha256": "944b916c5080ad37acedca37dadf7faed4f40b3371094a9ae91b3ac9ccac6281",
       "executable": false
     },
     "public/calendar.css": {
@@ -3176,7 +3176,7 @@
       "executable": false
     },
     "src/cabin/properties/ui.ts": {
-      "sha256": "6f57fff13d502bcd6bc01fbe88615db524f2aa3610db380e1c5eab50ec30889c",
+      "sha256": "4d2dfce5c4d3ca2bffbd55a1641bd07a78a006ee4499675252b4614b317d7bcc",
       "executable": false
     },
     "src/cabin/questions/commands.ts": {
@@ -3340,7 +3340,7 @@
       "executable": false
     },
     "src/cabin/reservations/assignment.ts": {
-      "sha256": "02ffbe9b7c6a341a0ab5a7162497bfa6ac58ee594b9d77ad69ca00ce75674770",
+      "sha256": "7eb14908f4848a1e398aaa978a29710bfcf243c6f135a8b0be2ac9b27d47a586",
       "executable": false
     },
     "src/cabin/reservations/balances.ts": {
@@ -6536,11 +6536,11 @@
       "executable": false
     },
     "tests/quotes-archive.test.mjs": {
-      "sha256": "6e91d1cb0a8d6126777602154104087360132aa1c9a66e421d36871b5d438986",
+      "sha256": "54bb97fd15d0379cc2e1b69bcf46ed02041a6c86fff13c320d1d2e9fdde9741d",
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
-      "sha256": "02b47679b89581ef6137699695900550a62bc30399e8a36487cd4fcf3db45421",
+      "sha256": "2d084dd7beb6b12dceb7d48acf2a7bf1e53b0b4d51f4aad46cc3616f52260b1e",
       "executable": false
     },
     "tests/quotes-support.mjs": {
@@ -6600,7 +6600,7 @@
       "executable": false
     },
     "tests/reservations.test.mjs": {
-      "sha256": "135c0e5bbe549d2d3b89873dd438286006adc6cc5e898b98f1426fbc2f23b2ea",
+      "sha256": "92ad27c15fee87eedcc5ac5ee76ed0987b9fb51d7a81b2c8fa7c7dc315ce9bec",
       "executable": false
     },
     "tests/runtime.mjs": {

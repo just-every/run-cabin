@@ -89,11 +89,16 @@ test('RES-005: staff assign one free physical room for the entire stay',async()=
   const post=(name,page,fields)=>h.mf.dispatchFetch(h.origin+`/app/action?name=${name}&returnTo=/app/${page}`,{
    method:'POST',headers:{origin:h.origin,cookie:h.owner},body:new URLSearchParams(fields),
   })
-  const configured=await post('property.profile','people',[
+ const propertyForm=new FormData()
+ for(const [name,value] of [
    ['propertyId',whole.id],['revision',profile.revision],['homeRevision',settings.revision],
-   ['inventoryUnits',a.id],['inventoryUnits',b.id],['roomPool','true'],
-  ])
+   ['inventoryUnits',a.id],['inventoryUnits',b.id],['inventoryUnits',''],['roomPool','true'],
+  ])propertyForm.append(name,value)
+  const configured=await fetch(h.origin+'/app/action?name=property.profile&returnTo=/app/people',{
+   method:'POST',headers:{origin:h.origin,cookie:h.owner},body:propertyForm,
+  })
   assert.equal(configured.status,200)
+  assert.match(await configured.text(),/<div class="notice" role="status">Saved\.<\/div>/)
   assert.equal((await h.state()).propertyProfiles.find(row=>row.propertyId===whole.id).roomPool,true)
   const form=await h.send('/app/reservations',undefined,h.owner)
   assert.match(form.text,/Harbor House \(room pool available\)/)
@@ -142,6 +147,33 @@ test('RES-005: staff assign one free physical room for the entire stay',async()=
   const winners=state.bookings.filter(row=>row.lifecycle?.sourceId.startsWith('POOL-RACE-'))
   assert.equal(winners.length,1)
   assert.equal(winners[0].propertyId,b.id)
+
+  const fixed=await h.cmd('reservation.create',{...input,roomAssignment:undefined,sourceId:'POOL-DEFAULT',start:'2027-01-10',end:'2027-01-12'})
+  assert.equal(fixed.propertyId,whole.id,'legacy submissions still book the whole home')
+  assert.equal(fixed.autoAssignedRoom,undefined)
+  await h.cmd('reservation.create',{...input,propertyId:a.id,roomAssignment:'fixed',sourceId:'POOL-FIXED-CONFLICT',start:fixed.start,end:fixed.end},h.owner,409)
+ }finally{await h.close()}
+})
+
+test('RES-005: a removed room cannot be assigned from a saved pool',async()=>{
+ const {rooms}=await import('./capacity-support.mjs')
+ const {erase}=await import('./privacy-flow.mjs')
+ const h=await harness()
+ try{
+  const whole=await h.cmd('property.save',{name:'Harbor House',ownerName:'Morgan',ownerEmail:'morgan@stay.example',commissionBps:2000})
+  const {a,b,profile}=await rooms(h,whole)
+  const settings=(await h.state()).homeSettings.find(row=>row.propertyId===whole.id)
+  await h.cmd('property.profile',{propertyId:whole.id,revision:profile.revision,homeRevision:settings.revision,roomPool:true})
+  const [removed,remaining]=[a,b].sort((x,y)=>x.id<y.id?-1:1)
+  await erase(h,{entity:'property',id:removed.id,revision:removed.revision})
+  const input={propertyId:whole.id,roomAssignment:'automatic',channel:'direct',guestName:'Rae Guest',start:'2027-01-10',end:'2027-01-12'}
+  const booking=await h.cmd('reservation.request',input)
+  assert.equal(booking.status,'accepted')
+  assert.equal(booking.propertyId,remaining.id)
+  const refused=await h.cmd('reservation.request',{...input,guestName:'Jordan Guest'})
+  assert.equal(refused.status,'declined')
+  assert.match(refused.reason,/No room in this pool is available/)
+  assert.ok((await h.state()).bookings.every(row=>row.propertyId!==removed.id))
  }finally{await h.close()}
 })
 

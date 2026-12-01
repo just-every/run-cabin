@@ -111,7 +111,7 @@ document.addEventListener('submit', event => {
   const form = event.target
   if (!(form instanceof HTMLFormElement)) return
   const action = new URL(form.action)
-  const recoverable = /^(message\.(compose|send)|thread\.(note|handover|triage|assign)|reservation\.(request|amend|move|end|cancel)|booking\.details|task\.(raise|close)|work\.(quote|invoice|complete)|turnover\.(complete|checkout))$/
+  const recoverable = /^(message\.(compose|send)|thread\.(note|handover|triage|assign)|reservation\.(create|request|amend|move|end|cancel)|booking\.details|task\.(raise|close)|work\.(quote|invoice|complete)|turnover\.(complete|checkout))$/
   if (action.pathname !== '/app/action' || !recoverable.test(action.searchParams.get('name') || '')) return
   if ([...form.elements].some(input => ['password', 'file', 'url'].includes(input.type) || /(?:key|token|secret|password|credential|signing|authorization)/i.test(input.name || ''))) return
   const values = {}
