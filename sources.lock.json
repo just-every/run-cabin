@@ -2116,7 +2116,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/authorization.ts": {
-      "sha256": "8f1767e38655bff141921cc22d272ad58afa7a393e03c40237a3d25b67157e25",
+      "sha256": "f6beda46e6f001fc66a8dfd6a0a536618af75ae9ace299747e98fdfa52b019a1",
       "executable": false
     },
     "src/cabin/channel-agent/commands.ts": {
@@ -2140,7 +2140,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/runner.ts": {
-      "sha256": "03fc5d12d800a72bc5f302c3119e8d6f458955336f50110681c66632d54264b4",
+      "sha256": "68e4a1231b61a1dbc7eb62e70064e2e3beac87cf9ad9d9b36a08a73b2163fc15",
       "executable": false
     },
     "src/cabin/channel-agent/store.ts": {
@@ -2152,7 +2152,7 @@
       "executable": false
     },
     "src/cabin/channel-agent/transfers.ts": {
-      "sha256": "6a38bde6d6adc325e0af7ebf8ada6d0f8fc68b24d80e46c94e737832a2a5d0f6",
+      "sha256": "5e58ecdcb93dc31f66d991a1c5bd4d84a8f46733a1de85f6e88704a7b6468179",
       "executable": false
     },
     "src/cabin/channel-agent/types.ts": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "tests/channel-agent.test.mjs": {
-      "sha256": "798de7f6366e66afc99f22d1a2d8ff7e8fef5ce64a31697fa71c0d48ded0a3b9",
+      "sha256": "6a56a038048ec06f607bd93a03a9ba55585119661c28a3d2526ed00215eb196e",
       "executable": false
     },
     "tests/cleaner-mobile.test.mjs": {

@@ -50,7 +50,7 @@ export async function listingTransfer(c:Context,name:string,input:Record<string,
    action.completedAt=c.now
    delete action.lease
    delete action.leaseUntil
-  }else if(!action.canUndo)continue
+  }else if(action.accountId&&!action.canUndo)continue
   action.accountId??=from.id
   action.canUndo=false
   save(c,ACTION,action)

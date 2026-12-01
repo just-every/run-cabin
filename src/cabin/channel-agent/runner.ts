@@ -73,9 +73,12 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
     if(!booking||booking.status!=='confirmed'||booking.cancelled||booking.restorePaused||booking.start.slice(0,10)!==candidate.start||booking.end.slice(0,10)!==candidate.end){candidate.status='cancelled';save(c,ACTION,candidate);return {job:null}}
    }
    if(candidate.kind==='open'&&held(c,candidate.propertyId).some(b=>b.status==='confirmed'&&!b.cancelled&&overlaps(b,{start:candidate.start!,end:candidate.end!}))){candidate.status='cancelled';save(c,ACTION,candidate);return {job:null}}
-   await authorizeEffect(env,candidate,profile)
+   const account=await authorizeEffect(env,candidate,profile)
    const state=profile.stateSealed?await unseal(env.SESSION_SECRET,`channel-profile:${profile.id}`,profile.stateSealed):null
    if(profile.stateSealed&&!state){profile.status='needs_you';profile.challenge='signin';save(c,PROFILE,profile);return {job:null}}
+   candidate.accountId=account.id
+   candidate.accountGeneration=account.generation
+   candidate.profileGeneration??=profile.generation
    candidate.status='running';candidate.attempts++;candidate.lease=newId();candidate.leaseUntil=new Date(Date.now()+20*60000).toISOString();save(c,ACTION,candidate)
    return {job:{id:candidate.id,lease:candidate.lease,kind:candidate.kind,channel:candidate.channel,propertyId:candidate.propertyId,accountId:profile.accountId,listingId:profile.listingId,listingUrl:profile.listingUrl,readUrl:candidate.readUrl,profileGeneration:candidate.profileGeneration,start:candidate.start,end:candidate.end,bookingId:candidate.bookingId,storageState:state?JSON.parse(state):null}}
   }
