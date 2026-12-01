@@ -3,6 +3,7 @@ import { setup } from './ui-setup'
 import { sources } from './ui-sources'
 import { reportPeriod } from './calculate'
 import { filingProgress } from './reports'
+import { hasAction } from '../permissions/policy'
 import type { TaxData, TaxReport, Obligation } from './types'
 const stamp=(value:string)=>new Date(value).toLocaleString('en-US',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'})+' UTC'
 const actor=(s:any,id?:string)=>s.actor.id===id?s.actor.email:s.approvals.find((a:any)=>a.actorId===id&&a.actorName)?.actorName??'an authorized manager'
@@ -13,8 +14,8 @@ function obligation(s:any,data:TaxData,r:TaxReport,o:Obligation){
  const approved=r.status==='approved',canPay=filingStatus==='filed'&&o.hostCents>payments
  const evidenceKinds:[string,string][]=[['acknowledgement','Filing acknowledgement'],['rejection','Filing rejection']]
  if(canPay)evidenceKinds.push(['payment','Bank / remittance payment'])
- const record=approved&&handedOff?form('tax.evidence.record','taxes',target+select('kind','External evidence',evidenceKinds)+field('reference','External confirmation / bank reference')+field('date','Date on external evidence','date')+(canPay?field('amountCents','Payment only · USD cents','number','0','min="0"'):'')+area('document','Document details and custody location')+'<label class="check"><input type="checkbox" name="confirm" value="yes" required>I personally checked this external document.</label>','Record external evidence'):''
- const handoff=approved&&!deliveries.some(d=>d.status==='handed-off')?form('tax.report.handoff','taxes',target+field('destination','Filing authority or recipient','text',o.jurisdiction.partner)+field('method','Handoff method (for example, authority portal)')+field('date','Handoff date','date')+field('reference','Handoff reference or custody location')+'<label class="check"><input type="checkbox" name="confirm" value="yes" required>I handed off this frozen jurisdiction packet.</label>','Record manual handoff'):''
+ const record=approved&&handedOff&&hasAction(s.actor,'tax.evidence.record')?form('tax.evidence.record','taxes',target+select('kind','External evidence',evidenceKinds)+field('reference','External confirmation / bank reference')+field('date','Date on external evidence','date')+(canPay?field('amountCents','Payment only · USD cents','number','0','min="0"'):'')+area('document','Document details and custody location')+'<label class="check"><input type="checkbox" name="confirm" value="yes" required>I personally checked this external document.</label>','Record external evidence'):''
+ const handoff=approved&&hasAction(s.actor,'tax.report.handoff')&&!deliveries.some(d=>d.status==='handed-off')?form('tax.report.handoff','taxes',target+field('destination','Filing authority or recipient','text',o.jurisdiction.partner)+field('method','Handoff method (for example, authority portal)')+field('date','Handoff date','date')+field('reference','Handoff reference or custody location')+'<label class="check"><input type="checkbox" name="confirm" value="yes" required>I handed off this frozen jurisdiction packet.</label>','Record manual handoff'):''
  const packetLink=approved?`<p><a href="/api/cabin/taxes/${h(r.id)}/packets/${h(o.jurisdiction.id)}.json">Download frozen jurisdiction packet</a></p>`:''
  const deliveryHistory=deliveries.map(d=>d.status==='handed-off'
   ?`<p>Manual handoff · ${h(d.destination)} · ${h(d.method)} · ${h(d.date)}<br>Reference ${h(d.reference)}<br>Recorded by ${h(actor(s,d.by))} at ${h(stamp(d.at))}</p><details><summary>Handoff reference and packet integrity</summary><p>Handoff ${h(d.id)}<br>Packet SHA-256 ${h(d.digest)}</p></details>`

@@ -8,7 +8,9 @@ import { saveReport, saveDelivery, scope } from './store'
 import type { TaxData, TaxReport, TaxEvidence, TaxEmailDelivery, TaxManualHandoff } from './types'
 export function filingProgress(data:TaxData,reportId:string,jurisdictionId:string){
  const matches=(row:{reportId:string;jurisdictionId:string})=>row.reportId===reportId&&row.jurisdictionId===jurisdictionId
- const deliveries=data.deliveries.filter(matches),evidence=data.evidence.filter(matches)
+ const deliveries=data.deliveries.filter(matches)
+ // Installation archives restore rows by primary key, so new evidence carries its own recording order.
+ const evidence=data.evidence.filter(matches).sort((a,b)=>(a.sequence??0)-(b.sequence??0)||a.at.localeCompare(b.at))
  const handedOff=deliveries.some(d=>d.status==='handed-off'||d.status==='sent')
  const decision=evidence.findLast(e=>e.kind!=='payment')
  const filingStatus=decision?.kind==='acknowledgement'?'filed':decision?.kind==='rejection'?'rejected':handedOff?'awaiting-acknowledgement':'not-filed'
@@ -76,11 +78,16 @@ export async function reportCommand(c:Context,data:TaxData,name:string,p:Record<
  need(p.confirm==='yes','Confirm that a human checked the external acknowledgement, rejection or bank payment document')
  need(progress.handedOff,'Record a manual handoff or deliver this approved packet by email before recording external filing evidence',409)
  const reference=text(p.reference,'external evidence reference',300),effectiveDate=date(p.date,'external evidence date'),document=text(p.document,'external document details and custody location',12000)
+ const manual=progress.deliveries.find(d=>d.status==='handed-off')
+ if(manual&&!progress.deliveries.some(d=>d.status==='sent')){
+  need(effectiveDate<=c.now.slice(0,10),'Use an evidence date on or before today')
+  if(kind!=='payment')need(effectiveDate>=manual.date,'Use a filing decision dated on or after the manual handoff')
+ }
  const sourceKey=report.propertyId+':'+jurisdictionId+':'+kind+':'+reference
  need(!data.evidence.some(e=>e.jurisdictionId===jurisdictionId&&e.kind===kind&&e.reference===reference),'This evidence reference has already been recorded',409)
  if(kind==='payment')need(progress.filingStatus==='filed','Record the externally acknowledged filing before payment evidence',409)
  const amount=kind==='payment'?integer(Number(p.amountCents),'paid USD cents',1,Math.max(0,o.hostCents-progress.paidCents)):0
- const row:TaxEvidence={id:newId(),reportId:report.id,jurisdictionId,kind,reference,document,date:effectiveDate,amountCents:amount,by:c.actor.id,at:c.now,ledgerIds:[]}
+ const row:TaxEvidence={id:newId(),reportId:report.id,jurisdictionId,kind,reference,document,date:effectiveDate,amountCents:amount,by:c.actor.id,at:c.now,sequence:progress.evidence.length+1,ledgerIds:[]}
  if(kind==='payment'){
   let remaining=amount,skip=progress.paidCents;const journals=await contextJournals(c)
   for(const line of o.lines.filter(l=>l.hostCents>0)){

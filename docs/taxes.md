@@ -104,6 +104,8 @@ A human records the authority's filing acknowledgement or rejection,
 reference, date, document custody location and identity. An acknowledgement
 marks that jurisdiction **Filed**. After an
 acknowledgement, a human may record actual bank/remittance payment evidence.
+When the packet was handed off only manually, the authority decision must be
+dated on or after the handoff, and evidence must be dated on or before today.
 Payments cannot exceed the reviewed remaining host liability and append
 linked tax-payable/cash ledger entries. Evidence records are immutable;
 duplicate external references are refused. These commands record documents
@@ -155,12 +157,12 @@ The test does not prove any real statutory filing, partner acknowledgement
 or movement of money. A live authorized filing partner and jurisdiction
 acceptance/payment documents remain external acceptance work.
 
-A mail-disabled test downloads the frozen state packet, records a manual
-handoff from the staff form, and records the authority acknowledgement and
-payment through the command API. It checks the packet digest and confirms
-that replaying the payment leaves a single posted remittance, with the county
-levy still outstanding. It also checks that a property-scoped accountant
-cannot download packets or record handoff for another property.
+The mail-disabled browser test downloads the frozen state packet and submits
+the handoff, acknowledgement and payment forms. Command tests check the
+packet digest, confirm that replaying the payment leaves a single posted
+remittance with the county levy outstanding, and verify property scopes and
+read-only grants. The installation archive test checks the exact packet bytes,
+handoff record, authority decision order and payment evidence after restore.
 
 `tests/taxes.test.mjs` also exercises quarter and year boundaries, separate
 levy totals, monthly and quarterly overlap refusal in both directions, late

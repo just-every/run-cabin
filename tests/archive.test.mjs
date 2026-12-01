@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 import { harness } from './harness.mjs'
+import { taxPeriods } from './tax-periods-support.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/.bin/rer')
 const command = async (cwd, args, expected = 0) => {
@@ -44,6 +45,18 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
+    const taxes=await taxPeriods(h),[state]=taxes.jurisdictions
+    const report=await taxes.prepare('2026-01','month')
+    const approved=await taxes.approve(report)
+    const target={id:report.id,revision:report.revision,jurisdictionId:state.id,date:approved.approvedAt.slice(0,10),confirm:'yes'}
+    const packetPath=`/api/cabin/taxes/${report.id}/packets/${state.id}.json`
+    const packet=await h.send(packetPath,undefined,h.owner)
+    assert.equal(packet.status,200)
+    const handoff=await h.cmd('tax.report.handoff',{...target,destination:'State authority',method:'Portal',reference:'ARCHIVE-HANDOFF'})
+    const evidence=[]
+    for(const [kind,reference,amountCents] of [['rejection','ARCHIVE-REJECTED',0],['acknowledgement','ARCHIVE-ACCEPTED',0],['payment','ARCHIVE-PAID',1000]]){
+      evidence.push(await h.cmd('tax.evidence.record',{...target,kind,reference,amountCents,document:'Document in finance archive'}))
+    }
     const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
@@ -54,7 +67,15 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
+    assert.equal((await h.send(packetPath,undefined,signed)).text,packet.text)
+    const taxReview=await h.send(`/api/cabin/taxes/${report.id}.json`,undefined,signed)
+    assert.equal(taxReview.status,200)
+    assert.deepEqual(taxReview.value.deliveries,[handoff])
+    assert.deepEqual(taxReview.value.evidence.sort((a,b)=>a.sequence-b.sequence),evidence)
+    assert.deepEqual(evidence.map(row=>row.sequence),[1,2,3])
+    assert.deepEqual(taxReview.value.balances.find(row=>row.jurisdictionId===state.id),{jurisdictionId:state.id,hostCents:1000,paidCents:1000,remainingCents:0,filingStatus:'filed'})
+    assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)

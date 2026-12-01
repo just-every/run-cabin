@@ -11,5 +11,5 @@ interface TaxPacketRecord { id:string; reportId:string; jurisdictionId:string; a
 export interface TaxEmailDelivery extends TaxPacketRecord { email:string; partner:string; status:'pending'|'sending'|'sent'|'suppressed'|'unavailable'|'failed'; sentAt?:string; detail:string|null }
 export interface TaxManualHandoff extends TaxPacketRecord { status:'handed-off'; propertyId:string; destination:string; method:string; date:string; reference:string; by:string }
 export type TaxDelivery = TaxEmailDelivery|TaxManualHandoff
-export interface TaxEvidence { id:string; reportId:string; jurisdictionId:string; kind:'acknowledgement'|'rejection'|'payment'; reference:string; document:string; date:string; amountCents:number; by:string; at:string; ledgerIds:string[] }
+export interface TaxEvidence { id:string; reportId:string; jurisdictionId:string; kind:'acknowledgement'|'rejection'|'payment'; reference:string; document:string; date:string; amountCents:number; by:string; at:string; sequence?:number; ledgerIds:string[] }
 export interface TaxData { config:Config[]; sources:TaxSource[]; lines:TaxLine[]; reports:TaxReport[]; deliveries:TaxDelivery[]; evidence:TaxEvidence[] }
