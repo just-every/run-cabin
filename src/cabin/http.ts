@@ -4,6 +4,7 @@ import { reportSharingState,downloadReportArtifact } from './reports/sharing'
 import { rentalOwnerResponse } from './permissions/rental-owner'
 import { ownerAction } from './owners/actions'
 import { commandScope } from './permissions/commands'
+import { chargebackCases,chargebackDownload,chargebackPath } from './direct/chargebacks'
 import { readScope } from './permissions/reads'
 import { hasAction } from './permissions/policy'
 import { readReport } from './reports/read'
@@ -76,7 +77,7 @@ async function execute(request:Request,env:Bindings,who:Actor,name:string,input:
  if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
  if(name.startsWith('import.'))return importHistory(env.DB,who,name,input,()=>importCommand(env.DB,who,name,input))
  const result=name.startsWith('qbo.')?await qboCommand(env,who,name,input):name.startsWith('quote.')?await staffQuoteCommand(env,who,name,input):name.startsWith('channelAgent.')?await channelAgentCommand(env,who,name,input):name.startsWith('promotion.')?await promotionCommand(env,who,name,input):name.startsWith('restore.')?await restoreCommand(env,who,name,input):name==='provider.sharing'?await sharingCommand(env,who,input):name.startsWith('tax.')?await taxCommand(env,who,name,input):name==='recovery.wording'||name==='recovery.ai.test'?await recoveryWording(env,who,name,input):name==='books.export.prepare'?await quickBooksCommand(env,who,input):name.startsWith('books.')?await booksCommand(env,who,name,input):name.startsWith('payout.')?await financeImport(env,who,name,input):name==='statement.deliver'?await resendStatement(env,who,input):name.startsWith('direct.')?await directCommand(env,who,name,input):name.startsWith('channel.')?await channelCommand(env,who,name,input):name.startsWith('message.')||name.startsWith('inbox.')||name.startsWith('thread.')?await inboxCommand(env,who,name,input):await command(env.DB,who,name,input)
- if(name==='privacy.review'||name==='privacy.hold.read')return result
+ if(name==='privacy.review'||name==='privacy.hold.read'||name.startsWith('direct.chargeback.'))return result
  await settle(env);return result
 }
 /** Photo forms save through the command API in the browser, then return here with ?done=NAME: say what was saved and where it shows. */
@@ -87,6 +88,9 @@ function savedMessage(name:string|null,who:Actor,state:any,record:string|null){
  return undefined
 }
 function actionMessage(name:string,result:any,local:boolean,state:any){
+ if(name==='direct.chargeback.open')return 'Case opened. Review the saved evidence and response deadline below.'
+ if(name==='direct.chargeback.revise')return result.status==='draft'?'Draft saved. Review the evidence and deadline before approval.':'The approved packet is current.'
+ if(name==='direct.chargeback.approve')return 'Packet approved. Download this revision below for manual submission.'
  if(name.startsWith('financeCase.'))return 'Financial case updated. Review its source records, missing evidence and exact correction below; no funds were sent.'
  if(name==='question.investigate')return 'Investigation approved and assigned. Open the task below to follow its outcome.'
  if(name==='privacy.review')return 'Erasure review saved. Read the exact retention holds and external deletion steps before confirming below.'
@@ -195,6 +199,12 @@ async function inputBody(request:Request):Promise<Record<string,unknown>>{
  if(typeof input.lines==='string'){try{input.lines=JSON.parse(input.lines)}catch{fail('Statement lines must be a JSON array')}}
  return input
 }
+async function reservationPayments(env:Bindings,actor:Actor,reservation:string,notice:{message?:string;error?:string}={}) {
+ const state=await snapshot(env,actor)
+ const booking=state.bookings.find((b:{id:string})=>b.id===reservation)
+ const chargebacks=await chargebackCases(env.DB,actor,booking)
+ return renderApp(state,'/app/direct',{reservation,chargebacks,...notice})
+}
 /** The owner's sign-in settings, read through Base's own JSON answer for this session. */
 async function signInSettings(request:Request,env:Bindings){
  const headers=new Headers(request.headers);headers.set('accept','application/json')
@@ -226,6 +236,8 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   if(path==='/api/cabin/qbo/state'&&request.method==='GET'){await import('./finance/qbo/store').then(m=>m.requireOwner(env.DB,who!));return json(await qboState(env,who))}
   if(request.method==='GET'){
    await readScope(env.DB,who,url)
+   const chargeback=path.match(chargebackPath)
+   if(chargeback)return await chargebackDownload(env.DB,who,chargeback[1],chargeback[2],chargeback[4])
    if(path==='/app/owners/preview'){manager(who);const state=await snapshot(env,who),home=state.properties.find(p=>p.id===url.searchParams.get('property'));need(home,'Home not found',404);return portalPage(await portalState(env,home.ownerEmail),true)}
    const preview=path.match(/^\/api\/cabin\/promotions\/([\w-]+)\/preview$/)
    if(preview){manager(who);need(!who.isAgent,'Human access required',403);const row=(await promotionRows<PromotionOffer>(env.DB,'promotionOffers')).find(o=>o.id===preview[1]);need(row&&!row.restorePaused,'Offer not found',404);const token=await unseal(env.SESSION_SECRET,'promotion-offer',row.tokenSealed);need(token,'Offer link unavailable',410);await record(env.DB,who,'human.promotion.link',{kind:'promotionOffers',id:row.id,propertyId:row.propertyId,bookingId:row.bookingId,result:'released'});await assertLive(env.DB,who);return new Response(null,{status:303,headers:{...headers,location:'/offers/'+token}})}
@@ -243,6 +255,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    const artifact=path.match(/^\/api\/cabin\/report-artifacts\/([\w-]+)$/)
    if(artifact){const file=await downloadReportArtifact(env.DB,who,artifact[1]);return new Response(file.content,{headers:{...headers,'content-type':file.contentType,'content-disposition':`attachment; filename="${file.filename}"`}})}
    if(path==='/api/cabin/reports.json'||path==='/api/cabin/reports.csv'){const report=await readReport(env.DB,who,url.searchParams);return path.endsWith('.json')?json(report):new Response(reportCsv(report),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="cabin-report.csv"'}})}
+   if(path==='/app/direct'&&url.searchParams.has('reservation'))return await reservationPayments(env,who,url.searchParams.get('reservation')!)
    if(pages.has(path)){const pagePath=path==='/app'&&who.role!=='cleaner'?'/app/calendar':path,page=['/app/calendar','/app/inbox','/app/reports'].includes(pagePath)?await readPageData(env.DB,who,pagePath,url):undefined,state={...await snapshot(env,who,page),...(page?Object.fromEntries(Object.entries(page).filter(([key])=>key!=='data')):{})},identity=path==='/app/signin'?await signInSettings(request,original):undefined;return renderApp(state,path,{identity,reportSharing:path==='/app/reports'?await reportSharingState(env.DB,who):undefined,report:path==='/app/reports'?await readReport(env.DB,who,url.searchParams):undefined,activity:path==='/app/activity'?await history(env.DB,who,url.searchParams):undefined,activityParams:url.searchParams,from:url.searchParams.get('from'),days:url.searchParams.get('days'),home:url.searchParams.get('home'),channel:url.searchParams.get('channel'),reservation:url.searchParams.get('reservation'),request:url.searchParams.get('request'),thread,message:savedMessage(url.searchParams.get('done'),who,state,url.searchParams.get('record'))})}
    if(path==='/api/cabin/access'){need(!who.isAgent,'A human access grant is required',403);const data=await snapshot(env,who);await record(env.DB,who,'human.access.read',{kind:'codes',result:'requested'});await assertLive(env.DB,who);return json(accessDetails(data))}
    if(path==='/api/cabin/state'||path==='/api/cabin/agent/context')return json(ordinaryState(await snapshot(env,who)))
@@ -266,6 +279,10 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})
+   if(back==='/app/direct'){
+    const reservation=new URLSearchParams(returnQuery).get('reservation')
+    if(reservation)return await reservationPayments(env,who,reservation,{message:actionMessage(name,result,env.AUTH_LOCAL==='true',null)})
+   }
    const state=await snapshot(env,who);return renderApp(state,back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),result,thread})
   }else if(path==='/api/cabin/command'||path==='/api/cabin/agent/command'){
    const body=await inputBody(request);need(typeof body.name==='string'&&body.input&&typeof body.input==='object'&&!Array.isArray(body.input),'Provide a command name and input object')
@@ -277,7 +294,10 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
   const status=Number((error as any)?.status)||500,message=(error as any)?.status?(error as Error).message:'Could not complete this request. Refresh and try again.'
   if(who&&request.method==='POST'){try{await assertLive(env.DB,who);await record(env.DB,who,'command.denied',{result:status===403?'denied':'refused'})}catch{}}
   if(path==='/app/questions'&&who&&request.method==='POST'){try{return await renderApp(await snapshot(env,who),path,{questionInput,error:message})}catch{/* Recheck authority rather than return a stale form. */}}
-  if(path==='/app/action'&&who){try{return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
+  if(path==='/app/action'&&who){try{
+   const reservation=new URLSearchParams(returnQuery).get('reservation')
+   if(back==='/app/direct'&&reservation)return await reservationPayments(env,who,reservation,{error:message})
+   return await renderApp(await snapshot(env,who),back,{report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path)}})
   return json({error:message},status)
  }

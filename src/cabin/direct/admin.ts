@@ -1,3 +1,4 @@
+import { chargebackCommand } from './chargebacks'
 import { configurePricing,pricingChannel } from '../pricing/calculate'
 import { quote as priceQuote } from './rules'
 import { localDay } from '../clock'
@@ -26,6 +27,7 @@ export async function directState(env:Bindings,actor:Actor) {
 }
 export async function directCommand(env:Bindings,actor:Actor,name:string,input:Record<string,unknown>) {
  manager(actor);await assertLive(env.DB,actor)
+ if(name.startsWith('direct.chargeback.'))return chargebackCommand(env.DB,actor,name,input)
  const receipt=await manualReceipt(env,actor,name,input);if(receipt!==undefined)return receipt
  const collection=await collectionCommand(env,actor,name,input);if(collection!==undefined)return collection
  const website=await websiteCommand(env,actor,name,input);if(website!==undefined)return website

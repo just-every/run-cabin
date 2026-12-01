@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "f6b238493cdfada198e7107ef5edacedd1bfc2e1153c72c590f0f05f044e48e4",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "1fe87e8fba5ecf78d843961968946eb2e327a6331873e65a9021d30218ef8dfd",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "81e9562561763fbc995e2c6fdc62251b4b75e82708a7cda304a024fcba12f3a3",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -2084,7 +2084,7 @@
       "executable": false
     },
     "src/cabin/audit/privacy.ts": {
-      "sha256": "f23b66df17dd2eb9be66d2a3c69cfe7b58447d30f4dfd0d4e63dfd89233bdf53",
+      "sha256": "0b54ad04976862d65a4100330d7c9a186265a57d4a72e6cff5dbe7f3994ce1aa",
       "executable": false
     },
     "src/cabin/audit/read.ts": {
@@ -2228,11 +2228,19 @@
       "executable": false
     },
     "src/cabin/direct/admin.ts": {
-      "sha256": "ca5a272c4748c82aac9e980f849dd9c21edd331e71b47c9c63fb55a892bdf34d",
+      "sha256": "7481102bc904673970a7d4e6ebec48015c77940a28b32a9ce163a84a9960ab3a",
       "executable": false
     },
     "src/cabin/direct/agreement-text.ts": {
       "sha256": "c58fad003af111cb7957796b289f49fa7ca067eb027179c4991b6ab5e530178a",
+      "executable": false
+    },
+    "src/cabin/direct/chargeback-ui.ts": {
+      "sha256": "365829d421691abc2fffe114d4294b4ebf73e2a8fcdd93f49b8768de1d6bfeb3",
+      "executable": false
+    },
+    "src/cabin/direct/chargebacks.ts": {
+      "sha256": "b42d00c7d267a11ef224ed3501017da9e4e21f39f7018bffa43473b58b6c6f11",
       "executable": false
     },
     "src/cabin/direct/checkout.ts": {
@@ -2604,7 +2612,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "8c839c07c22b178105305c05cb7013dcf193c3da9e6438369ed2abcffaec76f4",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2984,7 +2992,7 @@
       "executable": false
     },
     "src/cabin/permissions/policy.ts": {
-      "sha256": "c7b0c3fe9c3cceb5cfdac03a7d7cb84f7af2339cc3e1ac1efdde2811c6b44719",
+      "sha256": "8a86c6e534e22a45d8411e284857daae2fb3b17d21dd95102d63bc795bef3b9d",
       "executable": false
     },
     "src/cabin/permissions/projection.ts": {
@@ -2992,7 +3000,7 @@
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
-      "sha256": "ca6937526cc340a750dc0a7b2bdbe7e7a301cfb46d7f9a5e317a465b7afcb572",
+      "sha256": "4cfedc8245d56bbc5420c3b40981f5aa8fcdd12bb8af580388d225e967981a24",
       "executable": false
     },
     "src/cabin/permissions/rental-owner.ts": {
@@ -3468,7 +3476,7 @@
       "executable": false
     },
     "src/cabin/ui/calendar-detail.ts": {
-      "sha256": "31e04f9623025fafe76223912736b0c6bf1a8450c2ba78cf13606333c4572817",
+      "sha256": "e7643a712ea51f3c6e487a6eef208f5664d10796719b73cd48b417506b596cc5",
       "executable": false
     },
     "src/cabin/ui/calendar-grid.ts": {
@@ -3500,7 +3508,7 @@
       "executable": false
     },
     "src/cabin/ui/direct.ts": {
-      "sha256": "03af78219434a9f9e992ee1fe607d15647a7fe1184febce0a123a24a55500c2d",
+      "sha256": "fabda496ab2aad61c2fac75a9dfb4cd2e5a2896dd7329774b96189b2a5572882",
       "executable": false
     },
     "src/cabin/ui/fit.ts": {
@@ -3520,7 +3528,7 @@
       "executable": false
     },
     "src/cabin/ui/index.ts": {
-      "sha256": "f842970256c167c77e113772dc9910819fae1d43f72125dd97766afeca769168",
+      "sha256": "3790f0b07cd4140800653282574d94498fc263b3941e2825b066b87826a22154",
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {
@@ -6264,7 +6272,7 @@
       "executable": false
     },
     "tests/direct.test.mjs": {
-      "sha256": "badfd1cbd5520ecdf90eba8efa69b18ebdde89e713d81832671595bc365817a1",
+      "sha256": "a8ec8ed2f013413af583559ed07c2e48455a8a2756f3c49ea43549347c53651c",
       "executable": false
     },
     "tests/dispatch.test.mjs": {

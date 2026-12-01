@@ -1,3 +1,4 @@
+import { chargebackLink } from '../direct/chargeback-ui'
 import { sharesCapacity } from '../capacity'
 import { reservationEditor } from '../reservations/ui'
 import { h, propertyName, memberName } from './shared'
@@ -39,5 +40,5 @@ export function reservationPanel(s: any, id: string, back: string) {
   const b = s.bookings.find((b: any) => b.id === id)
   if (!b) return `<aside class="panel stay-panel" aria-label="Reservation record"><h2>Reservation unavailable</h2><p>The record is unavailable. Availability is unknown; no nights have been released.</p><a href="${back}">Back to calendar</a></aside>`
   const d = directStay(s, b)
-  return `<aside class="panel stay-panel" aria-label="Reservation record"><header><h2>${h(bookingKind(s, b))} record</h2></header><h3>${h(b.guestName || d?.guestName || b.summary || 'Reserved')}</h3>${reservationBody(s, b)}<p class="pop-links"><a href="${back}">Back to calendar</a>${d ? '<a href="/app/direct">Manage direct payment</a>' : ''}<a href="/app/reservations">Manage reservations</a></p></aside>`
+  return `<aside class="panel stay-panel" aria-label="Reservation record"><header><h2>${h(bookingKind(s, b))} record</h2></header><h3>${h(b.guestName || d?.guestName || b.summary || 'Reserved')}</h3>${reservationBody(s, b)}<p class="pop-links"><a href="${back}">Back to calendar</a>${chargebackLink(s.actor,b) || (d ? '<a href="/app/direct">Manage direct payment</a>' : '')}<a href="/app/reservations">Manage reservations</a></p></aside>`
 }

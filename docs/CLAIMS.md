@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:PAY-004:start -->
+PAY-004 · Protection partners and chargeback casework · partial.
+
+Evidence: `src/cabin/direct/chargebacks.ts`; `src/cabin/direct/chargeback-ui.ts`; `tests/direct.test.mjs`.
+
+Remaining: Hosts can open a chargeback case from reservation payments, track its UTC response deadline and review signed agreements, guest correspondence and completed turnover evidence. Revising evidence or the deadline invalidates the previous approval. The approved JSON packet preserves evidence, photo bytes and the deadline across restart for manual submission. Partner enrollment, provider outcomes and reservation or owner adjustments remain open.
+<!-- contract-status:PAY-004:end -->
