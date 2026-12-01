@@ -7,6 +7,8 @@ import { bankState } from './finance/banking/store'
 import { questionCommand } from './questions/commands'
 import { reportSharingCommand } from './reports/sharing'
 import { projectState } from './permissions/projection'
+import { hasAction, permitsProperty } from './permissions/policy'
+import { canRepairLock, reportLockFailure } from './locks/backup'
 import { expireQuotes } from './reservations/quotes'
 import { agentState, emptyAgentState } from './channel-agent/store'
 import { promotionState } from './promotions/store'
@@ -91,9 +93,16 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
  return {channelAgent:actor.role==='owner'&&!actor.isAgent?await agentState(env.DB):emptyAgentState,promotions:await promotionState(env.DB,actor),privacy:await privacyState(env.DB,actor),restore:await restoreState(env.DB,actor),sharing:await sharingState(env,actor),taxes:await taxState(env.DB,actor),ownerOperations:await ownerOperationsState(env.DB,actor),...guestState(data,actor),ledger:await ledgerState(env.DB,actor),trustBank:await bankState(env.DB,actor),financialExceptions:await Promise.all((await caseState(env.DB,actor)).map(async row=>({...row,evidence:await caseEvidence({db:env.DB,data,before:data,actor,queries:[],now:new Date().toISOString(),entityId:null},row)}))),qbo:await qboState(env,actor),books:actor.scope&&!actor.scope.actions.includes('*')?null:await booksState(env,actor),direct:await directState(env,actor),actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},agentKeys:await agentKeys(env,actor),importJobs:await importJobs(env.DB,actor)}
  })()
  data.collectionPlans=[]
+ if(actor.role==='cleaner'||actor.isAgent)data.lockFailures=[]
+ else for(const failure of data.lockFailures)if(failure.approval)delete failure.approval.bodySealed
+ const lockRepairAssignees = !page && !actor.isAgent && ['owner','manager'].includes(actor.role) &&
+  (hasAction(actor,reportLockFailure) || hasAction(actor,'task.assign'))
+  ? data.properties.filter(p=>permitsProperty(actor,p.id)).map(p=>({
+   propertyId:p.id,choices:data.members.filter(m=>canRepairLock(m,p.id)).map((m):[string,string]=>[m.id,m.name]),
+  })) : []
  data.rateObservations=[]
  const gaps=includeGapRecommendations&&'promotions' in full&&full.promotions?await gapRecommendations(env.DB,actor,data,full.direct.homes,full.direct.stays,full.promotions.policies):undefined
- const state={...data,...full,gapRecommendations:gaps,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env)}
+ const state={...data,...full,gapRecommendations:gaps,lockRepairAssignees,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env)}
  await assertLive(env.DB,actor);return projectState(state,actor)
 }
 /** A completed turnover's cover photo, or any photo by id: owners and managers, the turnover's cleaner once it is done, a task's assignee or reporter. */

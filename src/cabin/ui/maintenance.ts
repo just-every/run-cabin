@@ -2,12 +2,18 @@ import { workOrderPanel } from '../work-orders/ui'
 import { h, heading, panel, form, hidden, empty, propertyName, memberName, manager } from './shared'
 import { chip, photos, noticeLine, choose, photoInput, address, atHome } from './ops'
 import { homeSettings } from '../homes'
+import { isLockRepair } from '../locks/backup'
+import { hasAction } from '../permissions/policy'
+import type { State, Task } from '../model'
 // Broken things become tasks with photos, assigned to a person and closed with
 // what was done. Open blocking tasks keep a home off the ready list.
 const people = (s: any) => s.members.filter((m: any) => m.active).map((m: any) => [m.id, `${m.name} (${m.role})`] as [string, string])
-function card(s: any, t: any) {
+function card(s: State, t: Task) {
   const mine = s.actor.memberId && t.assigneeId === s.actor.memberId, open = t.status === 'open'
-  const assign = open && !t.work?.accepted && manager(s) ? form('task.assign', 'maintenance', hidden('id', t.id) + hidden('revision', t.revision) + choose('assigneeId', t.assigneeId ? 'Reassign to' : 'Assign to', people(s), t.assigneeId, 'Choose…', 'required') + `<label class="check"><input type="checkbox" name="blocking" value="on"${t.blocking ? ' checked' : ''}> Blocks the next arrival</label>`, t.assigneeId ? 'Save and email' : 'Assign and email', 'class="inline"') : ''
+  const lockRepair = isLockRepair(s,t)
+  const assignees = lockRepair ? s.lockRepairAssignees.find(row=>row.propertyId===t.propertyId)?.choices ?? [] : people(s)
+  const blocking = lockRepair ? '' : `<label class="check"><input type="checkbox" name="blocking" value="on"${t.blocking ? ' checked' : ''}> Blocks the next arrival</label>`
+  const assign = open && !t.work?.accepted && manager(s) && hasAction(s.actor,'task.assign') ? form('task.assign', 'maintenance', hidden('id', t.id) + hidden('revision', t.revision) + choose('assigneeId', t.assigneeId ? 'Reassign to' : 'Assign to', assignees, t.assigneeId, 'Choose…', 'required') + blocking, t.assigneeId ? 'Save and email' : 'Assign and email', 'class="inline"') : ''
   return `<article class="record task" id="task-${h(t.id)}"><div class="record-title"><h3>${h(t.title)}</h3>${open ? chip(t.blocking ? 'Open · blocks arrival' : 'Open', t.blocking ? 'bad' : 'wait') : chip('Closed', 'good')}</div>
   <p><strong>${h(propertyName(s, t.propertyId))}</strong> · ${address(s, t.propertyId)}</p>
   <p class="muted">Reported by ${h(t.raisedByName)} · ${h(atHome(s, t.propertyId, t.raisedAt))}${t.turnoverId ? ' · from a turnover' : ''}</p>

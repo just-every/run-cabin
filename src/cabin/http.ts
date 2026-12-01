@@ -1,5 +1,7 @@
 import { answerQuestion } from './questions/read'
 import { readPageData } from './pages'
+import { backupEntryCommand } from './readiness/backup'
+import { approveBackupEntry, lockReadinessAction, reportLockFailure } from './locks/backup'
 import { reportSharingState,downloadReportArtifact } from './reports/sharing'
 import { rentalOwnerResponse } from './permissions/rental-owner'
 import { ownerAction } from './owners/actions'
@@ -91,7 +93,7 @@ async function execute(request:Request,env:Bindings,who:Actor,name:string,input:
  if(name==='reservationApi.issue'||name==='reservationApi.revoke')return reservationApiCredentialCommand(env.DB,who,name,input)
  if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
  if(name.startsWith('import.'))return importHistory(env.DB,who,name,input,()=>importCommand(env.DB,who,name,input))
- const result=name.startsWith('qbo.')?await qboCommand(env,who,name,input):name.startsWith('quote.')?await staffQuoteCommand(env,who,name,input):name.startsWith('channelAgent.')?await channelAgentCommand(env,who,name,input):name.startsWith('promotion.')?await promotionCommand(env,who,name,input):name.startsWith('restore.')?await restoreCommand(env,who,name,input):name==='provider.sharing'?await sharingCommand(env,who,input):name.startsWith('tax.')?await taxCommand(env,who,name,input):name==='recovery.wording'||name==='recovery.ai.test'?await recoveryWording(env,who,name,input):name==='books.export.prepare'?await quickBooksCommand(env,who,input):name.startsWith('books.')?await booksCommand(env,who,name,input):name.startsWith('payout.')?await financeImport(env,who,name,input):name==='statement.deliver'?await resendStatement(env,who,input):name.startsWith('direct.')?await directCommand(env,who,name,input):name.startsWith('channel.')?await channelCommand(env,who,name,input):name.startsWith('message.')||name.startsWith('inbox.')||name.startsWith('thread.')?await inboxCommand(env,who,name,input):await command(env.DB,who,name,input)
+ const result=name.startsWith('qbo.')?await qboCommand(env,who,name,input):name.startsWith('quote.')?await staffQuoteCommand(env,who,name,input):name.startsWith('channelAgent.')?await channelAgentCommand(env,who,name,input):name.startsWith('promotion.')?await promotionCommand(env,who,name,input):name.startsWith('restore.')?await restoreCommand(env,who,name,input):name==='provider.sharing'?await sharingCommand(env,who,input):name.startsWith('tax.')?await taxCommand(env,who,name,input):name==='recovery.wording'||name==='recovery.ai.test'?await recoveryWording(env,who,name,input):name==='books.export.prepare'?await quickBooksCommand(env,who,input):name.startsWith('books.')?await booksCommand(env,who,name,input):name.startsWith('payout.')?await financeImport(env,who,name,input):name==='statement.deliver'?await resendStatement(env,who,input):name.startsWith('direct.')?await directCommand(env,who,name,input):name.startsWith('channel.')?await channelCommand(env,who,name,input):name.startsWith('message.')||name.startsWith('inbox.')||name.startsWith('thread.')?await inboxCommand(env,who,name,input):lockReadinessAction(name)?await backupEntryCommand(env,who,name,input):await command(env.DB,who,name,input)
  if(name==='privacy.review'||name==='privacy.hold.read'||name.startsWith('direct.chargeback.'))return result
  await settle(env);return result
 }
@@ -122,6 +124,8 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='restore.review')return 'Restored records reviewed. Reconnect each provider separately; historical effects stay retired.'
  if(name==='restore.booking')return 'Reservation service restarted with fresh access. Historical payment operations stay in Stripe.'
  if(name==='provider.sharing')return result.enabled?'Provider sharing reconnected after your review.':'Provider sharing disconnected. New provider requests are stopped.'
+ if(name===reportLockFailure)return 'Lock failure recorded. Follow the assigned repair and approve backup entry for this stay below.'
+ if(name===approveBackupEntry)return 'Backup entry approved for this stay.'
  if(name.startsWith('readiness.'))return 'Readiness evidence saved. Review the current arrival status below.'
  if(name==='issue.resolveFeedback')return 'Post-stay resolution recorded.'
  if(name.startsWith('issue.'))return 'Guest issue updated. Review its assigned host, field evidence and guest follow-up below.'
@@ -275,7 +279,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
  if(path.startsWith('/stay-feedback/'))return stayFeedbackResponse(request,runtimeBindings(original))
  if(path==='/inbound/sms')return smsResponse(request,runtimeBindings(original))
  if(!path.startsWith('/api/cabin/')&&path!=='/app'&&!path.startsWith('/app/'))return null
- const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',returnParams=new URLSearchParams(returnQuery),thread=returnParams.get('thread')??url.searchParams.get('thread');let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,chargebackForm:ChargebackForm|undefined,workpaperForm:WorkpaperForm|undefined
+ const env=runtimeBindings(original),isAgent=path.startsWith('/api/cabin/agent/'),[returnPath,returnQuery='']=(url.searchParams.get('returnTo')??'').split('?'),back=pages.has(returnPath)?returnPath:'/app',returnParams=new URLSearchParams(returnQuery),thread=returnParams.get('thread')??url.searchParams.get('thread');const from=back==='/app/readiness'?returnParams.get('from'):null;let who:Actor|undefined,questionInput:Record<string,unknown>|undefined,chargebackForm:ChargebackForm|undefined,workpaperForm:WorkpaperForm|undefined
  try{
   need(url.origin===env.AUTH_ORIGIN&&(!request.headers.has('host')||request.headers.get('host')===url.host),'Wrong application origin',403)
   need(request.method==='GET'||request.method==='POST','Method not allowed',405)
@@ -381,7 +385,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
     returnParams.set('done',name)
     return new Response(null,{status:303,headers:{...headers,location:back+'?'+returnParams}})
    }
-   const state=await snapshot(env,who,undefined,back==='/app/direct');return renderCabinApp(env,state,back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),reservationApiToken:name==='reservationApi.issue'?(result as {token:string}).token:undefined,result,thread})
+   const state=await snapshot(env,who,undefined,back==='/app/direct');return renderCabinApp(env,state,back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),reservationApiToken:name==='reservationApi.issue'?(result as {token:string}).token:undefined,result,thread,from})
   }else if(path==='/api/cabin/command'||path==='/api/cabin/agent/command'){
    const body=await inputBody(request);need(typeof body.name==='string'&&body.input&&typeof body.input==='object'&&!Array.isArray(body.input),'Provide a command name and input object')
    const result=await execute(request,env,who,body.name,body.input as Record<string,unknown>)
@@ -398,7 +402,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    if(back===workpaperPage)return await renderWorkpapers(env,who,returnParams,message,status===400?workpaperForm:undefined)
    const reservation=returnParams.get('reservation')
    if(back==='/app/direct'&&reservation)return await reservationPayments(env,who,reservation,{error:message,status:chargebackForm?status:undefined,chargebackForm:status===400||status===409?chargebackForm:undefined})
-   return await renderCabinApp(env,await snapshot(env,who,undefined,back==='/app/direct'),back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread})}catch{/* Revocation cannot fall back to a stale page. */}}
+   return await renderCabinApp(env,await snapshot(env,who,undefined,back==='/app/direct'),back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,error:message,thread,from})}catch{/* Revocation cannot fall back to a stale page. */}}
   if(pages.has(path)&&status===401)return new Response(null,{status:303,headers:{...headers,location:'/signin?returnTo='+encodeURIComponent(path==='/app/listing-reviews'?path+url.search:path)}})
   return json({error:message},status)
  }

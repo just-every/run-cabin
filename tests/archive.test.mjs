@@ -28,6 +28,19 @@ async function checkout(root) {
   for (const name of ['package.json','pnpm-lock.yaml','OPERATIONS.json','RUN-LOCALLY.md','ACCEPTANCE.md','SEED-COMMAND-CONTRACT.md','OPERATIONS.md','.node-version','wrangler.jsonc','deploy.json','rer-setup.json','scripts','src','migrations']) await cp(name, join(root,name), { recursive: true })
   await symlink(resolve('node_modules'), join(root,'node_modules'), 'dir')
 }
+async function approveArchiveBackup(h,property,assignee) {
+  const zone='America/New_York',start=homeDay(3,zone),end=homeDay(6,zone)
+  const {bookingId}=await h.cmd('reservation.request',{propertyId:property.id,channel:'airbnb',start,end,guestName:'Archive guest',guestEmail:'archive-guest@stay.example'})
+  const {revision}= (await h.state()).bookings.find(b=>b.id===bookingId)
+  const input={bookingId,revision}
+  const failure=await h.cmd('readiness.lock.report',{...input,assigneeId:assignee.id,note:'Keypad did not respond'})
+  const instructions='Meet the host beside the blue garden shed.'
+  await h.cmd('readiness.lock.approve',{...input,failureRevision:failure.revision,window:JSON.stringify([start,end,'16:00','10:00',zone]),instructions})
+  const stored=JSON.parse((await h.db.prepare("SELECT data FROM cb_records WHERE kind='lockFailures' AND id=?").bind(failure.id).first()).data)
+  const {bodySealed,...approval}=stored.approval
+  assert.ok(bodySealed)
+  return {record:{...stored,approval:{...approval,retired:true}},bodySealed,instructions}
+}
 test('DATA-001: archived review rows from before private feedback still validate unchanged', () => {
   const legacy = { kind: 'scheduled', id: 'legacy-review', revision: '1', data: JSON.stringify({
     id: 'legacy-review', revision: '1', rule: 'review', status: 'sent', content: 'Thank you for staying.'
@@ -59,6 +72,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(packet.value.dueAt,'2026-01-14T18:45:00.000Z')
     assert.equal(packet.value.packet.turnovers[0].photos[0].base64,(await readFile('tests/fixtures/checklist.png')).toString('base64'))
     const proof=await populateArchive(h,p,cleaner)
+    const backup=await approveArchiveBackup(h,p,cleaner)
     const payment=await h.cmd('tax.workpaper.payment',{legalEntity:'Archive host',payeeName:'Private workpaper contractor',
       payeeReference:'PRIVATE-WORKPAPER-VENDOR',reference:'PRIVATE-WORKPAPER-EVIDENCE',paidOn:'2025-12-30',amount:'42.50',confirm:'yes'})
     await h.cmd('tax.workpaper.review',{year:'2025',sourceId:payment.id,classification:'compensation'})
@@ -121,6 +135,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.doesNotMatch(bytes,/Private workpaper contractor|PRIVATE-WORKPAPER-VENDOR|PRIVATE-WORKPAPER-EVIDENCE/)
     const manifest=JSON.parse(bytes.split('\n',1)[0])
     for(const table of ['cb_1099_payments','cb_1099_reviews','cb_1099_exports'])assert.ok(manifest.excludedTables.includes(table),table)
+    assert.ok(!bytes.includes(backup.instructions)&&!bytes.includes(backup.bodySealed),'backup instructions stay installation-local')
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
     let outbound=0
@@ -155,6 +170,9 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(restoredMessage.status, 'sent')
     assert.equal(restoredMessage.feedbackLinkIssued, undefined)
     assert.equal((await h.send(feedbackUrl.pathname)).status, 404)
+    const restoredBackup=await h.db.prepare("SELECT data FROM cb_records WHERE kind='lockFailures' AND id=?").bind(backup.record.id).first()
+    assert.ok(restoredBackup,'restored database retains the lock failure')
+    assert.deepEqual(JSON.parse(restoredBackup.data),backup.record)
     const calendar=await checkRestored(h,signed,proof)
     assert.equal(outbound,0)
     const sharing=(await h.accessState(signed)).sharing.find(p=>p.id==='calendars')

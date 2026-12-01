@@ -27,7 +27,10 @@ export async function fenceSending(c:Context,s:ErasureScope){
  const tax=(await c.db.prepare("SELECT d.data,r.property_id FROM cb_tax_deliveries d JOIN cb_tax_reports r ON r.id=d.report_id WHERE d.status='sending'").all<any>()).results
  need(!tax.some(r=>s.properties.has(r.property_id)||s.values.some(v=>r.data.toLowerCase().includes(v.toLowerCase()))),'A scoped tax packet is in flight. Wait for its result before erasing.',409)
 }
-export function scrubOperational(c:Context,s:ErasureScope){
+export function scrubOperational(c:Context,s:ErasureScope,operatorId?:string){
+ for(const failure of c.data.lockFailures)if(failure.approval&&(inScope(s,failure)||operatorId&&failure.approval.by===operatorId)){
+  delete failure.approval;failure.revision=newId()
+ }
  for(const kind of kinds)for(const row of c.data[kind] as any[]){
   // Signed bytes remain exact legal evidence. Scoped guest copies have already
   // moved into isolated holds; property copies are deleted in the same batch.

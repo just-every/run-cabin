@@ -44,6 +44,7 @@ The first command creates a fresh Cabin with its own Worker and database. Use th
 | Team members and their access | Agent tokens |
 | Calendar reviews and bookings | Private configuration |
 | Turnover jobs, checklists and photos | Provider credentials and private guest links |
+| Lock failure reports, repair history and backup approval metadata | Private backup entry instructions |
 | Guest conversations, signed documents, ledger and approved statements | Old queued sends, charges and active access |
 | Move-in journals and their source files | |
 
@@ -59,6 +60,8 @@ rer dev
 ```
 
 At setup, use the original installation owner's email. Then enter your private configuration again and sign in. Cabin refuses a damaged archive, and refuses to restore over an installation that already has data.
+
+After restarting a reviewed reservation with an open lock repair, approve fresh backup entry instructions from Readiness before sharing them with the guest.
 
 ## Erase a home
 

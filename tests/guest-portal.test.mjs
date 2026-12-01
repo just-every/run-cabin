@@ -198,6 +198,128 @@ async function portalHome(h,n=1){
 }
 const portalLink=async(h,id)=>(await h.accessState()).guestPortalLinks.find(l=>l.bookingId===id)
 
+test('OPS-005: Readiness assigns one failed-lock repair and shares approved backup entry only with the eligible guest',async()=>{
+ const h=await harness()
+ try{
+  const home=await portalHome(h),other=await portalHome(h,2),repair=await h.person('LockRepair')
+  const actions=['operations:read','readiness.lock.report','readiness.lock.approve']
+  const manager=await h.cmd('member.save',{name:'Lock Manager',email:'lock-manager@stay.example',pmsRole:'manager',propertyIds:[home.id],actions,active:true})
+  const ineligible=await h.cmd('member.save',{name:'Read-only vendor',email:'read-only-vendor@stay.example',pmsRole:'maintenance',propertyIds:[home.id],actions:['operations:read','work.complete'],active:true})
+  await h.cmd('member.invite',{id:manager.id})
+  const staff=await h.signIn(manager.email)
+  await h.cmd('direct.configure',{...direct,propertyId:home.id,identityMode:'all',identityReviewerId:manager.id,identityBlockAccess:true,identityBeforeConfirmation:false,identityRetentionDays:30})
+  await h.cmd('direct.agreement.template',{propertyId:home.id,agreementTitle:'Backup entry test terms',agreementState:'ME',agreement:'Test rental terms.',agreementRequired:true,agreementBlockAccess:true})
+  const stay=await h.cmd('reservation.create',{propertyId:home.id,method:'channel',channel:'airbnb',sourceId:'backup-entry-test',guestName:'Backup Guest',guestEmail:'backup-guest@stay.example',start:day(3),end:day(6),rentCents:50000,policyName:'Flexible',retainedBps:0,noShowBps:0})
+  const otherStay=await h.cmd('reservation.request',{propertyId:other.id,channel:'airbnb',start:day(3),end:day(6),guestName:'Other Guest',guestEmail:'other-lock-guest@stay.example'})
+  const path='/stay/'+(await portalLink(h,stay.id)).token,otherPath='/stay/'+(await portalLink(h,otherStay.bookingId)).token
+  const guest=await h.verifyGuest(path),otherGuest=await h.verifyGuest(otherPath)
+  const boardPath='/app/readiness?from='+day(3)
+  const board=async()=>(await h.send(boardPath,undefined,staff)).text
+  const decode=value=>value.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')
+  async function readinessForm(name){
+   const found=[...(await board()).matchAll(/<form method="post" action="([^"]+)"[^>]*>([\s\S]*?)<\/form>/g)]
+    .find(match=>decode(match[1]).startsWith('/app/action?name='+name+'&'))
+   assert.ok(found,'Readiness renders '+name)
+   const fields=Object.fromEntries([...found[2].matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map(([,key,value])=>[key,decode(value)]))
+   return {action:decode(found[1]),fields,html:found[2]}
+  }
+  async function submit(action,fields){
+   const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:staff,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields),redirect:'manual'})
+   assert.equal(response.status,200)
+   return response.text()
+  }
+  const reportName='readiness.lock.report',approveName='readiness.lock.approve',report=await readinessForm(reportName)
+  assert.ok(report.html.includes(`value="${repair.id}">LockRepair</option>`))
+  assert.ok(!report.html.includes(ineligible.id),'the picker omits a member without permission to accept the repair')
+  const observation={...report.fields,assigneeId:repair.id,note:'Test keypad does not respond to a physical check'}
+  await h.cmd(reportName,observation,repair.cookie,403)
+  await h.cmd(reportName,{...observation,assigneeId:ineligible.id},staff,400)
+  const otherBooking=(await h.state()).bookings.find(b=>b.id===otherStay.bookingId)
+  await h.cmd(reportName,{...observation,bookingId:otherBooking.id,revision:otherBooking.revision},staff,404)
+  const reported=await submit(report.action,observation)
+  assert.match(reported,/Entry lock reported failed/)
+  assert.match(reported,/Repair failed entry lock[\s\S]*?Assigned to LockRepair/)
+  const replay=await h.cmd(reportName,observation,staff)
+  const state=await h.state()
+  const repairs=state.tasks.filter(t=>t.title==='Repair failed entry lock')
+  assert.equal(repairs.length,1)
+  assert.equal(repairs[0].id,replay.taskId)
+  assert.equal(repairs[0].blocking,true)
+  assert.equal(repairs[0].status,'open')
+  assert.equal(repairs[0].assigneeId,repair.id)
+  assert.equal(state.notices.filter(n=>n.recordId===replay.taskId).length,1)
+  await h.cmd('task.assign',{id:replay.taskId,revision:repairs[0].revision,assigneeId:ineligible.id,blocking:false},h.owner,400)
+  const reassigned=await h.cmd('task.assign',{id:replay.taskId,revision:repairs[0].revision,assigneeId:repair.id,blocking:false})
+  assert.equal(reassigned.blocking,true)
+  assert.equal((await h.send(path+'/api',undefined,guest)).value.backupEntry,null)
+
+  const approval=await readinessForm(approveName),instructions='Use the <blue> side entrance. Your host will meet you there.'
+  const approved=await submit(approval.action,{...approval.fields,instructions})
+  assert.match(approved,/Backup entry approved/)
+  assert.ok(!approved.includes('blue'))
+  await h.cmd(approveName,{...approval.fields,instructions:'Stale replacement'},staff,409)
+  const verifyHidden=async()=>{
+   const page=await h.send(path,undefined,guest),api=await h.send(path+'/api',undefined,guest)
+   assert.doesNotMatch(page.text,/blue.*side entrance/)
+   assert.equal(api.value.backupEntry,null)
+  }
+  await verifyHidden()
+
+  const agreement=(await h.accessState()).rentalAgreements.find(a=>a.bookingId===stay.id),document=agreement.documents.at(-1)
+  assert.equal((await h.send(path+'/agreement',{version:document.id,sha256:document.sha256,name:stay.guestName,email:'backup-guest@stay.example',consent:'yes'},guest)).status,303)
+  await verifyHidden()
+  assert.equal((await h.mf.dispatchFetch(h.origin+path+'/verification/manual',{method:'POST',headers:{origin:h.origin,cookie:guest,'content-type':'application/x-www-form-urlencoded'},body:'consent=yes',redirect:'manual'})).status,200)
+  const review=(await h.accessState()).verifications.find(v=>v.bookingId===stay.id)
+  await h.cmd('direct.verification.decide',{id:review.id,revision:review.revision,outcome:'approved',method:'Test human check',reference:'backup-entry-test',reason:'Guest matched the booking identity'})
+  await verifyHidden()
+  await h.cmd('payout.import',{source:'airbnb',propertyId:home.id,csv:'Type,Confirmation code,Date,Currency,Gross earnings,Host service fee,Amount\nReservation,backup-entry-test,'+day(4)+',USD,500.00,15.00,485.00\n'})
+
+  const page=await h.send(path,undefined,guest),api=await h.send(path+'/api',undefined,guest)
+  assert.match(page.text,/<h2>Backup entry<\/h2>[\s\S]*?Use the &lt;blue&gt; side entrance\./)
+  assert.doesNotMatch(page.text,/class="code"/)
+  assert.equal(api.value.access,null)
+  assert.deepEqual(api.value.backupEntry,{instructions,validFrom:day(3)+'T16:00',validUntil:day(6)+'T10:00'})
+  assert.equal(api.headers.get('cache-control'),'no-store')
+  assert.doesNotMatch((await h.send(path)).text,/blue.*side entrance/)
+  assert.equal((await h.send(path+'/api',undefined,otherGuest)).status,401)
+  assert.equal((await h.send(otherPath+'/api',undefined,otherGuest)).value.backupEntry,null)
+  assert.doesNotMatch((await h.send('/api/cabin/state',undefined,staff)).text,/blue.*side entrance|bodySealed/)
+  assert.doesNotMatch((await h.send('/api/cabin/activity.jsonl',undefined,h.owner)).text,/blue.*side entrance/)
+
+  const accepted=await h.cmd('work.accept',{id:replay.taskId,revision:reassigned.revision},repair.cookie)
+  const photo=(await readFile('tests/fixtures/checklist.png')).toString('base64')
+  const closed=await h.cmd('work.complete',{id:accepted.id,revision:accepted.revision,checks:accepted.work.checklist,note:'Keypad replaced and tested',photo,mimeType:'image/png'},repair.cookie)
+  assert.equal(closed.status,'closed')
+  await verifyHidden()
+  assert.ok((await h.send(path+'/api',undefined,guest)).value.access,'the repaired lock returns to ordinary access')
+  assert.equal((await h.cmd(reportName,observation,staff)).taskId,closed.id,'a stale report cannot create a new repair after closure')
+
+  const next=await readinessForm(reportName)
+  assert.equal(next.fields.previousTaskId,closed.id)
+  const nextReport={...next.fields,assigneeId:repair.id,note:'The replacement keypad failed again'}
+  const repeated=await h.cmd(reportName,nextReport,staff)
+  assert.notEqual(repeated.taskId,closed.id)
+  assert.equal((await h.cmd(reportName,nextReport,staff)).taskId,repeated.taskId)
+  assert.equal((await h.state()).tasks.filter(t=>t.title==='Repair failed entry lock'&&t.status==='open').length,1)
+  await verifyHidden()
+  const renewed=await readinessForm(approveName)
+  await submit(renewed.action,{...renewed.fields,instructions})
+  assert.equal((await h.send(path+'/api',undefined,guest)).value.backupEntry.instructions,instructions)
+
+  const booking=(await h.state()).bookings.find(b=>b.id===stay.id)
+  await h.cmd('reservation.cancel',{id:stay.id,revision:booking.revision})
+  for(const door of [path,path+'/api']){
+   const withdrawn=await h.send(door,undefined,guest)
+   assert.equal(withdrawn.status,404)
+   assert.doesNotMatch(withdrawn.text,/blue.*side entrance/)
+  }
+  const retired=JSON.parse((await h.db.prepare("SELECT data FROM cb_records WHERE kind='lockFailures' AND id=?").bind(replay.id).first()).data)
+  assert.equal(retired.approval.retired,true)
+  assert.equal(retired.approval.bodySealed,undefined)
+  assert.deepEqual(retired.previousTaskIds,[closed.id])
+ }finally{await h.close()}
+})
+
 test('GUEST-002: browser-bound one-use email proof fences HTML, JSON and writes, rate limits guessing and ends sessions on every reservation authority change',async()=>{
  const h=await harness()
  try{

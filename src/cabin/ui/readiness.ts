@@ -1,4 +1,6 @@
 import { readinessEvidence } from '../readiness/ui'
+import { backupEntryPanel } from '../readiness/backup-ui'
+import { lockFailure } from '../locks/backup'
 import { h, heading, empty, memberName } from './shared'
 import { chip, codeLine, lockNote, windowText, photos, checkedOut } from './ops'
 import { portfolio } from '../readiness'
@@ -21,14 +23,15 @@ export function readiness(s: any, from?: string | null) {
   const days = Array.from({ length: 8 }, (_, i) => addDay(today, i)).map(d => `<a href="/app/readiness?from=${d}" ${d === day ? 'aria-current="page"' : ''}>${h(dayName(d, today))}</a>`).join('')
   const cards = r.homes.map(x => {
     const [text, tone] = STATE[x.state], a = x.arrival, t = x.turnover, done = t?.status === 'completed'
+    const failedLock = a && lockFailure(s, a).task?.status === 'open'
     const list = done ? t!.completion?.photos ?? [{ id: t!.completion?.photoId }] : []
     return `<article class="home-ready ${x.state}"><div class="record-title"><h3>${h(x.property.name)}</h3>${chip(text, tone)}</div>
     <dl class="facts"><dt>Next arrival</dt><dd>${a ? `${h(guestOf(a))} · <span class="ch ch-${a.channel === 'booking.com' ? 'booking' : h(a.channel)}">${h(channelName(a.channel))}</span> · ${h(when(`${a.start.slice(0, 10)}T${a.arrivalTime ?? homeSettings(s, x.property.id).checkInTime}`))}` : 'None booked'}</dd>
     <dt>Turnover</dt><dd>${t ? `<a href="/app/turnovers#turnover-${h(t.id)}">${h(done ? 'Done' : t.status === 'unassigned' ? 'No cleaner yet' : 'Scheduled')}</a>${t.cleanerId ? ` · ${h(memberName(s, t.cleanerId))}` : ''} · ${h(windowText(t))}${t.checkedOut ? `<br><span class="checked-out">${h(checkedOut(s, t))}</span>` : ''}` : '—'}</dd>
     <dt>Photos</dt><dd>${t ? `${done ? list.length : 0} / ${h(t.photosRequired ?? 1)}` : '—'}</dd></dl>
-    ${x.guestCode ? `<div class="doors">${codeLine(s, x.guestCode, 'Door code')}</div>${lockNote(s, x.guestCode)}` : ''}
+    ${failedLock ? '<p>Entry lock reported failed</p>' : x.guestCode ? `<div class="doors">${codeLine(s, x.guestCode, 'Door code')}</div>${lockNote(s, x.guestCode)}` : ''}
     ${x.reasons.length ? `<ul class="reasons">${x.reasons.map(reason => `<li>${h(reason)}</li>`).join('')}</ul>` : ''}
-    ${readinessEvidence(s,x)}${photos(list.slice(0, 4), `${x.property.name} ready photo`)}${list.length > 4 ? `<p class="muted"><a href="/app/turnovers#turnover-${h(t!.id)}">All ${list.length} photos</a></p>` : ''}</article>`
+    ${a ? backupEntryPanel(s,a,day) : ''}${readinessEvidence(s,x)}${photos(list.slice(0, 4), `${x.property.name} ready photo`)}${list.length > 4 ? `<p class="muted"><a href="/app/turnovers#turnover-${h(t!.id)}">All ${list.length} photos</a></p>` : ''}</article>`
   }).join('')
   return heading('Readiness', title, notReady.length ? `Not ready: ${notReady.join(', ')}. Readiness requires completed cleaning, resolved maintenance, attested supplies and access, and inspector acceptance. Every exception records its guest impact.` : 'Readiness requires completed cleaning, resolved maintenance, attested supplies and access, and inspector acceptance. Every exception records its guest impact.')
     + `<nav class="days" aria-label="Choose a day">${days}<form class="pick-day" method="get" action="/app/readiness"><label><span class="muted">Any day</span><input type="date" name="from" value="${h(day)}" required></label><button type="submit" class="quiet">Show</button></form></nav>` + departures(s, day) + declinedRequests(s, day) + (cards ? `<div class="ready-grid">${cards}</div>` : empty('Add homes and stays to see readiness.'))

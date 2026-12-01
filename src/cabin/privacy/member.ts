@@ -12,7 +12,7 @@ export async function eraseMember(c:Context,s:ErasureScope,p:Record<string,unkno
  owner(c.actor);const member=c.data.members.find(m=>m.id===s.id)!,retained=await retainedRecords(c,s,p)
  const operator=await c.db.prepare('SELECT id,role FROM oa_operators WHERE email=? COLLATE NOCASE').bind(member.email).first<{id:string;role:string}>()
  need(!operator||operator.id!==c.actor.id&&operator.role!=='owner','The installation owner identity cannot be erased through a team grant',409)
- await fenceSending(c,s);await fenceContacts(c,s);await eraseAttachments(c,s);await eraseSources(c,s);scrubOperational(c,s)
+ await fenceSending(c,s);await fenceContacts(c,s);await eraseAttachments(c,s);await eraseSources(c,s);scrubOperational(c,s,operator?.id)
  for(const t of c.data.turnovers){if(t.cleanerId===s.id){t.cleanerId=null;t.notified=null;if(t.status==='approved')t.status='unassigned';t.revision=newId()}if(t.dispatch)t.dispatch.offers=t.dispatch.offers.filter(o=>o.memberId!==s.id)}
  for(const t of c.data.tasks){if(t.assigneeId===s.id){t.assigneeId=null;t.notified=null;t.revision=newId()}if(t.work?.inspectorId===s.id){t.work.inspectorId=null as any;t.revision=newId()}}
  for(const h of c.data.homeSettings){if(h.cleanerId===s.id)h.cleanerId=null;if(h.maintenanceId===s.id)h.maintenanceId=null;if(h.dispatch){h.dispatch.approvedCleanerIds=h.dispatch.approvedCleanerIds.filter(id=>id!==s.id);h.dispatch.driveTimes=h.dispatch.driveTimes.filter(v=>v.from!==s.id)}}
