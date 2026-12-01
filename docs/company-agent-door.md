@@ -112,8 +112,7 @@ executes its class witnesses under autonomous and held policies, and checks
 metadata drift, escaping and private-data omission. `tests/agent-docs-browser.mjs`
 checks keyboard navigation and schema disclosure at desktop width and records
 the same document at desktop and phone widths. Both run in push Verify.
-Acceptance points 3–5 across the wider rental surface remain incomplete; this
-page does not expand the three existing owner-only draft preparations.
+Acceptance points 3–5 across the wider rental surface remain incomplete.
 
 The push journey in `tests/agent-sponsor-admission.test.mjs`, “Native sponsor
 offboarding and configured admission exclusions fence fresh Business agents

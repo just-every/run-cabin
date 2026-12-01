@@ -1,5 +1,6 @@
 import type { Actor } from '../model'
 import { sensitiveTextRedactor } from '../connections/redaction'
+import { hasAction } from './policy'
 
 type Row = Record<string, any>
 type Scope = { propertyIds: string[]; actions: string[]; revision: number; pmsRole: string }
@@ -105,7 +106,8 @@ export function projectState<T>(state: T, actor: Actor): T {
     if (['statements', 'statementSchedules', 'financialAllocations', 'sharedCosts', 'workExpenses', 'payouts', 'deliveries', 'postings', 'ledgerSettings'].includes(key)) visible &&= finance
     if (['rentalAgreements', 'verifications'].includes(key)) visible &&= identity
     if (['guests', 'guestPolicies', 'guestOffers', 'staffQuotes'].includes(key)) visible &&= guest
-    result[key] = select(source[key], visible, key==='quoteDrafts'||key==='staffQuotes')
+    const guestQuote = key==='quoteDrafts'||key==='staffQuotes'&&(hasAction(actor,'quote.issue')||hasAction(actor,'quote.revise'))
+    result[key] = select(source[key], visible, guestQuote)
   }
   if ('members' in source) result.members = rows(source.members).filter(row => row.id === actor.memberId || has('operations','inbox','reports') && row.active && row.scope?.propertyIds.some((id:string)=>id==='*'||permitted.has('*')||permitted.has(id))).map(row => row.id===actor.memberId?structuredClone(row):{id:row.id,name:row.name,role:row.role,active:row.active})
   if ('cleanerProfiles' in source) result.cleanerProfiles = rows(source.cleanerProfiles).filter(row => row.id === actor.memberId).map(row => clean(row))

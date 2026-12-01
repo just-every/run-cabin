@@ -31,7 +31,7 @@ test('BASE-AGENT-002: Reservations and MCP prepare the same quote and require fr
   const home=await h.cmd('direct.configure',{...config,revision:initial.direct.homes[0].revision})
   const input={propertyId:property.id,start:quoteDay(15),end:quoteDay(18),guests:3}
   const member=await h.cmd('member.save',{name:'Synthetic reservations staff',email:'reservations@stay.example',pmsRole:'reservation',
-   propertyIds:[property.id],actions:['reservations:read','quote.prepare','quote.issue'],active:true})
+   propertyIds:[property.id],actions:['reservations:read','quote.issue'],active:true})
   await h.cmd('member.invite',{id:member.id})
   const staffCookie=await h.signIn(member.email)
   const [name,value]=staffCookie.split('=')
@@ -116,6 +116,15 @@ test('BASE-AGENT-002: Reservations and MCP prepare the same quote and require fr
   assert.equal(saved.holdBookingId,undefined)
   assert.ok(!(await h.state()).quoteDrafts.some(d=>d.id===agent.id))
   await h.cmd('quote.issue',{draftId:agent.id,revision:agent.revision},h.owner,409)
+  await h.cmd('member.save',{id:member.id,revision:member.revision,name:member.name,email:member.email,pmsRole:'reservation',
+   propertyIds:[property.id],actions:['reservations:read'],active:true})
+  const readOnly=await h.state(staffCookie)
+  assert.equal(readOnly.staffQuotes[0].versions[0].price,undefined)
+  assert.ok(readOnly.quoteDrafts.some(d=>d.id===native.id))
+  const reservations=await h.send('/app/reservations',undefined,staffCookie)
+  assert.equal(reservations.status,200)
+  assert.match(reservations.text,/Synthetic guest/)
+  assert.doesNotMatch(reservations.text,/\$616\.00/)
  }finally{await browser?.close();await h.close()}
 })
 

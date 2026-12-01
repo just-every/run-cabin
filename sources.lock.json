@@ -192,7 +192,7 @@
       "executable": false
     },
     "docs/company-agent-door.md": {
-      "sha256": "27234860007b269098ad3283ed753ee1a5c975810d8d089c986ddf1b126a1eec",
+      "sha256": "17c7ea0870d6b72fbeea1a6d7b53c438ec14fdf0397cce31e556ea085e371b86",
       "executable": false
     },
     "docs/contract/AGENT-007-rubric.md": {
@@ -2988,7 +2988,7 @@
       "executable": false
     },
     "src/cabin/permissions/projection.ts": {
-      "sha256": "a8f291d5e6d8d3fce20bc787eee7692d64e34189a9a36cacc9d2bf18c7cb30d4",
+      "sha256": "1298e6c4aeacba187c241818f13adfb70f6b21f35b2b2c92f869f4de99b02fa8",
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
@@ -3364,7 +3364,7 @@
       "executable": false
     },
     "src/cabin/reservations/quotes-ui.ts": {
-      "sha256": "8932ab128c953c0e424d5c573ea6bf54bb0a74175342509c9003389f21f53154",
+      "sha256": "49615133d38f34a6d7c670576589a25d8f803ecf4ceff6ae00425a2905d42aea",
       "executable": false
     },
     "src/cabin/reservations/quotes.ts": {
@@ -6540,7 +6540,7 @@
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
-      "sha256": "1ea9bb70156053def3e4025839f0db8ae0b1511e3be7118df58de5ed90752e96",
+      "sha256": "fe899fe4927441e8b06e108390e371b8e536c7178477802e353d3cc001047fac",
       "executable": false
     },
     "tests/quotes-support.mjs": {
