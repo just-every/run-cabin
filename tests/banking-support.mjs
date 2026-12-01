@@ -70,3 +70,36 @@ export async function bankingJourney({act,screens}={}){
   return {account,second,statement,reconciliation,plan}
  }finally{await h.close()}
 }
+
+export async function preparePayoutBatch(h){
+ const home=await h.cmd('property.save',{name:'Payout Ridge',ownerName:'Morgan',ownerEmail:'morgan@stay.example',commissionBps:0})
+ await h.cmd('ledger.configure',{propertyId:home.id,legalEntity:'Payout Ridge LLC'})
+ const calendar=await h.cmd('calendar.prepare',{propertyId:home.id,channel:'airbnb',calendar:[
+  'BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:HM111ABC','DTSTART;VALUE=DATE:20261001','DTEND;VALUE=DATE:20261005','SUMMARY:Reserved','END:VEVENT',
+  'BEGIN:VEVENT','UID:HM222DEF','DTSTART;VALUE=DATE:20261007','DTEND;VALUE=DATE:20261010','SUMMARY:Reserved','END:VEVENT','END:VCALENDAR',''
+ ].join('\r\n')})
+ await h.cmd('calendar.approve',{id:calendar.id,revision:calendar.revision})
+ const csv=[
+  'Date,Type,Confirmation code,Currency,Gross earnings,Host service fee,Amount,Payout ID,Transaction ID',
+  '10/11/2026,Reservation,HM111ABC,USD,1000.00,30.00,970.00,AB-BATCH-1,batch-line-1',
+  '10/11/2026,Reservation,HM222DEF,USD,500.00,15.00,485.00,AB-BATCH-1,batch-line-2',
+  '10/11/2026,Refund,HM111ABC,USD,-200.00,-6.00,-194.00,AB-BATCH-1,batch-line-3',
+  '10/12/2026,Reservation,HM222DEF,USD,1300.00,38.99,1261.01,AB-BATCH-2,batch-line-4'
+ ].join('\n')
+ const importInput={propertyId:home.id,source:'airbnb',csv}
+ const imported=await h.cmd('payout.import',importInput)
+ assert.equal(imported.matched,4)
+ const [stayOne,stayTwo,refund,otherBatch]=imported.imported
+ assert.equal(stayOne.bookingId,refund.bookingId)
+ assert.notEqual(stayOne.bookingId,stayTwo.bookingId)
+ const before=(await h.state()).ledger.journals.filter(j=>j.propertyId===home.id)
+ const journalId=payout=>before.find(j=>j.sourceId===payout.id).id
+ const batchJournals=[stayOne,stayTwo,refund].map(journalId).sort()
+ const account=await h.cmd('bank.account.create',{propertyId:home.id,label:'Trust',institution:'Test Bank',lastFour:'9371',purpose:'trust',confirm:'yes'})
+ for(const j of before)await h.cmd('bank.assign',{id:account.id,journalId:j.id,evidence:'Synthetic provider payout record'})
+
+ const statement=await h.cmd('bank.statement.import',{id:account.id,reference:'October batch receipt',from:'2026-10-01',until:'2026-10-31',opening:'0',closing:'1261.00',
+  evidence:'Synthetic bank deposit',confirm:'yes',csv:'Transaction ID,Date,Amount,Reference\ndeposit-1,2026-10-13,1261.00,Airbnb deposit\n'})
+ const selection={id:statement.id,transactionId:'deposit-1',batchPayoutId:stayOne.id}
+ return {home,account,statement,selection,before,importInput,imported,otherBatch,stayOne,journalId,batchJournals}
+}

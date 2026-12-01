@@ -44,6 +44,7 @@ import { history, exportHistory } from './audit/read'
 import { record } from './audit/write'
 import { assertLive } from './storage'
 import { ledgerState } from './ledger/store'
+import { isPayoutBatchPreview, type PayoutBatchPreview } from './finance/banking/payout-batch'
 import { csvCell } from './statements'
 import { recoveryWording } from './recovery/wording'
 import { authResponse } from '../auth.server'
@@ -94,7 +95,7 @@ async function execute(request:Request,env:Bindings,who:Actor,name:string,input:
  if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
  if(name.startsWith('import.'))return importHistory(env.DB,who,name,input,()=>importCommand(env.DB,who,name,input))
  const result=name.startsWith('qbo.')?await qboCommand(env,who,name,input):name.startsWith('quote.')?await staffQuoteCommand(env,who,name,input):name.startsWith('channelAgent.')?await channelAgentCommand(env,who,name,input):name.startsWith('promotion.')?await promotionCommand(env,who,name,input):name.startsWith('restore.')?await restoreCommand(env,who,name,input):name==='provider.sharing'?await sharingCommand(env,who,input):name.startsWith('tax.')?await taxCommand(env,who,name,input):name==='recovery.wording'||name==='recovery.ai.test'?await recoveryWording(env,who,name,input):name==='books.export.prepare'?await quickBooksCommand(env,who,input):name.startsWith('books.')?await booksCommand(env,who,name,input):name.startsWith('payout.')?await financeImport(env,who,name,input):name==='statement.deliver'?await resendStatement(env,who,input):name.startsWith('direct.')?await directCommand(env,who,name,input):name.startsWith('channel.')?await channelCommand(env,who,name,input):name.startsWith('message.')||name.startsWith('inbox.')||name.startsWith('thread.')?await inboxCommand(env,who,name,input):lockReadinessAction(name)?await backupEntryCommand(env,who,name,input):await command(env.DB,who,name,input)
- if(name==='privacy.review'||name==='privacy.hold.read'||name.startsWith('direct.chargeback.'))return result
+ if(name==='privacy.review'||name==='privacy.hold.read'||name.startsWith('direct.chargeback.')||isPayoutBatchPreview(name,input))return result
  await settle(env);return result
 }
 async function renderCabinApp(env:Bindings,state:any,path:string,extras:Extras){
@@ -373,6 +374,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    const result=await execute(request,env,who,name,input)
    if(name==='import.provider.columns')return json(result)
    if(name.startsWith('tax.workpaper.'))return new Response(null,{status:303,headers:{...headers,location:workpaperPage+'?year='+encodeURIComponent((result as {year:string}).year)}})
+   if(isPayoutBatchPreview(name,input))return renderApp(await snapshot(env,who),'/app/ledger',{payoutBatchPreview:result as PayoutBatchPreview})
    if(name==='qbo.authorize'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name==='direct.stripe.test'&&(result as {url?:string}).url)return new Response(null,{status:303,headers:{...headers,location:(result as {url:string}).url}})
    if(name.startsWith('rentalOwner.'))return new Response(null,{status:303,headers:{...headers,location:'/app'}})

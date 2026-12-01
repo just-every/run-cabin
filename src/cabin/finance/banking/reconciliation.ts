@@ -1,14 +1,17 @@
 import { need,sha } from '../../model'
 import type { Journal } from '../../ledger/types'
 import { sumCents } from '../csv'
-import type { BankData,BankStatement,BankControl,OwnerControl } from './types'
+import { matchedJournalIds, type BankData, type BankStatement, type BankControl, type OwnerControl } from './types'
 export const net=(j:Journal,account:string)=>sumCents(j.lines.filter(l=>l.account===account).map(l=>l.debitCents-l.creditCents))
 export async function control(data:BankData,statement:BankStatement,all:Journal[]):Promise<BankControl>{
  const account=data.accounts.find(a=>a.id===statement.accountId)!
  const assigned=data.assignments.filter(a=>a.accountId===account.id)
  const journals=assigned.map(a=>all.find(j=>j.id===a.journalId)!).filter(j=>j.effectiveDate<=statement.until)
  need(journals.every(j=>j.legalEntity===account.legalEntity&&j.propertyId===account.propertyId),'An assigned journal has a different legal entity or home',409)
- const matches=data.matches.filter(m=>m.accountId===account.id),matched=new Set(matches.map(m=>m.journalId))
+ // A later deposit can clear these journals for its own period only.
+ const statementIds=new Set(data.statements.filter(s=>s.accountId===account.id&&s.until<=statement.until).map(s=>s.id))
+ const matches=data.matches.filter(m=>m.accountId===account.id)
+ const matched=new Set(matches.filter(m=>statementIds.has(m.statementId)).flatMap(matchedJournalIds))
  const unmatchedTransactionIds=statement.transactions.filter(t=>!matches.some(m=>m.statementId===statement.id&&m.transactionId===t.id)).map(t=>t.id)
  const outstanding=journals.filter(j=>net(j,'cash')!==0&&!matched.has(j.id))
  const unassignedJournalIds=all.filter(j=>j.propertyId===account.propertyId&&j.legalEntity===account.legalEntity&&j.effectiveDate<=statement.until&&!data.assignments.some(a=>a.journalId===j.id)).map(j=>j.id)

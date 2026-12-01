@@ -70,6 +70,7 @@ export async function financeImport(env:Bindings,actor:Actor,name:string,input:R
    if(old){
     need(unchanged(old,line),'A provider line changed after import; reconcile the source report before posting',409)
     need(!propertyId||old.propertyId===propertyId,'This provider line is already imported for another home',409)
+    if(line.transactionId)old.transactionId??=line.transactionId
     // Upgrade attribution only after the existing financial record is verified.
     // Its identity, match, frozen-statement link and money remain unchanged.
     if(accountId){

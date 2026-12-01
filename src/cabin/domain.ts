@@ -3,6 +3,7 @@ import { financialCaseCommand } from './finance/exceptions/commands'
 import { caseState } from './finance/exceptions/store'
 import { caseEvidence } from './finance/exceptions/evidence'
 import { bankCommand } from './finance/banking/commands'
+import { isPayoutBatchPreview } from './finance/banking/payout-batch'
 import { bankState } from './finance/banking/store'
 import { questionCommand } from './questions/commands'
 import { reportSharingCommand } from './reports/sharing'
@@ -59,6 +60,11 @@ export async function command(db:D1Database,actor:Actor,name:string,input:Record
  const before=await load(db),c:Context={db,actor,before,data:structuredClone(before),queries:[],now:new Date().toISOString(),entityId:null}
 expireQuotes(c)
 if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
+ if(isPayoutBatchPreview(name,input)){
+  const result=await bankCommand(c,name,input)
+  await assertLive(db,actor)
+  return result
+ }
  for(const handler of [inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
  need(false,'Unknown command',404)
 }

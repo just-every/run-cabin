@@ -255,9 +255,9 @@ Remaining: Source-linked native cases and manually obtained provider records now
 <!-- contract-status:FIN-002:start -->
 FIN-002 · Payout reconciliation per reservation · partial.
 
-Evidence: `src/cabin/finance/`; `tests/finance.test.mjs`; `tests/direct.test.mjs`.
+Evidence: `src/cabin/finance/`; `tests/finance.test.mjs`; `tests/direct.test.mjs`; `tests/ledger.test.mjs` — “FIN-002: one bank deposit clears two stays and a refund in a reviewed provider payout batch”.
 
-Remaining: Airbnb/Vrbo USD payout CSVs match stays with actual imported fees and unmatched review. Stripe test automatic USD payouts match direct payment intents; live USD acceptance still needs an eligible automatic USD payout (fleet test account settles AUD). Partner APIs, FX, bank receipt and full exception closure remain later.
+Remaining: Airbnb/Vrbo USD payout CSVs match stays with actual imported fees and unmatched review. In the trust ledger, accountants can preview the signed total of an imported provider batch, compare it to one bank deposit and approve a zero-difference match of the existing reservation journals for the designated account’s home and legal entity. The synthetic receipt test covers two stays and a refund, refusal of a one-cent difference and journal reuse, scope isolation, and reconciliation with no duplicate cash posting. A later receipt leaves earlier outstanding items intact. Browser and archive journeys exercise approval and preservation of the matched source records. Stripe test automatic USD payouts match direct payment intents; live USD acceptance still needs an eligible automatic USD payout (fleet test account settles AUD). Partner APIs, FX, live bank receipt acceptance and full exception closure remain later.
 <!-- contract-status:FIN-002:end -->
 
 <!-- contract-status:FIN-003:start -->
