@@ -2924,7 +2924,7 @@
       "executable": false
     },
     "src/cabin/owners/ui.ts": {
-      "sha256": "b5281a91b570927aad0194787a4d2a3b109499984ac76fd11aa7bd04c976578d",
+      "sha256": "f6f021b74d8ac2f1ee617ac457d3666a3817ae37d12d52e806ff5df709fe4dcc",
       "executable": false
     },
     "src/cabin/pages/calendar.ts": {
@@ -3188,7 +3188,7 @@
       "executable": false
     },
     "src/cabin/questions/ui.ts": {
-      "sha256": "a11a2d5b295641b5d6c5e8df3b57512b69a2a1399b5eb60d6221d0e733348f98",
+      "sha256": "253e4a20cdab990fcb584860441941de4e5ba2aa57bc4a1e4fb77ade99beab41",
       "executable": false
     },
     "src/cabin/readiness.ts": {
@@ -6544,7 +6544,7 @@
       "executable": false
     },
     "tests/readiness-browser.test.mjs": {
-      "sha256": "155042b88fb6b5a1458173bfcab887ca8238754c68340b00c859afd83f388055",
+      "sha256": "96d6f809a5c345a2d205b968c899ca04a654c46e13365594bcb490794073b81b",
       "executable": false
     },
     "tests/readiness-helpers.mjs": {
