@@ -4,6 +4,7 @@ export interface DirectHome {
  ratePlanner?:import('../pricing/planner').RatePlanner;
  pricing?:import('../pricing/types').PricingPolicy;
  rates?:NightlyRate[]; advanceNoticeDays?:number; bookingWindowDays?:number; preparationNights?:number;
+ checkInWeekdays?:number[]; checkoutWeekdays?:number[];
  cancellationPolicy?:import('../reservations/types').CancellationPolicy;
  verificationPolicy?:VerificationPolicy;
  propertyId:string; revision:string; enabled:boolean; slug:string; description:string;

@@ -6,7 +6,7 @@ import { websiteEditor } from '../website/ui'
 import { verificationPolicyFields,verificationQueue } from '../verification/ui'
 import { agreementPanel } from '../agreements/ui'
 import { settlementPanel } from '../direct/settlement-ui'
-import { dateLabel,timeLabel,identityLabel,depositLabel,activeDeposit,arrival } from '../direct/presentation'
+import { dateLabel,timeLabel,identityLabel,depositLabel,activeDeposit,arrival,weekdayList,weekdayNames } from '../direct/presentation'
 import { homeSettings as homeSettingsOf } from '../homes'
 import { h, heading, panel, form, field, area, hidden, empty, badge, manager, money, propertyName } from './shared'
 
@@ -18,6 +18,11 @@ const optional = (name: string, label: string, value: unknown) => `<label>${h(la
 const rate = (bps: number) => `${(bps / 100).toFixed(2)}%`
 const line = (label: string, value: string) => `<li>${h(label)}: ${h(value)}</li>`
 
+function weekdayFields(name:string,label:string,allowed?:number[]){
+  const boxes=weekdayNames.map((day,i)=>`<label class="check"><input type="checkbox" name="${name}" value="${i}"${!allowed||allowed.includes(i)?' checked':''}>${day}</label>`)
+  return `<fieldset><legend>${label}</legend>${hidden(name,'')}${boxes.join('')}</fieldset>`
+}
+
 function savedRules(home: any) {
   return `<details><summary>Saved pricing and booking rules</summary><ul>${[
     line('Nightly rate', money(home.nightlyCents)),
@@ -28,6 +33,8 @@ function savedRules(home: any) {
     line('Minimum gap', `${home.minGapNights} nights`),
     line('Booking window', `${home.advanceNoticeDays??0} to ${home.bookingWindowDays??730} days ahead`),
     line('Preparation buffer', `${home.preparationNights??0} nights before and after a stay`),
+    line('Allowed check-in days', weekdayList(home.checkInWeekdays)),
+    line('Allowed checkout days', weekdayList(home.checkoutWeekdays)),
     line('State tax', `${home.taxLabel || 'No label'} · ${rate(home.taxBps)}`),
     line('County tax', `${home.countyTaxLabel || 'No label'} · ${rate(home.countyTaxBps)}`),
     line('Damage deposit authorization', `${money(home.depositCents)} · release ${home.releaseHours} hours after checkout`),
@@ -36,7 +43,7 @@ function savedRules(home: any) {
 }
 
 function datedRates(home:any){
- const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],reference=hidden('propertyId',home.propertyId)+hidden('revision',home.revision)
+ const days=weekdayNames,reference=hidden('propertyId',home.propertyId)+hidden('revision',home.revision)
  return `<details><summary>Seasonal and weekday rates</summary><p>Each rate starts on its first date and ends before its end date. Nights outside these rules use the normal nightly rate. Overlapping rules for the same weekday are refused. Rates affect new quotes; existing stays retain their agreed price.</p>${(home.rates??[]).map((r:any)=>`<article><p>${h(r.start)} to ${h(r.end)} (end excluded) · ${h(r.weekday===null?'Every day':days[r.weekday])} · ${h(money(r.nightlyCents))} per night</p>${form('direct.rate.remove','direct',reference+hidden('rateId',r.id),'Remove dated rate','class="quiet"')}</article>`).join('')}${form('direct.rate.save','direct',reference+`<div class="pair">${field('start','Rate start','date')}${field('end','Rate end (excluded)','date')}</div><label>Rate weekday<select name="weekday" aria-label="Rate weekday"><option value="all">Every day</option>${days.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>`+dollars('nightlyCents','Dated nightly rate','',1),'Add dated rate')}<p>OTA rate and restriction publication is not available. These rules govern native quotes and direct checkout.</p></details>`
 }
 
@@ -62,6 +69,8 @@ function homeSettings(state: any, property: any, plannerSaved: boolean) {
     + integer('minGapNights', 'Minimum gap between stays (nights)', home.minGapNights)
     + `<div class="pair">${integer('advanceNoticeDays','Advance notice (days)',home.advanceNoticeDays??0)}${integer('bookingWindowDays','Booking window (days)',home.bookingWindowDays??730,1)}</div>`
     + integer('preparationNights','Preparation nights before and after a stay',home.preparationNights??0)
+    + '<p class="muted">Select at least one day in each group. These rules apply to new guest bookings and staff quotes.</p>'
+    + `<div class="pair">${weekdayFields('checkInWeekdays','Allowed check-in days',home.checkInWeekdays)}${weekdayFields('checkoutWeekdays','Allowed checkout days',home.checkoutWeekdays)}</div>`
     + '<h3>Cancellation policy</h3><p class="muted">Saved with every new quote and signed agreement. Existing stays retain their original terms.</p>'
     + field('policyName','Cancellation policy description','text',home.cancellationPolicy?.name??'No cancellation or no-show charge. Refunds are reviewed by the host.','maxlength="300"')
     + `<div class="pair">${percent('retainedBps','Cancellation charge',home.cancellationPolicy?.retainedBps??0)}${percent('noShowBps','No-show charge',home.cancellationPolicy?.noShowBps??0)}</div>`
