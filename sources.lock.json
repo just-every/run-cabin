@@ -424,7 +424,7 @@
       "executable": false
     },
     "examples/brightpath-physio/customization.json": {
-      "sha256": "a987c691edb18e5161e5d7b91c9c39eefc7144b003170b0036675dc19c3f68b3",
+      "sha256": "86ac95bdd184abaab42011ede66c4e52549d68c184ad84aed7878aa32471d955",
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
@@ -1052,7 +1052,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "7b30cc8b17ffa04c640fd8e9dfb502ac5a45d6b0cc642b80aaaea2c19574caf8",
+      "sha256": "8079be3f3bb0fd5588c61dbd7d80080faf56c205960e3f557c460cdbd1e7457e",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -6672,7 +6672,7 @@
       "executable": false
     },
     "tests/work-orders.test.mjs": {
-      "sha256": "7c09750169b6130d3b73e4146299106f4fb1397a144dd53f7838138da5464379",
+      "sha256": "a25481e63a252d810d3ab31f651787b3702be5de74774240362ae5a83d3d9d4f",
       "executable": false
     },
     "tests/worker.ts": {

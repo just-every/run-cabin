@@ -21,6 +21,7 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
   assert.equal(response.status,303,await response.text())
   let task=(await h.accessState()).tasks.find(t=>t.title==='Dishwasher leaking')
   assert.equal(task.assigneeId,vendor.id);assert.equal(task.photos.length,1)
+  assert.equal(task.work.requiresInspection,false);assert.equal(task.work.category,undefined)
   assert.ok((await h.accessState()).notices.some(n=>n.recordId===task.id&&n.status==='sent'))
   const act=async(name,input={},cookie=h.owner,status=200)=>{const result=await h.cmd(name,{id:task.id,revision:task.revision,...input},cookie,status);if(status===200)task=result;return result}
   await act('work.configure',{asset:'Kitchen dishwasher DW-04',priority:'urgent',dueDate:'2026-11-05',checklist:['Replace inlet seal','Run a leak test'],requiresInspection:true,inspectorId:inspector.id,recurrenceDays:30,spendLimitCents:10000,unavailableStart:'2026-11-05',unavailableEnd:'2026-11-07'})
@@ -63,9 +64,13 @@ test('OPS-004: a guest appliance report becomes accepted, approved, inspected wo
 test('a business config brands the work register, classifies requests and defaults blocking work to inspection', async () => {
  const h = await harness({ installation: 'examples/brightpath-physio', now: '2026-07-21T12:00:00Z', assets: true })
  try {
-  const clinic = name => h.cmd('property.save', { name, ownerName: 'Brightpath Physio', ownerEmail: 'facilities@brightpath.example', commissionBps: 0 })
-  const headingley = await clinic('Brightpath Headingley')
-  const roundhay = await clinic('Brightpath Roundhay')
+  const register = await readFile('examples/brightpath-physio/clinics.csv', 'utf8')
+  const preview = await h.cmd('import.preview', { csv: register })
+  await h.cmd('import.approve', { id: preview.id, fingerprint: preview.fingerprint })
+  const { properties } = await h.state()
+  assert.equal(properties.length, 4)
+  const headingley = properties.find(property => property.name === 'Brightpath Headingley')
+  const roundhay = properties.find(property => property.name === 'Brightpath Roundhay')
   const settings = await h.cmd('home.settings', { propertyId: headingley.id, address: 'Headingley, Leeds', checklist: ['Check equipment'] })
   assert.equal(settings.timeZone, 'Europe/London')
   assert.equal((await h.send('/app', undefined, h.owner)).headers.get('location'), '/app/maintenance')
@@ -98,7 +103,7 @@ test('a business config brands the work register, classifies requests and defaul
   const query = '?category=treatment-equipment'
   const filtered = await h.send('/app/maintenance' + query, undefined, h.owner)
   assert.match(filtered.text, /Treatment plinth height control stuck/)
-  assert.match(filtered.text, /BST/)
+  assert.ok(/1 pm (?:BST|GMT\+1)/.test(filtered.text), 'the register shows the summer time in Leeds')
   assert.doesNotMatch(filtered.text, /Replace ventilation filter|Uncategorised legacy-style task/)
   assert.match(filtered.text, /maintenance\.csv\?category=treatment-equipment/)
   const csv = await h.send('/api/cabin/maintenance.csv' + query, undefined, h.owner)

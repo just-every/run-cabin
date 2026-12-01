@@ -56,7 +56,7 @@ if you are on another revision.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
-npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- rer dev
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- "$HOME/.local/bin/rer" dev
 ```
 
 The first owner-entry check downloads the checkout's Playwright headless
@@ -76,7 +76,7 @@ tini -s -- rer dev --foreground
 ```
 
 If you also need the npm toolchain fallback, put `tini -s --` before the
-`npm exec` command above and add `--foreground` after `rer dev`. The retry
+`npm exec` command above and append `--foreground`. An interrupted setup
 keeps the saved owner and local records.
 
 ## Install for a real owner
