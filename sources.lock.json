@@ -104,7 +104,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a6566906e7d01b928392b65ffb570878bc339efc57f19a83f35682c7cfc7ab16",
+      "sha256": "a121bc14b0b78953d6d12b3dca0f8c88ac747ff3bf5ad5805122cd8f747a6b65",
       "executable": false
     },
     "agent-surface.json": {
@@ -128,7 +128,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8220f6c8b8463a7d2dc1afff0eb048f87f4ef890a4587047a1d75b429655f63e",
+      "sha256": "0e293b5a45845a49055e6d22b078ce60d7706c16ae73db7bee5d8a4b66920b3f",
       "executable": false
     },
     "DEMO.md": {
@@ -180,7 +180,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "95aa9f0c7ae7f348fa2130ac270d7cd0af6403465e09549412fe284b338b9684",
+      "sha256": "097d36e7ebe77da096b97dba9522e484f90b56344eae72c0ce6b84058f29f89b",
       "executable": false
     },
     "docs/cleaner-mobile.md": {
@@ -288,7 +288,7 @@
       "executable": false
     },
     "docs/native-pricing.md": {
-      "sha256": "a5e4763c924377092bfe56c817f82becefb5d47ea47f0b0f93e1bfcc2bd48c27",
+      "sha256": "cf953066536f6dfd56c674118220d84632ee479ba70fd419a7c74f2e51b7020c",
       "executable": false
     },
     "docs/owner-blocks.md": {
@@ -700,7 +700,7 @@
       "executable": false
     },
     "public/cabin.css": {
-      "sha256": "80f9c2694f135f5018cbbb14306ad0fb0cdc29d51f3290e9f42ca11c9c95e43c",
+      "sha256": "fbf15aeaa0566a2d77a1a999f64460e4962fbf4fa97578bb03883411b7b5794d",
       "executable": false
     },
     "public/cabin.js": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/cabin/direct/admin.ts": {
-      "sha256": "ca5a272c4748c82aac9e980f849dd9c21edd331e71b47c9c63fb55a892bdf34d",
+      "sha256": "a400836d9b4d101365328f516898d2dc681569d145bb4c93b5f89bc3d3ce3f5a",
       "executable": false
     },
     "src/cabin/direct/agreement-text.ts": {
@@ -2320,7 +2320,7 @@
       "executable": false
     },
     "src/cabin/direct/rules.ts": {
-      "sha256": "478be52ab6c234a4304be41538f48acd1c3e8cb7c948343dc332c239555ac262",
+      "sha256": "5b37cd6a7a254f8ea7c3913f6cea92990cf69415edcf14775c525ebd93620ffd",
       "executable": false
     },
     "src/cabin/direct/settlement-ledger.ts": {
@@ -2376,7 +2376,7 @@
       "executable": false
     },
     "src/cabin/domain.ts": {
-      "sha256": "4dd96e5ce54b041cd864ec59184bc114b5e3fd417cb5f226c5060ca368cb1486",
+      "sha256": "2c43db315d1b2b3cc403de6d2374a9673213306c8bbf41d9d7c43ab7c0316840",
       "executable": false
     },
     "src/cabin/finance/allocation-calculation.ts": {
@@ -2604,7 +2604,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "9307a3db8a66a359bbd491fd8adc6395126ba03abf5069905fff83a43e86f2be",
+      "sha256": "46ff39722cfbe6e6d3f40bdfca66115cf65845adc69109e743d0f2e49cc23e16",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/cabin/model.ts": {
-      "sha256": "b830c674003d1d2501bcf2bf32ecb5fb2f314fc84659819b72c3a2b9f9671894",
+      "sha256": "af51765e94892874485bfd132bb9b6aec900826680f1eb44ea7b2dbc0d37d257",
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
@@ -2984,7 +2984,7 @@
       "executable": false
     },
     "src/cabin/permissions/policy.ts": {
-      "sha256": "c7b0c3fe9c3cceb5cfdac03a7d7cb84f7af2339cc3e1ac1efdde2811c6b44719",
+      "sha256": "0efe7b4fb3caa0060d08dfeff83b1e6554ade8fe6ee2ded6f857743fd4f564e7",
       "executable": false
     },
     "src/cabin/permissions/projection.ts": {
@@ -2992,7 +2992,7 @@
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
-      "sha256": "ca6937526cc340a750dc0a7b2bdbe7e7a301cfb46d7f9a5e317a465b7afcb572",
+      "sha256": "11ce8ad7bc3215edf60257e31bc095167731879422dd15d5eff6b3968cacf248",
       "executable": false
     },
     "src/cabin/permissions/rental-owner.ts": {
@@ -3060,7 +3060,15 @@
       "executable": false
     },
     "src/cabin/pricing/calculate.ts": {
-      "sha256": "67821bbfaa02b125b4fd6287d2dfab9077082c8cb2be69d987a8e6c84c048bd9",
+      "sha256": "551f7ac4d5b193117f57ca70441c343f22523f97759e4af0a9e79f124c518a68",
+      "executable": false
+    },
+    "src/cabin/pricing/comparison-ui.ts": {
+      "sha256": "862d15fe2dbadaebb96970028574aef2a6d86ea3a51e292d1c9adee3375e90fb",
+      "executable": false
+    },
+    "src/cabin/pricing/comparison.ts": {
+      "sha256": "b8283f37c2452cec5008e69b8f95cbf3c897bd9bcf1e0dc8461d87a27b75293a",
       "executable": false
     },
     "src/cabin/pricing/guest-ui.ts": {
@@ -3392,7 +3400,7 @@
       "executable": false
     },
     "src/cabin/storage.ts": {
-      "sha256": "db459425d81da5216ac1f7e9a02a1184efc199a702d354f2948eda1e66f819d1",
+      "sha256": "142701608a4b4fef5e8b86a91a7059e40acc2e33995cb90880972fd79af1f42c",
       "executable": false
     },
     "src/cabin/taxes/calculate.ts": {
@@ -3500,7 +3508,7 @@
       "executable": false
     },
     "src/cabin/ui/direct.ts": {
-      "sha256": "03af78219434a9f9e992ee1fe607d15647a7fe1184febce0a123a24a55500c2d",
+      "sha256": "0628fafae298f9f2a3d3539924e75edbd4d56fb33c1a1aead682b56903cdbb2a",
       "executable": false
     },
     "src/cabin/ui/fit.ts": {
@@ -3520,7 +3528,7 @@
       "executable": false
     },
     "src/cabin/ui/index.ts": {
-      "sha256": "f842970256c167c77e113772dc9910819fae1d43f72125dd97766afeca769168",
+      "sha256": "51f03e2f58d05291c1c42701cd0f0adbf392b088358ff827e12fd410cd0491ea",
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {
@@ -6264,7 +6272,7 @@
       "executable": false
     },
     "tests/direct.test.mjs": {
-      "sha256": "badfd1cbd5520ecdf90eba8efa69b18ebdde89e713d81832671595bc365817a1",
+      "sha256": "7ad474a5267d93700c5931a0c40d9fcf34389f3fa8178affb151d68128d2f9ec",
       "executable": false
     },
     "tests/dispatch.test.mjs": {
@@ -6536,7 +6544,7 @@
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
-      "sha256": "02b47679b89581ef6137699695900550a62bc30399e8a36487cd4fcf3db45421",
+      "sha256": "9ea18df03617076666aec9c8557cc17b48bdcd144ce42502fce8aa4a462e14a0",
       "executable": false
     },
     "tests/quotes-support.mjs": {
@@ -6652,7 +6660,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "882ac574d8163be70a85352dc9e635082f2f4057f685447b60fa804f61cbacc6",
+      "sha256": "f657e5ae1036d7ed153887f5f5525b1220fb297430f65ca63c4531d844530849",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

@@ -122,6 +122,7 @@ export function direct(state: any,result?:any) {
   if (!manager(state)) return '<h1>Page unavailable</h1><p>Your role cannot access this page.</p>'
   const stays = [...state.direct.stays].sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))
   return heading('Direct bookings', 'Your homes, booked directly', 'Publish booking rules, review guest agreements and payment status, and manage damage deposits and tax filing evidence.')
+    + '<p><a href="/app/direct/rates">Compare rates across channels</a></p>'
     + websiteEditor(state.direct.site??null,state)
     + promotionPanel(state)
     + stripeSetup(state)

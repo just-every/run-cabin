@@ -59,3 +59,37 @@ test('dated native rates and preparation settings govern the guest breakdown and
 test('native pricing settings and channel previews explain fees, direct discounts and floor conflicts',{timeout:120000},async()=>{
  const {pricingBrowserJourney}=await import('./pricing-browser.mjs');await pricingBrowserJourney()
 })
+
+test('the rate comparison fits desktop and phone and accepts a public price through the staff form',{timeout:120000},async()=>{
+ const {harness}=await import('./harness.mjs'),{pricingHome}=await import('./pricing-support.mjs')
+ const h=await harness({assets:true,now:'2030-01-01T17:00:00Z'})
+ try{
+  const p=await pricingHome(h)
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CABIN_CHROMIUM,args:process.env.CABIN_CHROMIUM?['--no-sandbox']:[]})
+  try{
+   const [name,value]=h.owner.split('=')
+   for(const width of [1440,390]){
+    const context=await browser.newContext({viewport:{width,height:900}})
+    try{
+     await context.addCookies([{name,value,url:h.origin}])
+     const page=await context.newPage()
+     await page.goto(h.origin+'/app/direct')
+     await page.getByRole('link',{name:'Compare rates across channels'}).click()
+     await expect(page.getByRole('heading',{name:'Cross-channel rate comparison'})).toBeVisible()
+     const table=page.getByRole('table',{name:'Expected nightly rates in USD'})
+     await expect(table.getByRole('row')).toHaveCount(61)
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'rate comparison fits viewport')
+     const form=page.locator('form').filter({has:page.getByRole('button',{name:'Save observation'})})
+     await form.getByLabel('Channel observed').selectOption(width===1440?'airbnb':'booking-com')
+     await form.getByLabel('Public price URL').fill('https://stays.example/'+p.home.slug)
+     await form.getByLabel('Nightly rate (USD)').fill('180.01')
+     await form.getByLabel('Cleaning per stay (USD)').fill('75.01')
+     await form.getByLabel('Per extra guest per night (USD)').fill('20.01')
+     await form.getByRole('button',{name:'Save observation'}).click()
+     await expect(page.getByRole('status').filter({hasText:'Public price observation saved.'})).toBeVisible()
+     await expect(table.getByText('Matches expected')).toHaveCount(width===1440?1:2)
+    }finally{await context.close()}
+   }
+  }finally{await browser.close()}
+ }finally{await h.close()}
+})

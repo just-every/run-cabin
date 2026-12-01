@@ -9,7 +9,7 @@ const operations=['turnover.prepare','turnover.approve','turnover.assign','turno
 const finance=['bank.account.create','bank.statement.import','bank.assign','bank.match','bank.reconcile','direct.manual.receive','direct.collection.create','direct.collection.revise','direct.collection.refresh','direct.collection.retry','ledger.post','ledger.reverse','ledger.close','statement.prepare','statement.approve','statement.close.prepare','statement.deliver','payout.import','payout.match','tax.report.prepare','tax.report.approve','tax.report.deliver']
 const reports=['report.save','report.schedule','report.pause','report.followup.resolve']
 export const roleActions:Record<PmsRole,string[]>={
- manager:['calendar:read','reservations:read','inbox:read','operations:read','finance:read','reports:read','owners:read','access:read','identity:read',...reservation,...inbox,...operations,...finance,...reports,'calendar.prepare','calendar.approve','question.investigate'],
+ manager:['calendar:read','reservations:read','inbox:read','operations:read','finance:read','reports:read','owners:read','access:read','identity:read',...reservation,...inbox,...operations,...finance,...reports,'calendar.prepare','calendar.approve','question.investigate','direct.pricing.observe','direct.pricing.assign'],
  reservation:['calendar:read','reservations:read',...reservation],
  guest_service:['calendar:read','reservations:read','inbox:read','operations:read','access:read',...inbox,'booking.details','portal.link.rotate','portal.sessions.end','task.raise','issue.open','issue.followup'],
  accountant:['finance:read','reports:read',...finance,...reports],

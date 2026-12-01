@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:PRICE-003:start -->
+PRICE-003 · One rate sent to every channel · partial.
+
+Evidence: `tests/direct.test.mjs` — “PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation” (native schedule parity, dated rates and floors, deliberate markup and fees, scoped entry, durable assignment and matched clearance); `tests/quotes-browser.test.mjs` — “the rate comparison fits desktop and phone and accepts a public price through the staff form”; `docs/native-pricing.md`.
+
+Remaining: Live publication of rates, fees and restrictions to authorized channel listings, accepted price readback, automatic drift detection and one-step republish remain open.
+<!-- contract-status:PRICE-003:end -->

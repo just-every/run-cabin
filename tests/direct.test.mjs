@@ -414,3 +414,99 @@ test('scoped financial roles can use their own payment doors and cannot read or 
 test('native saved channel pricing, direct length discounts and nightly floors preserve exact signed calculations',{timeout:120000},async()=>{
  const {pricingJourney}=await import('./pricing-support.mjs');await pricingJourney()
 })
+
+test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation',async()=>{
+ const {pricingHome}=await import('./pricing-support.mjs')
+ const h=await harness({now:'2030-01-01T17:00:00Z',outbound:()=>assert.fail('Recording public prices must not contact a provider')})
+ try{
+  const route='/app/direct/rates'
+  assert.equal((await h.send(route)).status,303)
+  assert.match((await h.send(route,undefined,h.owner)).text,/Save a home’s booking settings/)
+  assert.match((await h.send('/app/direct',undefined,h.owner)).text,/href="\/app\/direct\/rates">Compare rates across channels/)
+  const p=await pricingHome(h),{id:propertyId}=p.property
+  const date='2030-02-01',last='2030-04-01'
+  const compare=(id=propertyId,from=date)=>route+'?'+new URLSearchParams({propertyId:id,from})
+  const read=async (cookie=h.owner,path=compare())=>{
+   const response=await h.send(path,undefined,cookie)
+   assert.equal(response.status,200,response.text)
+   return response.text
+  }
+  const row=(html,day)=>html.match(new RegExp(`<tr><th scope="row"><time datetime="${day}">[^\n]+?</tr>`))?.[0]??''
+  let html=await read()
+  assert.equal((html.match(/<th scope="row">/g)??[]).length,60)
+  assert.equal((row(html,date).match(/\$180\.01/g)??[]).length,4)
+  assert.ok(row(html,last))
+  assert.equal(row(html,'2030-04-02'),'')
+  assert.equal((html.match(/Cleaning \$75\.01 per stay/g)??[]).length,4)
+
+  await p.limits('170.00')
+  await p.channel('booking-com','percent','15.00',{includeCleaning:true})
+  await p.channel('vrbo','fixed','20.00',{adjustmentDirection:'markdown'})
+  await h.cmd('direct.rate.save',{propertyId,revision:p.home.revision,start:'2030-02-02',end:'2030-02-03',weekday:'all',nightlyCents:20000})
+  await p.refresh()
+  const other=await h.cmd('property.save',{name:'Other rate home',ownerName:'Other Owner',ownerEmail:'other@stay.example',commissionBps:0})
+  const otherHome=await h.cmd('direct.configure',{...p.input,propertyId:other.id,slug:'other-rate-home',nightlyCents:99900})
+  const scoped=await h.cmd('member.save',{name:'Rate Manager',email:'rates@stay.example',pmsRole:'manager',propertyIds:[propertyId],
+   actions:['finance:read','direct.pricing.observe','direct.pricing.assign'],active:true})
+  await h.cmd('member.invite',{id:scoped.id})
+  const manager=await h.signIn(scoped.email),cleaner=await h.person('RateComparisonCleaner')
+  html=await read(manager)
+  assert.doesNotMatch(html,/Other rate home/)
+  assert.equal((await h.send(compare(other.id),undefined,manager)).status,404)
+  assert.equal((await h.send(compare(),undefined,cleaner.cookie)).status,403)
+  assert.match(html,/Configured 15\.00% markup including cleaning<br>Cleaning \$86\.26 per stay<br>\$20\.01 per extra guest per night/)
+  assert.match(row(html,date),/\$180\.01.*\$180\.01.*\$170\.00.*\$207\.01/)
+  assert.match(row(html,'2030-02-02'),/\$200\.00.*\$200\.00.*\$180\.00.*\$230\.00/)
+
+  const observation={propertyId,homeRevision:p.home.revision,date,channel:'booking-com',sourceUrl:'https://www.booking.example/cabin?currency=USD',
+   nightlyCents:20701,cleaningCents:8626,extraGuestCents:2001}
+  await h.cmd('direct.pricing.observe',observation,cleaner.cookie,403)
+  await h.cmd('direct.pricing.observe',{...observation,propertyId:other.id,homeRevision:otherHome.revision},manager,404)
+  await h.cmd('direct.pricing.observe',{...observation,cleaningCents:null},manager,400)
+  await h.cmd('direct.pricing.observe',{...observation,homeRevision:'stale'},manager,409)
+  const expected=await h.cmd('direct.pricing.observe',observation,manager)
+  assert.equal(expected.status,'closed')
+  html=await read(manager)
+  assert.match(row(html,date),/\$207\.01<br><small>Matches expected/)
+  assert.match(html,/No open discrepancies for this home/)
+  assert.doesNotMatch(html,/currency=USD/)
+
+  const drift=await h.cmd('direct.pricing.observe',{...observation,cleaningCents:9200},manager)
+  assert.equal(drift.status,'open')
+  assert.equal(drift.id,expected.id)
+  const assign={id:drift.id,revision:drift.revision,assigneeId:scoped.id}
+  await h.cmd('direct.pricing.assign',{...assign,assigneeId:cleaner.id},manager,400)
+  const submit=async (name,input)=>{
+   const action='/app/action?'+new URLSearchParams({name,returnTo:compare()})
+   const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:manager,
+    'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(input),redirect:'manual'})
+   assert.equal(response.status,303,await response.text())
+   const destination=response.headers.get('location')
+   assert.equal(destination,compare()+'&done='+name)
+   return read(manager,destination)
+  }
+  assert.match(await submit('direct.pricing.assign',assign),/Assigned to Rate Manager/)
+  await h.cmd('direct.pricing.assign',assign,manager,409)
+  await h.restart({now:'2030-01-02T17:00:00Z'})
+  html=await read(manager)
+  assert.match(row(html,date),/\$207\.01<br><small>Open discrepancy/)
+  assert.match(html,/Assigned to Rate Manager/)
+  assert.match(html,/Observed: \$207\.01 nightly · \$92\.00 cleaning/)
+  assert.match(await read(manager,compare(propertyId,'2030-04-02')),/Assigned to Rate Manager/)
+  assert.doesNotMatch(await read(h.owner,compare(other.id)),/\$92\.00|Rate Manager/)
+
+  // A configuration change alone must not close an observed exception.
+  await p.channel('booking-com','percent','15.00')
+  await h.cmd('direct.configure',{...p.input,revision:p.home.revision,cleaningCents:9200})
+  await p.refresh()
+  const matching={propertyId,homeRevision:p.home.revision,date,channel:'booking-com',sourceUrl:observation.sourceUrl,
+   nightlyDollars:'207.01',cleaningDollars:'92.00',extraGuestDollars:'20.01'}
+  assert.match(await read(manager),/Assigned to Rate Manager/)
+  html=await submit('direct.pricing.observe',matching)
+  assert.match(html,/Public price observation saved/)
+  assert.match(row(html,date),/\$207\.01<br><small>Matches expected/)
+  assert.match(html,/No open discrepancies for this home/)
+  await h.restart()
+  assert.match(await read(manager),/No open discrepancies for this home/)
+ }finally{await h.close()}
+})
