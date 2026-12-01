@@ -1052,7 +1052,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "8079be3f3bb0fd5588c61dbd7d80080faf56c205960e3f557c460cdbd1e7457e",
+      "sha256": "ba9b17e04ed9d2e0b2077f0b6843bfc499b2b743fa2ef069269c399e14382a2e",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {

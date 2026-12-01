@@ -68,16 +68,25 @@ On Linux containers whose PID 1 does not reap orphaned children, setup can
 claim the owner and then fail at “Your application is running locally” while
 stopping the temporary Worker. If the process table shows an orphaned
 `workerd` in state `Z`, install Tini through your environment's package
-manager and retry under its subreaper. Keep this invocation running until you
-stop it.
+manager. On a Debian-based image where package installation is unavailable,
+download Tini's package from your distribution mirror into a working folder
+and extract it with `dpkg-deb -x ./tini.deb ./local-tools`. Use
+`./local-tools/usr/bin/tini` in place of `tini` below.
+
+Retry under Tini's subreaper and keep the foreground invocation running until
+you stop it:
 
 ```sh
 tini -s -- rer dev --foreground
 ```
 
-If you also need the npm toolchain fallback, put `tini -s --` before the
-`npm exec` command above and append `--foreground`. An interrupted setup
-keeps the saved owner and local records.
+Combine both fixes when the container also needs the npm toolchain fallback:
+
+```sh
+tini -s -- npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 -- "$HOME/.local/bin/rer" dev --foreground
+```
+
+An interrupted setup keeps the saved owner and local records.
 
 ## Install for a real owner
 
