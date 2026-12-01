@@ -3,6 +3,35 @@ import type { NativeStay, Row, Table } from './types'
 
 const requiredColumns = ['Id', 'Type', 'Source', 'SourceText', 'Name', 'DateArrival', 'DateDeparture', 'HouseName', 'House_Id', 'Status']
 
+const fieldMapping = new Map([
+  ['Id', 'Source reservation ID'],
+  ['Type', 'Used to select booking rows'],
+  ['Source', 'Booking channel when SourceText is blank'],
+  ['SourceText', 'Booking channel when present'],
+  ['Name', 'Guest name'],
+  ['DateArrival', 'Arrival date'],
+  ['DateDeparture', 'Checkout date'],
+  ['Nights', 'Cabin calculates nights from arrival and checkout'],
+  ['HouseName', 'Home name from the first usable booking for this rental ID'],
+  ['House_Id', 'Matches the rental to its cutover home'],
+  ['DateCreated', 'Excluded · booking creation date'],
+  ['TotalAmount', 'Excluded · booking price'],
+  ['AmountToPay', 'Excluded · outstanding guest balance'],
+  ['Currency', 'Excluded · booking currency. Cutover owner balances must be in USD.'],
+  ['PromotionCode', 'Excluded · booking promotion'],
+  ['Status', 'Booking status'],
+  ['Email', 'Guest email'],
+  ['Phone', 'Guest phone'],
+  ['CountryName', 'Excluded · guest country'],
+  ['IPCreated', 'Excluded · source IP address'],
+  ['IPCountry', 'Excluded · source IP country'],
+].map(([name, destination]) => [key(name), destination]))
+
+export const lodgifyWarnings = [
+  'Check the field mapping for excluded booking prices, currencies and outstanding guest balances. Reconcile those amounts in Lodgify and keep its booking and payment reports for reference.',
+  'Keep separate source records for listing content, media, rates, guest messages, agreements, refunds, tasks and website or domain redirects. This booking report cannot carry those records or the original guest booking links.',
+]
+
 function stayDate(input: string): string {
   const dayFirst = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input)
   if (dayFirst) {
@@ -42,5 +71,6 @@ export function lodgifyRows(table: Table) {
   const columns = new Set(table.columns.map(key))
   const missing = requiredColumns.filter(name => !columns.has(key(name)))
   if (missing.length) throw new Error(`Unrecognized Lodgify Reservations booking report. Missing columns: ${missing.join(', ')}`)
-  return { kind: 'Lodgify Reservations booking report', homes: [], stays: table.rows.map(booking) }
+  const fields = table.columns.map(column => ({ column, destination: fieldMapping.get(key(column)) ?? 'Excluded · unsupported column' }))
+  return { kind: 'Lodgify Reservations booking report', homes: [], stays: table.rows.map(booking), fields }
 }

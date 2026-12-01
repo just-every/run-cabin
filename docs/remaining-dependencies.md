@@ -6,7 +6,7 @@
 
 Homepage rows 5 and 31 require eligible USD payout evidence; 12, 15, 16, 42 and 46 require OTA partner accounts; 17 requires channel messaging, US A2P and WhatsApp access; 26 requires live locks and channel recovery; 33 is proved by the 26 October QBO sandbox journey; 35 requires an authorized filing partner; and 14 requires pricing-provider access. None changed status. The expanded brief therefore selected CONTRACT clauses beyond those rows.
 
-These are all remaining target/push-further clauses: **27 partial and 25 missing** (including the 19 October SYNC-011 launch route). A dependency can be unfinished product work, permissioned source evidence, another clause, or an outside account. This table does not imply that every remaining task requires an account. The round selected partial clauses; missing clauses remain separate product work.
+The table tracks **29 partial and 25 missing** target or push-further clauses, including the 19 October SYNC-011 launch route. Dependencies include unfinished product work, permissioned source evidence, other clauses and outside accounts.
 
 | Clause | Status | Remaining dependency |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ These are all remaining target/push-further clauses: **27 partial and 25 missing
 | MIGRATE-002 | partial | Permissioned Guesty API/export corpus with full history and live channel/account reconnection. |
 | MIGRATE-003 | partial | Permissioned Hostaway API/export corpus with threads, operations, settlements and live reconnection. |
 | MIGRATE-004 | partial | Permissioned OwnerRez history/agreements/payment corpus and reauthorized collection/channel accounts. |
-| MIGRATE-005 | partial | Permissioned Lodgify corpus for refunds, agreements and media, plus website/domain cutover and verified guest access. |
+| MIGRATE-005 | partial | Permissioned Lodgify corpus for property content, media, rates, messages, payments, refunds, agreements and tasks, plus website/domain cutover and verified guest access. |
 | MIGRATE-006 | missing | Permissioned Hospitable/Breezeway corpora/accounts and migration/reconnection adapters. |
 | MIGRATE-007 | partial | Full source history and live parallel cutover/rollback using approved existing OTA listing accounts. |
 | MOBILE-001 | missing | Native iOS/Android clients, device/offline/push implementation and distribution authority. |

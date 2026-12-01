@@ -122,7 +122,14 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
   assert.ok(job, previewHtml.match(/role="alert"[^>]*>([^<]+)/)?.[1] ?? 'owner upload saved a reviewed plan')
   assert.equal(before.properties.length, 0)
   assert.equal(job.provider, 'lodgify')
-  assert.ok(job.plan.mappings.some(m => m.file === nativeName && m.kind === 'Lodgify Reservations booking report'))
+  const mapping = job.plan.mappings.find(m => m.file === nativeName && m.kind === 'Lodgify Reservations booking report')
+  assert.ok(mapping)
+  assert.deepEqual(mapping.fields.map(field => field.column), mapping.columns)
+  assert.deepEqual(mapping.fields.filter(field => field.destination.startsWith('Excluded')).map(field => field.column),
+    ['DateCreated', 'TotalAmount', 'AmountToPay', 'Currency', 'PromotionCode', 'CountryName', 'IPCreated', 'IPCountry'])
+  assert.match(previewHtml, /Field mapping for HarborPine_BookingReport_20261017\.csv/)
+  assert.match(previewHtml, /Excluded · outstanding guest balance/)
+  assert.match(previewHtml, /Keep separate source records for listing content, media/)
   assert.deepEqual(job.reconciliation.source, { reservations: 17, futureNights: 29, ownerBalanceCents: 125050 })
 
   const expectedRefusals = [
@@ -148,6 +155,10 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
   assert.deepEqual((await other.state()).importJobs, [])
   await other.cmd('import.provider.apply', approval, other.owner, 404)
   await other.state(company.owner, 401)
+
+  const missingReport = await other.cmd('import.provider.preview', { ...input, files: files.slice(1) })
+  await other.cmd('import.provider.apply', { id: missingReport.id, fingerprint: missingReport.fingerprint }, other.owner, 409)
+  assert.deepEqual((await other.state()).properties, [])
 
   const applied = await company.cmd('import.provider.apply', approval)
   assert.deepEqual(applied.reconciliation.destination, { reservations: 10, futureNights: 22, ownerBalanceCents: 125050 })
@@ -177,8 +188,17 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
   assert.equal(bookings.get('lodgify:0714205').channel, 'booking.com')
 
   await company.cmd('import.provider.apply', approval, company.owner, 409)
+  const signoff = { ...approval, confirm: 'yes' }
+  await company.cmd('import.provider.signoff', signoff, company.owner, 400)
+  const signed = await company.cmd('import.provider.signoff', {
+    ...signoff, reservationsExplanation: 'Seven refused source rows excluded.',
+    futureNightsExplanation: 'Nights for refused rows excluded.',
+    refusalsExplanation: 'Checked each source row and recorded pending, declined, malformed, duplicate, unsupported and inquiry rows for separate review.',
+  })
+  assert.equal(signed.status, 'signed-off')
   const replay = await company.cmd('import.provider.preview', input)
   assert.equal(replay.plan.homes.length, 0)
+  assert.deepEqual(replay.plan.guests, [])
   assert.match(replay.plan.refusals.find(r => r.externalId === '681426').reason, /already exists/)
   await company.cmd('import.provider.apply', { id: replay.id, fingerprint: replay.fingerprint }, company.owner, 409)
   assert.equal((await company.state()).bookings.length, 10)
@@ -186,8 +206,19 @@ test('Lodgify booking reports keep native dates and IDs, report refused rows, an
   assert.equal((await company.db.prepare('SELECT COUNT(*) AS count FROM cb_opening_balances').first()).count, 2)
 
   const otherFiles = files.map(({ name, text }) => ({ name, text: text.replaceAll('Cabaña Brisa, East', 'Other Coast Cabin') }))
+  const otherReport = otherFiles.find(file => file.name === nativeName)
+  const [header, ...rows] = otherReport.text.trimEnd().split('\n')
+  const overlapping = rows[0].replace('0714201', '0714999').replace('Isabel Vega', 'Refused overlap')
+  otherReport.text = [`${header},New Provider Field`, ...[...rows, overlapping].map(row => `${row},unmapped`)].join('\n')
   const otherJob = await other.cmd('import.provider.preview', { ...input, files: otherFiles })
+  assert.deepEqual(otherJob.plan.mappings.find(m => m.file === nativeName).fields.at(-1), {
+    column: 'New Provider Field', destination: 'Excluded · unsupported column',
+  })
+  assert.match(otherJob.plan.refusals.find(r => r.externalId === '0714999').reason, /Overlaps reservation 0714201/)
+  assert.equal(otherJob.plan.guests.length, 10)
+  assert.ok(!otherJob.plan.guests.some(guest => guest.name === 'Refused overlap'))
   await other.cmd('import.provider.apply', { id: otherJob.id, fingerprint: otherJob.fingerprint })
+  assert.equal((await other.db.prepare('SELECT COUNT(*) AS count FROM cb_movein_guests').first()).count, 10)
   assert.equal((await other.state()).properties.find(p => p.id === home.id).name, 'Other Coast Cabin')
   assert.equal((await company.state()).properties.find(p => p.id === home.id).name, 'Cabaña Brisa, East')
   await company.cmd('import.provider.undo', { id: job.id })

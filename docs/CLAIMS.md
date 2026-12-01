@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:MIGRATE-005:start -->
 MIGRATE-005 · Migration from reservation source D · partial.
 
-Evidence: `src/cabin/movein/providers/lodgify.ts`, `tests/movein.test.mjs`, `docs/move-in-formats.md`.
+Evidence: `src/cabin/movein/providers/lodgify.ts`; `tests/movein.test.mjs`; `docs/move-in-formats.md`.
 
-Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs. The reviewed move-in uses supplementary owner terms, opening balances and feeds. Row refusals, replay protection and installation isolation are tested with a synthetic export. Refunds, agreements, media, website redirects and migrated guest access need separate evidence.
+Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs, with supplemental owner terms, opening balances and feeds. The preview lists the handling of every CSV column and identifies missing artifacts. Refusals, reconciliation, replay protection and installation isolation are tested with synthetic data. Property content and media, rates, messages, agreements, payment and refund history, tasks, website redirects and original guest links remain open.
 <!-- contract-status:MIGRATE-005:end -->

@@ -1,5 +1,6 @@
 import { channel, date, emailValid, nights, parseCsv, status, value } from './csv'
 import { isCutover, readCutover } from './cutover'
+import { lodgifyWarnings } from './lodgify'
 import { nativeRows } from './native'
 import type { NativeHome, NativeStay, Normalized, Provider, Table, Upload } from './types'
 export type { Location, Normalized, Provider, Refusal, SourceBalance, SourceGuest, SourceHome, SourceStay, Upload } from './types'
@@ -29,7 +30,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
     try {
       const native = nativeRows(provider, table)
       nativeHomes.push(...native.homes); nativeStays.push(...native.stays)
-      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns })
+      out.mappings.push({ file: table.name, kind: native.kind, columns: table.columns, ...(native.fields ? { fields: native.fields } : {}) })
     } catch (error) { out.refusals.push({ file: table.name, row: 1, kind: 'file', reason: error instanceof Error ? error.message : 'Unrecognized report' }) }
   }
   if (supplemental.homes.size > 100) throw new Error('Initial move-in supports at most 100 homes')
@@ -93,5 +94,6 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   if (provider === 'hostaway') out.warnings.push('Rental Activity does not include guest email/phone or native listing IDs. Homes match exact listing names; guest contact details remain empty where absent.')
   if (provider === 'ownerrez') out.warnings.push('Date Range Stay report lacks channel/status. Each reservation needs verified Channel and Status in the Cabin cutover file; blocks and pending holds are not imported as confirmed stays.')
   if (provider === 'guesty') out.warnings.push('Guesty reservations reports exclude owner stays. Export properties separately to include vacant homes; owner stays require separate handling.')
+  if (provider === 'lodgify') out.warnings.push(...lodgifyWarnings)
   return out
 }
