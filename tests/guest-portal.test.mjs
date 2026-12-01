@@ -1,11 +1,77 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {harness} from './harness.mjs'
 import {homeDay} from './home-calendar.mjs'
 import {erase} from './privacy-flow.mjs'
+import {attestArrival} from './readiness-helpers.mjs'
 
 const zone='America/New_York',day=n=>homeDay(n,zone)
 const direct={enabled:true,slug:'pine-ridge',description:'A quiet cabin',nightlyCents:18000,cleaningCents:7500,extraGuestCents:2000,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'Lodging tax',taxBps:900,countyTaxLabel:'County',countyTaxBps:100,agreement:'Quiet hours after 10 pm',requireIdentity:false,policyName:'Flexible',retainedBps:0,noShowBps:10000}
+
+test('OPS-008: verified guest checkout keeps the first local departure on the day board and the turnover needs its own evidence',async()=>{
+ const selected='2026-11-15', actual='2026-11-16T00:37:25.000Z'
+ const h=await harness({now:'2026-11-12T20:00:00Z'})
+ try{
+  const home=await h.cmd('property.save',{name:'Island Cottage',ownerName:'Karen',ownerEmail:'karen@stay.example',commissionBps:2000})
+  const cleaner=await h.person('Dale'), manager=await h.person('Mira','manager')
+  await h.cmd('home.settings',{propertyId:home.id,address:'24 Test Lane',timeZone:'Pacific/Honolulu',checkOutTime:'10:00',checkInTime:'16:00',cleanerId:cleaner.id,checklist:['Clean'],photosRequired:1})
+  await h.cmd('readiness.plan',{propertyId:home.id,revision:'',supplies:['Linens'],inspectorId:manager.id})
+  const book=async(guestName,guestEmail,start,end)=>h.cmd('reservation.request',{propertyId:home.id,channel:'airbnb',guestName,guestEmail,start,end})
+  const departure=await book('Alex Rivera','alex@stay.example','2026-11-13',selected)
+  const arrival=await book('Sam Okafor','sam@stay.example',selected,'2026-11-17')
+  const stay=await h.accessState()
+  const pathFor=id=>'/stay/'+stay.guestPortalLinks.find(link=>link.bookingId===id).token
+  const path=pathFor(departure.bookingId), checkoutPath=path+'/checkout'
+  const guest=await h.verifyGuest(path), other=await h.verifyGuest(pathFor(arrival.bookingId))
+  const booking=stay.bookings.find(b=>b.id===departure.bookingId)
+  const checkout=async(action,body,cookie=guest)=>h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie,'content-type':'application/x-www-form-urlencoded'},body,redirect:'manual'})
+  const board=async()=>(await h.send('/app/readiness?from='+selected,undefined,manager.cookie)).text
+
+  assert.doesNotMatch((await h.send(path,undefined,guest)).text,/Confirm checkout/)
+  assert.equal((await checkout(checkoutPath,new URLSearchParams({revision:booking.revision}))).status,409)
+  await h.restart({now:actual})
+  assert.equal((await h.send(checkoutPath,{revision:booking.revision})).status,401)
+  assert.equal((await h.send(checkoutPath,{revision:booking.revision},other)).status,401)
+  assert.equal((await h.send(checkoutPath,{revision:booking.revision},guest,{origin:'https://unrelated.example'})).status,403)
+  assert.match(await board(),/Unknown · no current check-out recorded/)
+
+  const page=await h.send(path,undefined,guest)
+  assert.match(page.text,/Your stay has ended/)
+  const form=page.text.match(/<form method="post" action="([^"]+)"><input type="hidden" name="revision" value="([^"]+)"><button type="submit">Confirm checkout<\/button>/)
+  assert.ok(form,'the verified stay page has a checkout form')
+  assert.equal(form[1],checkoutPath)
+  const fields=new URLSearchParams({revision:form[2]})
+  const submitted=await checkout(form[1],fields)
+  assert.equal(submitted.status,303)
+  assert.equal(submitted.headers.get('location'),path)
+  const receipt=await h.send(path,undefined,guest)
+  assert.match(receipt.text,/Checked out <time[^>]+>[^<]*2:37 pm HST<\/time>/)
+  assert.doesNotMatch(receipt.text,/Confirm checkout/)
+
+  await h.restart({now:'2026-11-16T00:45:00Z'})
+  assert.equal((await checkout(form[1],fields)).status,303)
+  const recorded=await board()
+  assert.ok(recorded.includes(`datetime="${selected}T10:00"`),'scheduled time stays distinct')
+  assert.ok(recorded.includes(`Checked out · <time datetime="${actual}">`),'the retry keeps the first server timestamp')
+  assert.match(recorded,/2:37 pm HST<\/time><\/dd><dt>Source<\/dt><dd>Guest portal<\/dd>/)
+  assert.match(recorded,/home-ready not-ready/)
+  assert.match(recorded,/Cleaning not done yet \(Dale\)/)
+
+  const turnover=(await h.state()).turnovers.find(t=>t.bookingId===departure.bookingId)
+  const job={id:turnover.id,revision:turnover.revision,caption:'Cleaned cottage'}
+  const photo={photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}
+  await h.cmd('turnover.complete',{...job,checks:['Clean']},cleaner.cookie,400)
+  await h.cmd('turnover.complete',{...job,checks:['Other'],photos:[photo]},cleaner.cookie,400)
+  await h.cmd('turnover.complete',{...job,checks:['Clean'],photos:[photo]},cleaner.cookie)
+  assert.match(await board(),/home-ready not-ready/)
+  await attestArrival(h,arrival.bookingId,manager.cookie)
+  const ready=await board()
+  assert.match(ready,/home-ready ready/)
+  assert.ok(ready.includes(`Checked out · <time datetime="${actual}">`),'cleaning completion preserves the guest departure')
+  assert.match(ready,/<dt>Source<\/dt><dd>Guest portal<\/dd>/)
+ }finally{await h.close()}
+})
 
 test('GUEST-002: the stay page lists the guest’s tasks, shows the versioned guide and timed code to the holder only, and withdraws access on cancellation, checkout, expiry or replacement',async()=>{
  const h=await harness()

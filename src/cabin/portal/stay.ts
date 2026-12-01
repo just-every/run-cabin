@@ -9,11 +9,13 @@ import { homeSettings } from '../homes'
 import { codeState } from '../codes'
 import { between, instant, when } from '../clock'
 import { h } from '../ui/shared'
+import { atHome } from '../ui/ops'
 import { unseal } from '../seal'
 import type { Bindings } from '../../auth.server'
 import { portalGuide,portalTasks,reservationFacts,accessLive } from './page'
 import { portalBalance } from './balance'
 import { portalShell } from './shell'
+import { checkoutAvailable, guestCheckoutAt } from './checkout'
 import type { PortalContext } from './auth'
 
 export function portalAccess(p:PortalContext){
@@ -22,6 +24,9 @@ export function portalAccess(p:PortalContext){
 }
 export async function stayPage(request:Request,env:Bindings,p:PortalContext,reported=false){
  const {data,booking,link}=p,home=data.properties.find(h=>h.id===booking.propertyId)!,path='/stay/'+link.token,{settings:s,code,blocked,ended,live}=portalAccess(p)
+ const out=guestCheckoutAt(booking)
+ const checkout=out?`<section class="panel"><h2>Checkout</h2><p role="status">Checked out <time datetime="${h(out)}">${h(atHome(data,home.id,out))}</time>. Your host can see your departure.</p></section>`
+  :checkoutAvailable(booking,s)?`<section class="panel"><h2>Checkout</h2><p>Confirm once everyone in your party has left the property.</p><form method="post" action="${path}/checkout"><input type="hidden" name="revision" value="${h(booking.revision)}"><button type="submit">Confirm checkout</button></form></section>`:''
  const body=ended?'<p class="notice">Your stay has ended, so your door code and arrival instructions are no longer shown.</p>':blocked||!code?'<p class="notice">Complete your required tasks before door access is released. Your host will confirm when access is ready.</p>':!live?'<p class="notice">Your host has withheld access. Contact your host.</p>':`<div class="code-card"><p class="eyebrow">Your door code</p><p class="code">${h(code.code)}</p><p class="chip ${codeState(code)==='active'?'chip-good':''}"><span class="dot"></span>${h(codeState(code)==='active'?'Active now':codeState(code)==='scheduled'?'Not active yet':'Expired')}</p><p>Works ${h(between(code.validFrom,code.validUntil))}.</p></div><dl class="facts"><dt>Check in</dt><dd>${h(when(code.validFrom))}</dd><dt>Check out</dt><dd>${h(when(code.validUntil))}</dd><dt>Address</dt><dd>${s.address?`<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(s.address)}" rel="noreferrer">${h(s.address)}</a>`:'Your host will send the address.'}</dd></dl><p class="muted">${code.lock.state==='set'?'This code is set on the door lock.':'Your host sets this code on the door keypad before you arrive.'}</p>`
  let offers=await promotionGuestPanel(env,booking.id)
  for(const offer of (await env.DB.prepare("SELECT id,data FROM cb_records WHERE kind='promotionOffers' AND json_extract(data,'$.bookingId')=?").bind(booking.id).all<{id:string;data:string}>()).results){const raw=JSON.parse(offer.data),token=raw.tokenSealed?await unseal(env.SESSION_SECRET,'promotion-offer',raw.tokenSealed):null;if(token)offers=offers.replace(`href="/offers/${token}"`,`href="${path}/offers/${offer.id}"`)}
@@ -29,7 +34,7 @@ export async function stayPage(request:Request,env:Bindings,p:PortalContext,repo
  const tasks=(await portalTasks(env,data,booking,path)).replace(/href="\/book\/stay\/agreement\/[a-f0-9-]{72}"/g,`href="${path}/agreement"`)
  const identity=verificationGuestPanel(data,booking.id).replace(/href="\/book\/verification\/[a-f0-9-]{72}"/g,`href="${path}/verification"`)
  const reporting=!ended?guestWorkForm()+guestRecovery(data,booking.id)+`<section class="panel"><h2>Report a problem</h2><p>Your host reviews the problem and approves the response. For an emergency, contact local emergency services.</p><form method="post"><label>Issue type<select name="category"><option value="other">Host review</option><option value="access">Access problem</option><option value="maintenance">Maintenance</option><option value="cleaning">Cleaning</option><option value="emergency">Emergency — call 911 now</option></select></label><label>What needs attention?<textarea name="reason" rows="4" maxlength="2000" required></textarea></label><button type="submit">Report to your host</button></form></section>`:''
- return portalShell(home.name,`<section class="panel stay-sheet"><p class="eyebrow">Your stay</p><h1>${h(home.name)}</h1><dl class="facts">${reservationFacts(booking,s)}</dl>${body}</section>${tasks}${paymentLink}${live?portalGuide(data,s,home.id,path):''}${identity}${offers}${guestIssuePanels(data,booking.id)}${new URL(request.url).searchParams.get('maintenance')==='reported'?'<p class="notice" role="status">Maintenance report saved. Your host and maintenance team will follow up.</p>':''}${reporting}${reported?'<p class="notice" role="status">Problem reported. Your host has a recovery case and will follow up.</p>':''}<form method="post" action="${path}/signout"><button>End this guest session</button></form>`)
+ return portalShell(home.name,`<section class="panel stay-sheet"><p class="eyebrow">Your stay</p><h1>${h(home.name)}</h1><dl class="facts">${reservationFacts(booking,s)}</dl>${body}</section>${checkout}${tasks}${paymentLink}${live?portalGuide(data,s,home.id,path):''}${identity}${offers}${guestIssuePanels(data,booking.id)}${new URL(request.url).searchParams.get('maintenance')==='reported'?'<p class="notice" role="status">Maintenance report saved. Your host and maintenance team will follow up.</p>':''}${reporting}${reported?'<p class="notice" role="status">Problem reported. Your host has a recovery case and will follow up.</p>':''}<form method="post" action="${path}/signout"><button>End this guest session</button></form>`)
 }
 export async function stayJson(env:Bindings,p:PortalContext){
  const {data,booking}=p,{settings,code,live}=portalAccess(p),balance=await portalBalance(env,data,booking)

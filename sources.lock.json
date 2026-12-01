@@ -2560,7 +2560,7 @@
       "executable": false
     },
     "src/cabin/guest.ts": {
-      "sha256": "ddc408cafd8df25824a52853d678b00102859067e23a4e640e8949ab74070016",
+      "sha256": "c5355806885f066b955f0605f7e14256d62dcd430ab6c9cf5d0129946e64d3e6",
       "executable": false
     },
     "src/cabin/guests/commands.ts": {
@@ -2808,7 +2808,7 @@
       "executable": false
     },
     "src/cabin/model.ts": {
-      "sha256": "b830c674003d1d2501bcf2bf32ecb5fb2f314fc84659819b72c3a2b9f9671894",
+      "sha256": "0c49cf42f407c08f93684955ce0eee2d2a2d4d337609216b1cf8e7c027f69006",
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
@@ -3023,6 +3023,10 @@
       "sha256": "bdc5221413ef00e2b41e55dc29127746563942f9a116b06da82bc40805ecae14",
       "executable": false
     },
+    "src/cabin/portal/checkout.ts": {
+      "sha256": "b3f24d2eb4c8fa689059fc8d0f6306bc5857205754174d6e63d5e0c0136ee0de",
+      "executable": false
+    },
     "src/cabin/portal/commands.ts": {
       "sha256": "510abe7793d0aa62d6d966ddba265a2fb7548ca541ef985421eb009487da1f87",
       "executable": false
@@ -3048,7 +3052,7 @@
       "executable": false
     },
     "src/cabin/portal/stay.ts": {
-      "sha256": "fa5054d8ecd15af79ac2364ffc8612747a26a27be300e0bc91424b00c747401e",
+      "sha256": "fb5075d8ddae1ce22d531eb34cfd5fb82a4e96000c367231e3c12b15b9a76d1d",
       "executable": false
     },
     "src/cabin/portal/types.ts": {
@@ -3496,7 +3500,7 @@
       "executable": false
     },
     "src/cabin/ui/departures.ts": {
-      "sha256": "ea547452506095158833aa77e0d27cba21cfc5993ec5cc4abd09a4e1504e1abb",
+      "sha256": "be94eed5d3873873ee63a95d4266c9804bafae99433cea96318ae56a0f1ab0b9",
       "executable": false
     },
     "src/cabin/ui/direct.ts": {
@@ -6396,7 +6400,7 @@
       "executable": false
     },
     "tests/guest-portal.test.mjs": {
-      "sha256": "fb38c752222b5f890d576876a11c57b2edba7588639a0a2db4ca44e253d94602",
+      "sha256": "5365cc377548b4c367698beb20c67d37ba75acf34d57753cb7ca9ad8ffc72a87",
       "executable": false
     },
     "tests/guests.test.mjs": {

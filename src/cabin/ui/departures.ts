@@ -1,6 +1,7 @@
 import type { Booking, Turnover } from '../model'
 import { homeSettings } from '../homes'
 import { channelName } from '../inventory'
+import { guestCheckoutAt } from '../portal/checkout'
 import { checkoutTime } from '../turnover-window'
 import { when } from '../clock'
 import { atHome } from './ops'
@@ -15,9 +16,9 @@ export function departures(s: any, day: string) {
   const cards = stays.map(b => {
     const settings = homeSettings(s, b.propertyId), scheduled = checkoutTime(settings, b)
     const turnover: Turnover | undefined = s.turnovers.find((t: Turnover) => t.bookingId === b.id && t.propertyId === b.propertyId && t.status !== 'cancelled' && t.status !== 'draft' && t.bookingRevision === b.revision)
-    const out = turnover?.checkedOut
-    const actual = out && Number.isFinite(Date.parse(out.at)) ? `<time datetime="${h(out.at)}">${h(atHome(s, b.propertyId, out.at))}</time>` : 'Unknown · no current check-out recorded'
-    const source = out ? out.source === 'cleaner' ? 'Cleaner observation' : out.source === 'staff' ? 'Staff entry' : 'Unknown source' : 'Unknown'
+    const guestAt = guestCheckoutAt(b), out = turnover?.checkedOut, at = guestAt ?? out?.at
+    const actual = at && Number.isFinite(Date.parse(at)) ? `Checked out · <time datetime="${h(at)}">${h(atHome(s, b.propertyId, at))}</time>` : 'Unknown · no current check-out recorded'
+    const source = guestAt ? 'Guest portal' : out?.source === 'cleaner' ? 'Cleaner observation' : out?.source === 'staff' ? 'Staff entry' : 'Unknown'
     const reservation = `/app/calendar?from=${encodeURIComponent(day)}&amp;reservation=${encodeURIComponent(b.id)}`
     return `<article class="record"><h3>${h(propertyName(s, b.propertyId))}</h3><p>${h(guestOf(b))} · ${h(channelName(b.channel))}</p>
       <dl class="facts"><dt>Scheduled check-out</dt><dd><time datetime="${h(scheduled)}">${h(when(scheduled))}</time> · ${h(settings.timeZone)}</dd>
