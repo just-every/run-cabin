@@ -6404,7 +6404,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "e0683ee71944b1b9eac6bd4a5182151d36bd174eb37237495ff27063e1011775",
+      "sha256": "5c50c8efdfb7a512e50b117a2867124f25752690c6a00a34065c0e1988f114ca",
       "executable": false
     },
     "tests/home-calendar.mjs": {
@@ -6444,7 +6444,7 @@
       "executable": false
     },
     "tests/launch.test.mjs": {
-      "sha256": "f0eba6918eaba3d7ef5c63b3d140c149a75f13c9098f5686da771466bdc259a5",
+      "sha256": "dc5f431fe134008ee62ab52f4b1068c4b9e3bdd14060d3c686b11f53c0203abf",
       "executable": false
     },
     "tests/ledger.test.mjs": {
@@ -6544,7 +6544,7 @@
       "executable": false
     },
     "tests/readiness-browser.test.mjs": {
-      "sha256": "96d6f809a5c345a2d205b968c899ca04a654c46e13365594bcb490794073b81b",
+      "sha256": "9e59cd874ba9106b52508f15bfa08ee23b8472f0d509cd541c17739add9afd84",
       "executable": false
     },
     "tests/readiness-helpers.mjs": {

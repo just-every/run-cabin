@@ -47,7 +47,8 @@ test('OPS-008: desktop and phone day board explain declined requests and open th
 
 
 test('REPORT-001: desktop and phone reports filter, explain denominators, drill to sources and download complete totals',{timeout:120000},async()=>{
- const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true});let browser
+ const setupName='Ashgrove Mountain Stays and Property Management'
+ const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,brandName:setupName});let browser
  try{
   const b=await reportBooks(h),manager=await h.person('ReportViewer','manager');browser=await chromium.launch({headless:true,...(process.env.CABIN_CHROMIUM?{executablePath:process.env.CABIN_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CABIN_CHROMIUM?['--no-sandbox']:[])]})
   const evidence=process.env.CABIN_REPORT_SHOTS??'./test-results/reports';await mkdir(evidence,{recursive:true})
@@ -56,6 +57,22 @@ test('REPORT-001: desktop and phone reports filter, explain denominators, drill 
    try{
     const [name,value]=manager.cookie.split('=');await context.addCookies([{name,value,url:h.origin}]);const page=await context.newPage();page.setDefaultTimeout(12000)
     await page.goto(h.origin+'/app/reports?'+reportMonth);await expect(page.getByRole('heading',{name:'Reports',exact:true})).toBeVisible()
+    const nav=page.locator('.rail nav')
+    assert.deepEqual([await page.locator('.rail [data-rer-name]').innerText(),(await page.title()).split(' · ').at(-1),await nav.getAttribute('aria-label')],[setupName,setupName,setupName+' workspace'])
+    if(process.env.CABIN_REPORT_SHOTS){
+     const screens=[['workspace','/app/reports?'+reportMonth],['channels','/app/channels'],['move-in','/app/movein'],['questions','/app/questions'],['owner-portal','/app/owners/preview?property='+encodeURIComponent(b.p.id)]]
+     for(const size of [1440,390]){
+      await page.setViewportSize({width:size,height:1000})
+      for(const [label,path] of screens){
+       const response=await page.goto(h.origin+path)
+       assert.equal(response.status(),200,label)
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' fits '+size)
+       await page.screenshot({path:join(evidence,label+'-'+size+'.png')})
+      }
+     }
+     await page.setViewportSize({width,height:1000})
+     await page.goto(h.origin+'/app/reports?'+reportMonth)
+    }
     await page.getByText('Occupancy denominator',{exact:true}).click();await expect(page.getByText(/Occupancy = distinct confirmed guest nights/)).toBeVisible()
     await page.getByText('Accounting basis',{exact:true}).click();await expect(page.getByText(/Financial rows use immutable journal effective dates/)).toBeVisible()
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'reports fit the viewport')
