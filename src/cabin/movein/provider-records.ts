@@ -6,7 +6,7 @@ import { type Context, type Booking, type Connection, kinds, query, need, newId 
 import { dispatch } from '../dispatch'
 import { scheduleMessages } from '../inbox/schedule'
 import type { Normalized } from './providers'
-import { importRecordId, listingId } from './provider-plan'
+import { importRecordId, isLodgifyListing, listingId } from './provider-ids'
 export interface Inventory { properties:unknown[]; records:{kind:string;id:string;data:string}[]; guests:{id:string;source_id:string;data:string}[]; balances:{id:string;property_id:string;source_id:string;owner_email:string;amount_cents:number;as_of:string}[] }
 export function capture(c:Context,ids:Set<string>):Inventory{
  const bookings=new Set(c.data.bookings.filter(b=>ids.has(b.propertyId)).map(b=>b.id)),guests=new Set(c.data.guests.filter(g=>bookings.has(g.bookingId)).map(g=>g.id))
@@ -50,6 +50,7 @@ const stable=(rows:unknown[])=>JSON.stringify([...rows].sort((a:any,b:any)=>Stri
 export async function removeRecords(c:Context,id:string,inventory:Inventory){
  const ids=new Set((inventory.properties as {id:string}[]).map(p=>p.id)),current=capture(c,ids)
  need(stable(current.properties)===stable(inventory.properties)&&stable(current.records)===stable(inventory.records),'Imported listings or dependent records changed. Undo is blocked to preserve your work.',409)
+ need(!c.data.inbox.some(inbox=>inbox.lifecycle?.homes.some(home=>ids.has(home.propertyId)&&isLodgifyListing(home.propertyId))),'An imported Lodgify listing now has its own message schedule. Undo is blocked to preserve your work.',409)
  const guests=(await c.db.prepare('SELECT id,source_id,data FROM cb_movein_guests WHERE movein_id=?').bind(id).all()).results
  const balances=(await c.db.prepare('SELECT id,property_id,source_id,owner_email,amount_cents,as_of FROM cb_opening_balances WHERE movein_id=?').bind(id).all()).results
  need(stable(guests)===stable(inventory.guests)&&stable(balances)===stable(inventory.balances),'Imported guests or owner balances changed. Undo is blocked to preserve your work.',409)

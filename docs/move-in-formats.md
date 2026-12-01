@@ -42,6 +42,8 @@ Lodgify `Booked` stays block Cabin's calendar. Cancellations import as history. 
 
 Check **Columns excluded from import** on the preview for unmapped headings by file. Keep the original exports for those values. Cabin refuses conflicting rows with the same reservation ID and refuses name-only matches when the listing name is ambiguous. Correct those rows or map the stable listing ID and preview again.
 
+Imported opening balances are retained for cutover reconciliation in **Move in**. For Lodgify homes, automatic guest messages start off. After turning off the old schedule, open **Inbox → Lifecycle messages by home** and enable the messages you want Cabin to send.
+
 ## Cabin supplemental cutover CSV
 
 The filename must start with `cabin-cutover` and end in `.csv` or `.tsv`. Every row supplies `Provider` (`guesty`, `hostaway`, `ownerrez` or `lodgify`) and `Record type`. Header order is arbitrary. Unused columns may be blank.

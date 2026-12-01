@@ -2,8 +2,7 @@ import { need, sha } from '../model'
 import { normalizeProvider, type Normalized } from './providers'
 import { load } from '../storage'
 import { overlaps } from '../inventory'
-export const listingId = (provider:string,id:string) => `migrate:${provider}:${id}`
-export const importRecordId = (provider:string,job:string,kind:'stay'|'balance',id:string) => `${provider==='lodgify'?'migrate:lodgify':job}:${kind}:${id}`
+import { importRecordId, listingId } from './provider-ids'
 /** Refusals retain their source IDs; no reservation whose listing/guest was refused can slip through. */
 export async function providerPlan(db:D1Database,input:Record<string,unknown>):Promise<Normalized>{
  let plan:Normalized

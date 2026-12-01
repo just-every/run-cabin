@@ -1,6 +1,6 @@
 import { load } from '../storage'
 import type { Normalized } from './providers'
-import { importRecordId, listingId } from './provider-plan'
+import { importRecordId, listingId } from './provider-ids'
 export interface Totals { reservations:number; futureNights:number; ownerBalanceCents:number }
 export const futureNights = (stays:{start:string;end:string;status:string}[],asOf:string) => stays.filter(s=>s.status==='confirmed'&&s.end>asOf).reduce((n,s)=>n+Math.max(0,(Date.parse(s.end)-Date.parse(s.start>asOf?s.start:asOf))/86400000),0)
 export function comparison(source:Totals,destination:Totals){

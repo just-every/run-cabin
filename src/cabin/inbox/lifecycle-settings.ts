@@ -1,5 +1,6 @@
 import { type Context, type InboxSettings, type MessageChannel, type ScheduleRule, type ScheduleSetting, need, text, newId, property } from '../model'
 import { DEFAULT_SCHEDULE, RULES, RULE_NAMES, stored, inboxSettings } from './settings'
+import { isLodgifyListing } from '../movein/provider-ids'
 export interface LifecycleHome {
  propertyId: string; revision: string; schedule: Record<ScheduleRule, ScheduleSetting>;
  quietFrom: string; quietUntil: string; channels: MessageChannel[]; managerEmail: string
@@ -8,7 +9,12 @@ export interface LifecycleSettings { homes: LifecycleHome[]; optouts: { bookingI
 export const lifecycleSettings = (inbox: InboxSettings): LifecycleSettings => inbox.lifecycle ?? { homes: [], optouts: [] }
 export function lifecycleHome(data: { inbox: InboxSettings[] }, propertyId: string): LifecycleHome {
  const inbox = inboxSettings(data), home = inbox.lifecycle?.homes.find(h => h.propertyId === propertyId)
- return home ?? { propertyId, revision: '', schedule: inbox.schedule, quietFrom: '', quietUntil: '', channels: ['email', 'sms', 'booking.com'], managerEmail: '' }
+ if (home) return home
+ // A CSV import can run alongside the source's guest messaging. Activation uses explicit per-home rules.
+ const schedule = isLodgifyListing(propertyId)
+  ? Object.fromEntries(RULES.map(rule => [rule, { ...inbox.schedule[rule], enabled: false }])) as LifecycleHome['schedule']
+  : inbox.schedule
+ return { propertyId, revision: '', schedule, quietFrom: '', quietUntil: '', channels: ['email', 'sms', 'booking.com'], managerEmail: '' }
 }
 export function lifecycleCommand(c: Context, name: string, p: Record<string, unknown>) {
  if (name === 'inbox.lifecycle') {

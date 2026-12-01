@@ -195,6 +195,7 @@ test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile
   ])
   const saved = await h.accessState()
   const stay = saved.bookings.find(booking => booking.guestName === 'Parker Finch')
+  assert.ok(!saved.scheduled.some(message => saved.bookings.some(booking => booking.id === message.bookingId)))
   assert.equal(stay.channel, 'airbnb')
   assert.equal(stay.start, '2026-11-08')
   assert.equal(stay.guestEmail, 'parker@guest.example')
@@ -229,5 +230,12 @@ test('MIGRATE-005: owners map Lodgify CSVs, approve exact previews and reconcile
   assert.deepEqual(repeatedSourceIds.plan.balances, [])
   assert.ok(repeatedSourceIds.plan.refusals.some(row => row.externalId === '00041' && /already exists/.test(row.reason)))
   assert.ok(repeatedSourceIds.plan.refusals.some(row => row.externalId === 'owner-009-20261017' && /already exists/.test(row.reason)))
+  await h.restart()
+  assert.ok(!(await h.state()).scheduled.some(message => message.bookingId === stay.id))
+  const inbox = await h.send('/app/inbox', undefined, h.owner)
+  assert.ok(inbox.text.includes('Checkout reminder · off'))
+  await h.cmd('inbox.lifecycle', { propertyId: stay.propertyId, revision: '', managerEmail: 'manager@stay.example',
+   email: true, checkoutEnabled: true })
+  assert.ok((await h.state()).scheduled.some(message => message.bookingId === stay.id && message.rule === 'checkout'))
  } finally { await h.close() }
 })
