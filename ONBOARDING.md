@@ -35,6 +35,9 @@ Cabin owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
+For installed app wording and business rules, see
+[Adapt Cabin](docs/adapting.md).
+
 The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
 `SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
 may prompt for it or accept the documented owner-email flag. Managed secrets

@@ -26,6 +26,8 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 If RER cannot fetch the pinned pnpm or Node, see
 [toolchain recovery](RUN-LOCALLY.md#recover-a-pinned-toolchain-download) and
 resume the same `rer dev` from this checkout.
+If setup claims the owner and then fails under a Linux container, see
+[container setup recovery](RUN-LOCALLY.md#resume-setup-in-a-linux-container).
 
 ## Run it locally
 
@@ -104,6 +106,9 @@ flags, private state, deployment inputs and remote limitations.
 Cabin's product code is under `src/cabin/` and its run site is under
 `src/site/`. The Worker also runs channel polling, turnover dispatch and guest
 message jobs. Local development uses D1 and suppresses outgoing mail.
+
+Start with [Adapt Cabin](docs/adapting.md) for public branding, property
+register extensions, workflow defaults and a runnable business example.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

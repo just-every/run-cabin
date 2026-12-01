@@ -1,8 +1,13 @@
 import { type Actor, need } from '../model'
 import { load } from '../storage'
 import { hasAction, pageAction, requireAction, requireProperty } from './policy'
+import { canReadPropertyRegister } from '../properties/register'
 /** Every private HTTP read is either scoped here or denied before its handler runs. */
 export async function readScope(db:D1Database,actor:Actor,url:URL){
+ if(url.pathname==='/api/cabin/properties.csv'){
+  need(canReadPropertyRegister(actor),'Property register access required',403)
+  return
+ }
  if(!actor.scope||actor.scope.propertyIds.includes('*')&&actor.scope.actions.includes('*'))return
  const path=url.pathname
  if(path==='/api/cabin/state'||path==='/app')return

@@ -7,6 +7,8 @@ import { bankState } from './finance/banking/store'
 import { questionCommand } from './questions/commands'
 import { reportSharingCommand } from './reports/sharing'
 import { projectState } from './permissions/projection'
+import { canReadPropertyRegister } from './properties/register'
+import { cabinProfile } from './profile'
 import { expireQuotes } from './reservations/quotes'
 import { agentState } from './channel-agent/store'
 import { promotionState } from './promotions/store'
@@ -61,6 +63,9 @@ if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
 }
 export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]}){
  await assertLive(env.DB,actor);const data=page?.data??await load(env.DB)
+ if(!cabinProfile.propertyReferenceLabel||!canReadPropertyRegister(actor)){
+  data.properties=data.properties.map(({registerReference:_,...p})=>p)
+ }
  if(actor.role==='cleaner'){data.guestPortalLinks=[];data.staffQuotes=[];data.inquiries=[];
   data.statementSchedules=[];
   data.financialAllocations=[];data.sharedCosts=[];data.workExpenses=[];data.propertyProfiles=[]; data.managementTerms=[];

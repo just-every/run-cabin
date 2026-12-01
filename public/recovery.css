@@ -2,7 +2,7 @@
 .cabin .recovery .recovery-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .cabin .recovery-proposal{margin:18px 0;padding:16px;border:1px solid color-mix(in srgb,var(--rer-border) 35%,transparent);border-radius:12px}
 .cabin .recovery-proposal h4:first-child{margin-top:0}
-.cabin .recovery-guest{padding:14px;background:color-mix(in srgb,var(--rer-accent) 6%,var(--rer-surface));border-radius:8px}
+.cabin .recovery-guest{padding:14px;background:color-mix(in srgb,var(--pine) 6%,var(--rer-surface));border-radius:8px}
 .cabin .recovery-propose,.cabin .recovery-history,.cabin .recovery-access{margin:18px 0}
 .cabin .recovery-propose form{margin-top:14px}
 .cabin .recovery-history ol{padding-left:22px}

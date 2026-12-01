@@ -68,6 +68,28 @@ rer dev
 Keep that PATH for later launch and verification commands in this checkout.
 The two version commands should match `.node-version` and `packageManager`.
 
+## Resume setup in a Linux container
+
+If setup claims its owner and then prints `Your application is running locally
+failed (Error)`, check whether the container is collecting exited processes:
+
+```sh
+ps -p 1 -o comm=
+ps -eo ppid,stat,comm | awk '$1 == 1 && $2 ~ /^Z/ { print }'
+```
+
+On containers where PID 1 leaves orphaned Worker or build processes defunct,
+RER cannot finish its temporary server cleanup. Use a container init when
+available. In an existing Linux container with Python 3, retry under the
+provided process reaper:
+
+```sh
+python3 scripts/reap-local-processes.py rer dev --foreground
+```
+
+It reaps exited descendants while the app runs. The retry keeps the saved
+owner and database. Use `rer dev --stop` from another shell to stop it.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable

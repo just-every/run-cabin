@@ -4,9 +4,10 @@
    tabular numerals. The --rer-* tokens come from rer-theme.css; the app's own
    palette is defined once here. Calendar: calendar.css; operations: ops.css. */
 :root {
-  --pine: var(--rer-accent);
-  --pine-2: #17513d;
-  --pine-tint: #e8f2ed;
+  --pine: var(--rer-brand-accent, #0f3d2e);
+  --pine-text: var(--rer-brand-accent-text, #fff);
+  --pine-2: color-mix(in srgb, var(--pine) 94%, var(--pine-text));
+  --pine-tint: color-mix(in srgb, var(--pine) 10%, #fff);
   --amber: #f4a63a;
   --amber-ink: #8a520c;
   --amber-tint: #fef3e0;
@@ -73,7 +74,7 @@
 .cabin .nav-group{display:grid;gap:2px}.cabin .nav-group+.nav-group{border-top:1px solid var(--line-2);padding-top:8px}
 .cabin .rail nav a{display:flex;align-items:center;gap:12px;min-height:38px;padding:0 12px;border-radius:10px;color:var(--ink-2);text-decoration:none;font-weight:500;font-size:14.5px}
 .cabin .rail nav a:hover{background:var(--wash);color:var(--ink)}
-.cabin .rail nav a[aria-current]{background:linear-gradient(115deg,var(--pine-2),var(--pine));color:#fff;box-shadow:0 4px 12px -6px rgba(15,61,46,.6)}
+.cabin .rail nav a[aria-current]{background:linear-gradient(115deg,var(--pine-2),var(--pine));color:var(--pine-text);box-shadow:0 4px 12px -6px rgba(15,61,46,.6)}
 .cabin .rail nav a span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cabin .count{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--amber);color:#3b2504;font:700 12px/22px var(--rer-font-body);text-align:center}
 .cabin .me{margin-top:auto;padding:12px 4px 0;border-top:1px solid var(--line-2);display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px}
@@ -147,11 +148,11 @@
 .rer-themed .cabin label.check,.cabin .check{display:flex;align-items:flex-start;gap:10px;font-weight:500}
 .cabin fieldset{border:0;padding:0;margin:0 0 6px;min-width:0}.cabin legend{font-weight:650;font-size:13px;margin-bottom:8px;color:var(--ink-2)}
 .cabin .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.rer-themed .cabin button,.cabin .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:40px;padding:0 16px;border:1px solid var(--pine);border-radius:10px;background:var(--pine);color:#fff;font:600 14px/1.2 var(--rer-font-body);text-decoration:none;cursor:pointer;transition:background-color .12s,border-color .12s}
+.rer-themed .cabin button,.cabin .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:40px;padding:0 16px;border:1px solid var(--pine);border-radius:10px;background:var(--pine);color:var(--pine-text);font:600 14px/1.2 var(--rer-font-body);text-decoration:none;cursor:pointer;transition:background-color .12s,border-color .12s}
 .rer-themed .cabin form>button[type=submit]{justify-self:start}
 .rer-themed .cabin button:hover,.cabin .button.primary:hover{background:var(--pine-2);border-color:var(--pine-2)}
 .cabin .button{background:var(--rer-surface);color:var(--pine);border-color:var(--field)}.cabin .button:hover{border-color:#aab4bd;background:var(--wash)}
-.cabin .button.primary{background:var(--pine);color:#fff;border-color:var(--pine)}
+.cabin .button.primary{background:var(--pine);color:var(--pine-text);border-color:var(--pine)}
 .cabin .button .icon{width:18px;height:18px}
 .rer-themed .cabin button.quiet,.rer-themed .cabin form.quiet button,.rer-themed .cabin .add-line{background:var(--rer-surface);color:var(--pine);border-color:var(--field)}
 .rer-themed .cabin button.quiet:hover,.rer-themed .cabin form.quiet button:hover,.rer-themed .cabin .add-line:hover{background:var(--wash);border-color:#aab4bd}

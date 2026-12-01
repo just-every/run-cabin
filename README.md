@@ -24,6 +24,13 @@ To start it again later, run `cd run-cabin && rer dev`. RER selects pinned Node 
 
 For a lasting installation with your own mailbox, in place of the one line use `npx -y @runeditrun/rer setup just-every/run-cabin` (enter your email when prompted), then `rer dev` in the `run-cabin` folder. Development mail is silently suppressed. Use the local personas below to try manager and cleaner roles. Hosted installations use email invitations. No provider account or purchased domain is needed locally.
 
+## Adapt Cabin
+
+Use the [adaptation guide](docs/adapting.md) to set your branding, add a
+searchable reference to the property register and choose a turnover photo
+default. The [Atlas Robotics example](examples/atlas-robotics/README.md)
+walks through all three changes in a separate worktree.
+
 ## Do the first jobs
 
 1. **Properties & people:** add a property, owner name/email and commission. Enter commission as a percentage, for example 15 for 15%. The installation owner adds an active cleaner and sends their invitation. Only the owner grants access. Managers operate the portfolio; cleaners see only their own jobs.
@@ -81,10 +88,10 @@ For another environment include the same `--environment NAME` used at deploy. Re
 ## Development
 
 ```sh
-pnpm run test:cabin
-pnpm run test:archive
-pnpm run test:site
-pnpm run typecheck
+rer run test:cabin
+rer run test:archive
+rer run test:site
+rer run typecheck
 rer verify
 ```
 
