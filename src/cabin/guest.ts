@@ -67,7 +67,7 @@ export async function guestStayResponse(request:Request,env:Bindings){
    p=await findPortal(env,match[1]);reported=true
   }
   const access=portalAccess(p)
-  if(access.live&&access.code)await record(env.DB,actor,'guest.access.release',{kind:'codes',id:access.code.id,propertyId:p.booking.propertyId,bookingId:p.booking.id,revision:access.code.revision,result:'released'})
+  if(access.live&&access.code&&!access.failedLock)await record(env.DB,actor,'guest.access.release',{kind:'codes',id:access.code.id,propertyId:p.booking.propertyId,bookingId:p.booking.id,revision:access.code.revision,result:'released'})
   return wantsJson(request)?await stayJson(env,p):await stayPage(request,env,p,reported)
  }catch(error){
   const status=Number((error as {status?:number}).status)||500,message=status<500?(error as Error).message:'Could not open this stay. Reload and try again.'

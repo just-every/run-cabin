@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:OPS-005:start -->
+OPS-005 · Stay-bound smart-lock automation · partial.
+
+Evidence: `src/cabin/codes.ts`; `src/cabin/dispatch.ts`; `src/cabin/locks.ts`; `src/cabin/guest.ts`; `tests/turnovers.test.mjs` (line 15); `src/cabin/locks/backup.ts`; `src/cabin/readiness/backup.ts`; `src/cabin/portal/stay.ts`; `tests/guest-portal.test.mjs` (OPS-005).
+
+Remaining: Every confirmed stay gets a guest code valid check-in to check-out and each assigned turnover a cleaner code for its window, without staff action; windows move with the stay and codes are revoked on cancellation or reassignment; the guest sees theirs on a secret stay page. Codes are pushed through a Seam adapter tested only against Seam-shaped fixtures: the owner's lock account is not connected, so codes are set by hand and the page says so (unavailable on RER Managed until its provider relay). A human may approve early arrival from the inbox only after verified readiness, moving the guest and preceding cleaner windows with one confirmation (`src/cabin/inbox/arrival.ts`, `tests/replies.test.mjs`). Readiness lets a manager report an observed lock failure, assign one blocking repair per stay and home, and approve time-bound backup instructions in the verified guest portal. The test replays the report and proves release after agreement, identity and payment checks and withdrawal on cancellation. Automatic battery/offline alerts and complete device verification are still open. Held-key read-only discovery on 23 October confirms one sandbox Schlage Encode; the provider list has no RemoteLock entry, so the required eight-family journey needs an authorized RemoteLock-capable connection outside this held route. Metadata is not provisioning proof; `docs/lock-sandbox.md`.
+<!-- contract-status:OPS-005:end -->

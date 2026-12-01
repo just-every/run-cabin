@@ -12,7 +12,7 @@ const categories: Record<string, string[]> = {
   bookings: ['calendar', 'reservations', 'operations', 'inbox', 'finance', 'reports'],
   inquiries: ['reservations', 'inbox'], feeds: ['calendar'], calendarDrafts: ['calendar'], requests: ['reservations'], staffQuotes: ['reservations'],
   homeSettings: ['operations', 'access'], turnovers: ['operations'], tasks: ['operations'],
-  readinessPlans: ['operations'], readinessRecords: ['operations'], recoveries: ['operations'],
+  readinessPlans: ['operations'], readinessRecords: ['operations'], lockFailures: ['operations'], recoveries: ['operations'],
   recoveryPolicies: ['operations'], messages: ['inbox'], threadCases: ['inbox'], scheduled: ['inbox'],
   statements: ['finance'], statementSchedules: ['finance'], financialAllocations: ['finance'],
   sharedCosts: ['finance'], workExpenses: ['finance'], managementTerms: ['finance', 'owners'],
