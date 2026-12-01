@@ -114,11 +114,11 @@ export async function listingPage(db: D1Database, actor: Actor, selected: string
  return { homes, home, revision: review?.revision ?? '', overrides: review?.overrides ?? {}, preview, stale, ready: !!content }
 }
 
-function save(c: Context, row: ListingReview, id: string, result: string) {
+function save(c: Context, row: ListingReview, result: string) {
  row.revision = newId()
  c.queries.push(query('INSERT INTO cb_records(kind,id,revision,data) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,data=excluded.data', kind, row.id, row.revision, JSON.stringify(row)))
- c.entityId = id
- c.audit = [{ kind, id, propertyId: row.propertyId, revision: row.preview?.revision ?? row.revision, result }]
+ c.entityId = row.id
+ c.audit = [{ kind, id: row.id, propertyId: row.propertyId, revision: row.preview?.revision ?? row.revision, result }]
 }
 
 export async function listingCommand(db: D1Database, actor: Actor, name: string, input: Record<string, unknown>) {
@@ -138,7 +138,7 @@ export async function listingCommand(db: D1Database, actor: Actor, name: string,
     if (description) row.overrides[destination] = description
     else delete row.overrides[destination]
     row.overridesRevision = newId()
-    save(c, row, row.id, 'saved')
+    save(c, row, 'saved')
    }
    return { revision: row.revision }
   }
@@ -147,12 +147,13 @@ export async function listingCommand(db: D1Database, actor: Actor, name: string,
   if (name === 'listing.prepare') {
    if (row.preview?.baseline === baseline) return row.preview
    const revision = newId()
-   row.preview = { id: revision, revision, baseline, status: 'draft', content }
+   row.preview = { id: row.id, revision, baseline, status: 'draft', content }
   } else {
    need(row.preview?.baseline === baseline, 'A listing source changed. Prepare a fresh preview and approve it.', 409)
+   row.preview.id = row.id
    approve(c, 'listing', row.preview, input.revision)
   }
-  save(c, row, row.preview.id, row.preview.status)
+  save(c, row, row.preview.status)
   return row.preview
  })
 }

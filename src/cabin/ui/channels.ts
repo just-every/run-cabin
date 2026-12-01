@@ -66,10 +66,10 @@ export function channelPage(s: any,result?:any) {
 }
 
 export function listingReviewPage(actor: Actor, page: ListingPage) {
- const lead = heading('Channels', 'Listing reviews', 'Review the listing content for Airbnb, Vrbo and Booking.com. After approval, download a JSON update for each channel to apply in its host account.')
+ const lead = heading('Channels', 'Listing reviews', 'Review the listing content for Airbnb, Vrbo and Booking.com. Approve it to download the details and photos for manual updates in each host account.')
  if (!page.home) return lead + panel('Homes', empty('Add a home in Properties & people to begin.'))
  const home = page.home
- const chooser = page.homes.length > 1 ? `<form method="get" action="/app/listing-reviews"><label>Home<select name="home">${page.homes.map(row => `<option value="${h(row.id)}"${row.id === home.id ? ' selected' : ''}>${h(row.name)}</option>`).join('')}</select></label><button>Open home</button></form>` : ''
+ const chooser = page.homes.length > 1 ? `<form method="get" action="/app/listing-reviews"><label>Home<select name="home" aria-label="Home">${page.homes.map(row => `<option value="${h(row.id)}"${row.id === home.id ? ' selected' : ''}>${h(row.name)}</option>`).join('')}</select></label><button>Open home</button></form>` : ''
  const back = 'listing-reviews?home=' + encodeURIComponent(home.id)
  const homeInput = hidden('propertyId', home.id)
  const prepare = hasAction(actor, 'listing.prepare') && page.ready ? form('listing.prepare', back, homeInput, page.preview ? 'Prepare fresh preview' : 'Prepare listing preview') : ''

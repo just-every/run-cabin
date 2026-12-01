@@ -271,7 +271,7 @@ Assessment: Effective-dated frozen models select commission bases, fixed/percent
 <!-- contract-status:SYNC-005:start -->
 SYNC-005 · Listing content and distribution · partial.
 
-Evidence: `src/cabin/listings/review.ts`; `src/cabin/ui/channels.ts`; `tests/listing-reviews.test.mjs`.
+Evidence: `src/cabin/listings/review.ts`; `src/cabin/ui/channels.ts`; `tests/listing-reviews.test.mjs`; `tests/archive.test.mjs`.
 
-Remaining: Managers review property and booking-site content, preserve channel description overrides, and approve current revisions for per-channel JSON downloads using only selected gallery photos. Live OTA publishing, supported fee mapping, provider acceptance and rejections, and approved Google Vacation Rentals connectivity and referrals remain open.
+Remaining: Managers review property and booking-site content, preserve channel description overrides, and approve current revisions for per-channel JSON downloads using only selected gallery photos. The archive round trip retains the approved update and original photo bytes, and property erasure removes its listing review records. Live OTA publishing, supported fee mapping, provider acceptance and rejections, and approved Google Vacation Rentals connectivity and referrals remain open.
 <!-- contract-status:SYNC-005:end -->

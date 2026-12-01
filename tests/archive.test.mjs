@@ -44,7 +44,23 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
-    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
+    const profile=await h.cmd('property.profile',{
+      propertyId:p.id, homeRevision:(await h.state()).homeSettings.find(row=>row.propertyId===p.id)?.revision,
+      address:'18 Lake Road, Portland, Maine', timeZone:'America/New_York',
+      occupancyLimit:4, amenities:['Lake access'], houseRules:'Quiet after 10 pm', listingIds:{airbnb:'AIR-ARCHIVE'},
+      photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}],
+    })
+    await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],
+      listings:[{propertyId:p.id,description:'Shared archive description',photoIds:[profile.photos[0].id]}]})
+    const originalPreview=await h.cmd('listing.prepare',{propertyId:p.id})
+    await h.cmd('listing.approve',{propertyId:p.id,revision:originalPreview.revision})
+    await h.cmd('listing.override',{propertyId:p.id,revision:(await h.db.prepare("SELECT revision FROM cb_records WHERE kind='listingReviews'").first()).revision,channel:'airbnb',description:'Archived channel override'})
+    const listing=await h.cmd('listing.prepare',{propertyId:p.id})
+    await h.cmd('listing.approve',{propertyId:p.id,revision:listing.revision})
+    const listingPath=`/api/cabin/listing-reviews/${p.id}/${listing.revision}/airbnb.json`
+    const download=await h.send(listingPath,undefined,h.owner)
+    assert.equal(download.status,200)
+    assert.equal(download.value.description,'Archived channel override')
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
     const identity={auth:h.auth,owner:h.owner}
@@ -54,14 +70,25 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
+    const restoredDownload=await h.send(listingPath,undefined,signed)
+    assert.equal(restoredDownload.status,200)
+    assert.deepEqual(restoredDownload.value,download.value)
+    assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM cb_approvals WHERE kind='listing'").first()).n,2)
+    assert.equal(outbound,0);await h.close();h=null
     const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
     assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
     await command(restored,['import','--input',old,'--yes'],4)
     const corrupt=join(temporary,'corrupt.rer');await writeFile(corrupt,bytes.replace('Temporary property','Changed property'),{mode:0o600})
     // Checksum damage is a transfer failure (1); restore policy conflicts remain 4.
     await command(erased,['import','--input',corrupt,'--yes'],1)
-    h=await harness({root:source,...identity});await erase(h,{entity:'property',id:p.id,revision:p.revision},await h.signIn(h.auth.OWNER_EMAIL));await h.close();h=null
+    h=await harness({root:source,...identity})
+    const eraser=await h.signIn(h.auth.OWNER_EMAIL)
+    await erase(h,{entity:'property',id:p.id,revision:p.revision},eraser)
+    assert.equal((await h.send(listingPath,undefined,eraser)).status,404)
+    assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM cb_records WHERE kind='listingReviews'").first()).n,0)
+    assert.equal((await h.db.prepare("SELECT COUNT(*) AS n FROM cb_approvals WHERE kind='listing'").first()).n,0)
+    await h.close();h=null
     await command(source,['export','--output',later])
     await command(erased,['import','--input',old,'--journal',later,'--yes'],4)
     await command(erased,['import','--input',later,'--yes'])

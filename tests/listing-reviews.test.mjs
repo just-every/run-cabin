@@ -90,6 +90,7 @@ test('SYNC-005: channel listing reviews preserve overrides, release only selecte
   assert.doesNotMatch(freshPage, new RegExp(privatePhoto.id))
   const root = downloadRoot(revision)
   assert.equal((await get(root + '/photos/' + approved.id)).status, 200)
+  assert.equal((await get(root + '/photos/' + approved.id, '')).status, 401)
   assert.equal((await get(root + '/photos/' + privatePhoto.id)).status, 404)
   assert.equal((await get(root + '/airbnb.json')).status, 409)
   assert.equal((await get(root + '/airbnb.json', '')).status, 401)
@@ -98,6 +99,9 @@ test('SYNC-005: channel listing reviews preserve overrides, release only selecte
   await h.cmd('listing.approve', { propertyId, revision: before.revision }, cookie, 409)
   assert.match(await post('listing.approve', { revision }), /Download Airbnb update/)
   await h.cmd('listing.approve', { propertyId, revision }, cookie, 409)
+  const otherRoot = `/api/cabin/listing-reviews/${other.id}/${revision}`
+  assert.equal((await get(otherRoot + '/airbnb.json')).status, 404)
+  assert.equal((await get(otherRoot + '/photos/' + approved.id)).status, 404)
 
   await h.restart()
   for (const [channel, listingId] of Object.entries(listingIds)) {
