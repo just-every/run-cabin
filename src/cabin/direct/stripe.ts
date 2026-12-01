@@ -10,6 +10,7 @@ export interface StripeEnv {
  DIRECT_STRIPE_KEY?: string
  STRIPE_SECRET_KEY?: string
  STRIPE_TEST_SECRET_KEY?: string
+ RER_DEMO?: string
  RER_INSTALLATION_ID?: string
  RER_MANAGEMENT_ORIGIN?: string
  MAIL_RELAY_URL?: string
@@ -36,6 +37,7 @@ function managedInstall(env: StripeEnv) {
 const hostSide=async<T>(work:()=>Promise<T>):Promise<T>=>{try{return await work()}catch(error){throw Object.assign(error as Error,{host:true})}}
 export const stripeCredentials=(env:StripeEnv)=>hostSide(()=>credentials(env))
 async function credentials(env:StripeEnv){
+ need(env.RER_DEMO!=='1','Stripe is unavailable in the demo',409)
  const saved=await savedKey(env,env.DIRECT_STRIPE_MODE)
  const selected=env.DIRECT_STRIPE_MODE??saved?.mode
  const key=(env.DIRECT_STRIPE_KEY??saved?.key??(selected==='live'?env.STRIPE_SECRET_KEY:selected==='test'?env.STRIPE_TEST_SECRET_KEY:(env.STRIPE_TEST_SECRET_KEY||env.STRIPE_SECRET_KEY))??'').trim()
@@ -48,6 +50,7 @@ async function credentials(env:StripeEnv){
 /** Provider calls use the selected installation key; Managed hosting fails before egress. */
 export const stripe = (env: StripeEnv, path: string, method = 'GET', fields?: Record<string, string>, idempotencyKey?: string): Promise<any> => hostSide(() => call(env, path, method, fields, idempotencyKey))
 async function call(env: StripeEnv, path: string, method: string, fields?: Record<string, string>, idempotencyKey?: string): Promise<any> {
+ need(env.RER_DEMO!=='1','Stripe is unavailable in the demo',409)
  need(!managedInstall(env), MANAGED_STRIPE_LINE, 409)
  const action=(path.startsWith('/identity/')?'identity:':'payment:')+(method.toUpperCase()==='GET'?'read':'write')
  let propertyId=env.CABIN_PROVIDER_PROPERTY_ID

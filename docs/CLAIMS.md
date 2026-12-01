@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:SITE-002:start -->
+SITE-002 · Hosted vacation-rental demo · partial.
+
+Evidence: `src/demo.ts`; `src/cabin/demo/`; `src/modules/demo/`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/site/shell/links.ts`; `tests/demo.test.mjs`; `tests/demo-booking-browser.test.mjs`.
+
+Remaining: Fictional rental data, demo effect suppression, a hosted-demo workflow and a direct homepage demo URL exist. In the local demo Worker, desktop and phone visitors can open Laurel Ridge Cabin from Calendar, sign its rental agreement and simulate payment. The booked nights close in that sandbox alone, with zero Stripe requests from the browser or Worker. Public host availability, scheduled sandbox expiry with storage/log/backup erasure and the full hosted visitor journey remain unverified.
+<!-- contract-status:SITE-002:end -->

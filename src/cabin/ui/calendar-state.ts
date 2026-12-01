@@ -21,6 +21,7 @@ export function paymentState(s: any, b: any) {
   const d = directStay(s, b)
   if (!d) return { label: (b.kind ?? 'stay') === 'block' ? 'Not applicable · no guest revenue' : b.channel === 'direct' ? 'Unknown · no payment recorded' : 'Unknown · not supplied by the channel calendar', short: (b.kind ?? 'stay') === 'block' ? '' : 'Payment unknown' }
   if (!d.paymentId) return { label: d.phase === 'expired' ? 'Checkout expired · no payment recorded' : 'Unpaid · checkout payment pending', short: 'Unpaid' }
+  if (d.demoPayment) return { label: `${money(d.quote.totalCents)} simulated payment`, short: 'Simulated payment' }
   const mode = d.paymentMode === 'live' ? '' : ' in test mode'
   return { label: `${money(d.quote.totalCents)} paid${mode}${d.phase === 'paid' ? ' · confirmation pending' : ''}`, short: `Paid${mode}` }
 }

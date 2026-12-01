@@ -16,6 +16,12 @@ and a stay recovery case: a cleaner cancelled an upcoming turnover this morning,
 and the manager proposed a free backup cleaner and a $40 guest credit within the
 home's $75 limit. It waits for the owner's approval in the Calendar's Stay
 recovery panel.
+From the Calendar, **Book a sample stay** opens Laurel Ridge Cabin’s public
+booking page. Use the suggested dates and sample guest details, sign the rental
+agreement, then confirm the simulated payment. The confirmed reservation closes
+the nights in your Calendar. Checkout stays inside your sandbox and needs no
+card or payment-provider account.
+
 The sample data is `src/demo.ts` with `src/cabin/demo/`, made by Cabin's own
 commands; it runs once, after the owner exists.
 
