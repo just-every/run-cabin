@@ -414,3 +414,7 @@ test('scoped financial roles can use their own payment doors and cannot read or 
 test('native saved channel pricing, direct length discounts and nightly floors preserve exact signed calculations',{timeout:120000},async()=>{
  const {pricingJourney}=await import('./pricing-support.mjs');await pricingJourney()
 })
+
+test('nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes', { timeout: 120000 }, async () => {
+ const { ratePlannerJourney } = await import('./rate-planner.mjs'); await ratePlannerJourney()
+})

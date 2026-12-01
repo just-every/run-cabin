@@ -267,3 +267,11 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:PRICE-001:start -->
+PRICE-001 · Revenue planner and dynamic pricing connections · partial.
+
+Evidence: `src/cabin/pricing/`; `tests/direct.test.mjs` — “nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes” through `tests/rate-planner.mjs` (property calendar, source review, floor and ceiling conflicts, approved overrides and unchanged signed prices); `tests/quotes-browser.test.mjs` (file upload, phone and desktop calendar layout, and publication); `docs/native-pricing.md`.
+
+Remaining: Live PriceLabs, Wheelhouse and Beyond adapters, stay restriction imports, stale feed alerts and acknowledged OTA publication remain open.
+<!-- contract-status:PRICE-001:end -->

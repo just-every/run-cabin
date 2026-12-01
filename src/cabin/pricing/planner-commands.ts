@@ -85,8 +85,10 @@ export function plannerCommand(db: D1Database, actor: Actor, name: string, input
         }
         case 'direct.planner.publish': {
           need(input.confirm === 'yes', 'Confirm these rates for direct booking')
-          const conflict = Object.entries(draft.nights).find(([, night]) => rateIssue(draft, night))
-          need(!conflict, conflict ? `${conflict[0]} is ${rateIssue(draft, conflict[1])!.toLowerCase()}. Review the draft before publishing.` : '', 409)
+          for (const [date, night] of Object.entries(draft.nights)) {
+            const issue = rateIssue(draft, night)
+            if (issue) need(false, `${date} is ${issue.toLowerCase()}. Review the draft before publishing.`, 409)
+          }
           planner.published = { ...draft, publishedAt: c.now }
           delete planner.draft
           home.revision = newId()

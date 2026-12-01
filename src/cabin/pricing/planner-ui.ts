@@ -1,12 +1,12 @@
 import type { DirectHome } from '../direct/types'
 import { field, form, h, hidden, money } from '../ui/shared'
-import { plannedAmount, rateIssue, type RatePlan } from './planner'
+import { plannedAmount, rateIssue, savedNightlyRate, type RatePlan } from './planner'
 
 const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const dollars = (cents: number) => (cents / 100).toFixed(2)
 
-function rateCalendar(plan: RatePlan) {
+function rateCalendar(plan: RatePlan, compareHome?: DirectHome) {
   const months = new Map<string, string[]>()
   for (const date of Object.keys(plan.nights).sort()) {
     const month = date.slice(0, 7)
@@ -25,9 +25,11 @@ function rateCalendar(plan: RatePlan) {
         if (!date) return '<td></td>'
         const night = plan.nights[date]
         const issue = rateIssue(plan, night)
-        return `<td><time datetime="${h(date)}">${Number(date.slice(-2))}</time><strong>${money(plannedAmount(night))}</strong>${night.overrideCents !== undefined ? `<small>CSV ${money(night.importedCents)} · overridden</small>` : ''}${issue ? `<small class="rate-issue">${h(issue)}</small>` : ''}</td>`
+        const amount = plannedAmount(night)
+        const current = compareHome && savedNightlyRate(compareHome, date, 'direct').amountCents
+        return `<td><time datetime="${h(date)}">${Number(date.slice(-2))}</time><strong>${money(amount)}</strong>${night.overrideCents !== undefined ? `<small>CSV ${money(night.importedCents)} · overridden</small>` : ''}${current !== undefined && current !== amount ? `<small>Current base ${money(current)}</small>` : ''}${issue ? `<small class="rate-issue">${h(issue)}</small>` : ''}</td>`
       }).join('') + '</tr>').join('')
-    return `<details${!index || issues ? ' open' : ''}><summary>${h(monthName)}${issues ? ` · ${issues} outside limits` : ''}</summary><div class="tl-scroll" role="region" tabindex="0" aria-label="${h(monthName)} rates"><table class="rate-calendar" aria-label="${h(monthName)} rates"><thead><tr>${weekdays.map(day => `<th scope="col">${day}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></details>`
+    return `<details${!index || issues ? ' open' : ''}><summary>${h(monthName)}${issues ? ` · ${issues} outside limits` : ''}</summary><div class="rate-calendar-scroll" role="region" tabindex="0" aria-label="${h(monthName)} rates"><table class="rate-calendar" aria-label="${h(monthName)} rates"><thead><tr>${weekdays.map(day => `<th scope="col">${day}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></details>`
   }).join('')
 }
 
@@ -61,7 +63,7 @@ export function nightlyRatePlanner(home: DirectHome, justSaved: boolean) {
       : form('direct.planner.publish', 'direct', ref
         + '<label class="check"><input type="checkbox" name="confirm" value="yes" required>I approve these nightly rates for new direct quotes.</label>',
       'Approve and publish rates')
-    review = `<h4>Review draft rates</h4>${sourceDetails(draft)}${limits}${rateCalendar(draft)}${override}${publish}`
+    review = `<h4>Review draft rates</h4>${sourceDetails(draft)}${limits}${rateCalendar(draft, home)}${override}${publish}`
   }
   const live = published ? `<details${justSaved && !draft ? ' open' : ''}><summary>Published direct rates</summary>${sourceDetails(published)}<p>Published <time datetime="${h(published.publishedAt)}">${h(published.publishedAt.slice(0, 10))} UTC</time> · ${money(published.floorCents)} floor · ${money(published.ceilingCents)} ceiling</p>${rateCalendar(published)}${draft ? '' : form('direct.planner.revise', 'direct', ref, 'Revise published rates')}</details>` : ''
   return `<details${draft || justSaved ? ' open' : ''}><summary>Nightly rate planner</summary><p>Publishing replaces the current plan for new direct quotes. Other dates use the home’s seasonal or regular rates. Existing signed stays keep their agreed prices.</p>${review}${live}<details${draft ? '' : ' open'}><summary>Upload a rate CSV</summary>${upload}</details></details>`
