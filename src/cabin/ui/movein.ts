@@ -1,3 +1,4 @@
+import branding from '../../branding.json'
 import type { Normalized } from '../movein/providers'
 import { h, heading, panel, form, field, area, hidden, empty, badge, money, select } from './shared'
 import { atHome } from './ops'
@@ -40,7 +41,7 @@ function records(plan: any) {
 function reconciliation(job: any) {
   const r = job.reconciliation
   if (!r) return '<p class="muted">Reconciliation is not available for this job.</p>'
-  return `<div class="record-title"><h4>Source → Cabin</h4>${badge(r.matched ? 'Totals match' : 'Differences to explain')}</div>
+  return `<div class="record-title"><h4>Source → ${h(branding.name)}</h4>${badge(r.matched ? 'Totals match' : 'Differences to explain')}</div>
     <p class="muted">${job.status === 'review' ? 'Cabin shows the accepted plan. Import it to reconcile against saved records.' : job.status === 'undone' ? 'These are the saved totals from before undo. The imported records have been removed.' : 'Cabin shows the imported records currently saved in the database.'} Future nights are counted from ${h(job.plan.asOf)}.</p>
     <div class="movein-metrics">${metrics.map(([key, label]) => {
       const format = (n: number) => key === 'ownerBalanceCents' ? money(n) : h(n)

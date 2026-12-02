@@ -59,7 +59,7 @@ test('a fresh public-source clone installs, sets up, signs in and preserves a na
     const s=await state();assert.equal(s.properties.length,40);assert.equal(s.members.filter(m=>m.active).length,25);assert.equal(s.properties.filter(p=>p.id===propertyId).length,1);assert.equal(s.bookings.filter(b=>b.id===bookingId).length,1);assert.equal(s.direct.collections.find(p=>p.id===planId).status,'consent_required')
     await page.goto(ready.url+'/app/direct');await expect(page.getByRole('heading',{name:'Payments · scheduled collection',exact:true})).toBeVisible()
     if(!pass){
-     const areas=await page.getByRole('navigation',{name:'Cabin workspace'}).getByRole('link').evaluateAll(links=>links.map(a=>({path:new URL(a.href).pathname,name:a.textContent.trim()})))
+     const areas=await page.locator('.rail nav').getByRole('link').evaluateAll(links=>links.map(a=>({path:new URL(a.href).pathname,name:a.textContent.trim()})))
      assert.ok(areas.length>0,'the installed workspace exposes its product areas')
      for(const width of [1440]){
       await page.setViewportSize({width,height:1000})

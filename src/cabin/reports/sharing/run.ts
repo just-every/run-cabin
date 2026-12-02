@@ -1,3 +1,4 @@
+import branding from '../../../branding.json'
 import type { Bindings } from '../../../auth.server'
 import { guard, need, newId, query, sha } from '../../model'
 import { authority, mutate, SYSTEM } from '../../storage'
@@ -63,7 +64,7 @@ async function generateAndSend(env:Bindings,s:ReportSchedule,r:ReportRun){
   need(sender&&env.MAIL_FROM,'Mail is unavailable',503)
   const path=s.recipient.kind==='owner'?`/owners/reports/${r.id}`:`/api/cabin/report-artifacts/${r.id}`,link=new URL(path,env.AUTH_ORIGIN).href
   const body=`${s.name}\nReporting period: ${r.filters.from} (inclusive) to ${r.filters.until} (exclusive).\nFormat: ${s.format.toUpperCase()}.\nYour frozen report is ready: ${link}\n\nSign in with this recipient email. Current access is checked again at download.`
-  const result=await sender.send({deliveryId:r.id,headers:{'Auto-Submitted':'auto-generated'},from:env.MAIL_FROM,to:[s.recipient.email],subject:`Cabin report · ${s.name}`,text:body,html:`<div style="white-space:pre-wrap">${h(body)}</div>`})
+  const result=await sender.send({deliveryId:r.id,headers:{'Auto-Submitted':'auto-generated'},from:env.MAIL_FROM,to:[s.recipient.email],subject:`${branding.name} report · ${s.name}`,text:body,html:`<div style="white-space:pre-wrap">${h(body)}</div>`})
   const status=result?.status==='accepted'?'sent':result?.status==='development'?'suppressed':'delivery_failed'
   await mutate(env.DB,SYSTEM,'report.delivery.result',async c=>{
    const current=await row<ReportRun>(c.db,'cb_report_runs',r.id);if(!current||current.status!=='sending')return

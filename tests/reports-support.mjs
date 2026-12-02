@@ -28,7 +28,7 @@ export async function reportBooks(h,{many=false}={}){
 // Owner sign-in remains the real portal flow; the mail transport is the test edge.
 export async function questionOwnerLogin(h,email){
  assert.equal((await h.send('/owners/signin',{email})).status,200)
- const messages=(await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()).results.map(r=>JSON.parse(r.message)),mail=messages.find(m=>m.to.includes(email)&&m.subject.includes('Sign in to your Cabin owner portal'));assert.ok(mail)
+ const messages=(await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence DESC').all()).results.map(r=>JSON.parse(r.message)),mail=messages.find(m=>m.to.includes(email)&&m.text.includes('/owners/confirm?token='));assert.ok(mail)
  const token=new URL(mail.text.match(/http:\/\/[^\s]+\/owners\/confirm\?token=[^\s]+/)[0]).searchParams.get('token'),r=await h.send('/owners/confirm',{token});assert.equal(r.status,303,r.text);return r.cookie
 }
 export async function questionBooks(h){

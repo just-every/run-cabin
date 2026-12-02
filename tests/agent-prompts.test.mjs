@@ -49,6 +49,9 @@ test('Specialist prompts and MCP transport agree under both policies without cha
       }
       assert.deepEqual(await h.state(), before, 'refused retrieval must have no native effect')
     }
+    await refused(-32001, { unauthorized: true })
+    t.diagnostic('PROBE BASE-AGENT-004.8 unbound: a Business token before the first signed envelope -> 401 and no content or native effect')
+    await c.adopt(null)
     await refused('policy_unset', { empty: true })
     t.diagnostic('PROBE BASE-AGENT-001 unset: authenticated prompt retrieval before policy -> policy_unset and no content or native effect')
     for (const [phase, document] of [['autonomous', autonomousPolicy()], ['held', heldPolicy()]]) {

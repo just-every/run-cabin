@@ -46,8 +46,9 @@ test('OPS-008: desktop and phone day board explain declined requests and open th
 })
 
 
-test('REPORT-001: desktop and phone reports filter, explain denominators, drill to sources and download complete totals',{timeout:120000},async()=>{
- const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true});let browser
+test('REPORT-001: desktop and phone reports filter, explain denominators, drill to sources and download complete totals',{timeout:process.env.CABIN_REPORT_SHOTS?240000:120000},async()=>{
+ const setupName='Ashgrove Mountain Stays and Property Management'
+ const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,brandName:setupName});let browser
  try{
   const b=await reportBooks(h),manager=await h.person('ReportViewer','manager');browser=await chromium.launch({headless:true,...(process.env.CABIN_CHROMIUM?{executablePath:process.env.CABIN_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CABIN_CHROMIUM?['--no-sandbox']:[])]})
   const evidence=process.env.CABIN_REPORT_SHOTS??'./test-results/reports';await mkdir(evidence,{recursive:true})
@@ -56,6 +57,26 @@ test('REPORT-001: desktop and phone reports filter, explain denominators, drill 
    try{
     const [name,value]=manager.cookie.split('=');await context.addCookies([{name,value,url:h.origin}]);const page=await context.newPage();page.setDefaultTimeout(12000)
     await page.goto(h.origin+'/app/reports?'+reportMonth);await expect(page.getByRole('heading',{name:'Reports',exact:true})).toBeVisible()
+    const nav=page.locator('.rail nav')
+    assert.deepEqual([await page.locator('.rail [data-rer-name]').innerText(),(await page.title()).split(' · ').at(-1),await nav.getAttribute('aria-label')],[setupName,setupName,setupName+' workspace'])
+    if(process.env.CABIN_REPORT_SHOTS){
+     const owner=await browser.newContext()
+     try{
+      const [name,value]=h.owner.split('=')
+      await owner.addCookies([{name,value,url:h.origin}])
+      const view=await owner.newPage()
+      const screens=[['workspace','/app/reports?'+reportMonth],['channels','/app/channels'],['move-in','/app/import'],['questions','/app/questions'],['owner-portal','/app/owners/preview?property='+encodeURIComponent(b.p.id)]]
+      for(const size of [1440,390]){
+       await view.setViewportSize({width:size,height:1000})
+       for(const [label,path] of screens){
+        const response=await view.goto(h.origin+path)
+        assert.equal(response.status(),200,label)
+        assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' fits '+size)
+        await view.screenshot({path:join(evidence,label+'-'+size+'.png')})
+       }
+      }
+     }finally{await owner.close()}
+    }
     await page.getByText('Occupancy denominator',{exact:true}).click();await expect(page.getByText(/Occupancy = distinct confirmed guest nights/)).toBeVisible()
     await page.getByText('Accounting basis',{exact:true}).click();await expect(page.getByText(/Financial rows use immutable journal effective dates/)).toBeVisible()
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'reports fit the viewport')
@@ -76,7 +97,7 @@ test('REPORT-001: desktop and phone reports filter, explain denominators, drill 
 
 
 test('REPORT-002: desktop and phone save current filters and explicitly approve visible scoped delivery',{timeout:120000},async()=>{
- let failMail=false;const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,auth:{CABIN_TEST_MAIL_EDGE:'true'},outbound:async request=>{const m=await request.json();return failMail&&m.subject.startsWith('Cabin report')?new Response('Provider refused',{status:503}):Response.json({status:'accepted',provider:'test',providerMessageId:'synthetic-cabin-1'})}});let browser
+ let failMail=false;const {reportBooks,reportMonth}=await import('./reports-support.mjs'),h=await harness({assets:true,auth:{CABIN_TEST_MAIL_EDGE:'true'},outbound:async request=>{const m=await request.json();return failMail&&m.text.includes('/owners/reports/')?new Response('Provider refused',{status:503}):Response.json({status:'accepted',provider:'test',providerMessageId:'synthetic-cabin-1'})}});let browser
  try{
   const b=await reportBooks(h);browser=await chromium.launch({headless:true,...(process.env.CABIN_CHROMIUM?{executablePath:process.env.CABIN_CHROMIUM}:{}),args:['--use-mock-keychain','--password-store=basic',...(process.env.CABIN_CHROMIUM?['--no-sandbox']:[])]})
   const evidence=process.env.CABIN_SHARING_SHOTS??'./test-results/report-sharing';await mkdir(evidence,{recursive:true})
@@ -180,12 +201,12 @@ test('portfolio questions on desktop and phone reconcile sources, show uncertain
     await page.goto(h.origin+'/app/questions');const form=page.getByRole('form',{name:'Portfolio question'}),question=form.getByLabel('Your question',{exact:true})
     await question.fill('Why did this property’s owner net fall?');await form.getByLabel('Start date',{exact:true}).fill('2026-10-01');await form.getByLabel('End date (exclusive)',{exact:true}).fill('2026-11-01');await form.getByLabel('Property',{exact:true}).selectOption(b.p.id)
     // Force the server's real length validation and retain the submitted form.
-    await question.evaluate(el=>el.removeAttribute('maxlength'));await question.fill('Why did net fall? '.repeat(60));await form.getByRole('button',{name:'Ask Cabin',exact:true}).focus();await page.keyboard.press('Enter');await expect(page.getByRole('alert')).toContainText('up to 1000');await expect(page.getByRole('alert')).toBeFocused();await expect(page.getByLabel('Your question',{exact:true})).toHaveValue('Why did net fall? '.repeat(60))
-    await page.getByLabel('Your question',{exact:true}).fill('Why did this property’s owner net fall?');await page.getByRole('button',{name:'Ask Cabin',exact:true}).focus();await page.keyboard.press('Enter')
+    await question.evaluate(el=>el.removeAttribute('maxlength'));await question.fill('Why did net fall? '.repeat(60));await form.getByRole('button').focus();await page.keyboard.press('Enter');await expect(page.getByRole('alert')).toContainText('up to 1000');await expect(page.getByRole('alert')).toBeFocused();await expect(page.getByLabel('Your question',{exact:true})).toHaveValue('Why did net fall? '.repeat(60))
+    await page.getByLabel('Your question',{exact:true}).fill('Why did this property’s owner net fall?');await page.getByRole('form',{name:'Portfolio question'}).getByRole('button').focus();await page.keyboard.press('Enter')
     const answer=page.getByRole('region',{name:'Answer from saved records'});await expect(answer).toContainText('fell');await expect(answer).toContainText('$1,233.00');await expect(answer).toContainText('$2,000.00');await expect(answer).toContainText('Cutoff');await expect(page.getByRole('region',{name:'Uncertainty and source freshness'})).toContainText('Stale or unavailable provider read')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'question answer fits viewport');await accessible(page);await page.screenshot({path:join(evidence,'staff-net-'+width+'.png'),fullPage:true});await answer.screenshot({path:join(evidence,'staff-answer-panel-'+width+'.png')})
     const source=page.getByRole('region',{name:'Cited records'}).getByRole('link').filter({hasText:'journal ·'}).first(),href=await source.getAttribute('href');const [sourcePage]=await Promise.all([context.waitForEvent('page'),source.click({modifiers:['ControlOrMeta']})]);await expect(sourcePage).toHaveURL(new URL(href,h.origin).href);assert.equal(new URL(sourcePage.url()).searchParams.get('property'),b.p.id);await expect(sourcePage.locator('#'+new URL(href,h.origin).hash.slice(1))).toBeVisible();await sourcePage.screenshot({path:join(evidence,'staff-report-source-'+width+'.png'),fullPage:true});await sourcePage.close()
-    await page.getByLabel('Your question',{exact:true}).fill('Which arrivals are at risk?');await page.getByRole('button',{name:'Ask Cabin',exact:true}).click();await expect(page.getByRole('region',{name:'Answer from saved records'})).toContainText('need readiness review');await expect(page.getByRole('region',{name:'Cited records'})).toContainText(/unknown|not-ready/);await accessible(page);await page.screenshot({path:join(evidence,'staff-arrivals-'+width+'.png'),fullPage:true})
+    await page.getByLabel('Your question',{exact:true}).fill('Which arrivals are at risk?');await page.getByRole('form',{name:'Portfolio question'}).getByRole('button').click();await expect(page.getByRole('region',{name:'Answer from saved records'})).toContainText('need readiness review');await expect(page.getByRole('region',{name:'Cited records'})).toContainText(/unknown|not-ready/);await accessible(page);await page.screenshot({path:join(evidence,'staff-arrivals-'+width+'.png'),fullPage:true})
     const approval=page.getByRole('form',{name:'Approve investigation'});await approval.getByLabel('Investigation home',{exact:true}).selectOption(b.p.id);await approval.getByLabel('Responsible person',{exact:true}).selectOption(b.manager.id);await approval.getByRole('checkbox').check();await approval.getByRole('button',{name:'Approve assigned investigation',exact:true}).focus();await page.keyboard.press('Enter');await expect(page.getByRole('status')).toContainText('approved and assigned');const investigations=page.getByRole('heading',{name:'Assigned investigations'}).locator('..');await expect(investigations).toContainText(b.manager.name);await page.screenshot({path:join(evidence,'staff-assigned-'+width+'.png'),fullPage:true});await accessible(page);await investigations.getByRole('link').first().click();await expect(page.getByText('Assigned to', {exact:false}).first()).toBeVisible();await page.screenshot({path:join(evidence,'staff-task-'+width+'.png'),fullPage:true})
    }finally{await context.close()}
   }
@@ -201,7 +222,7 @@ test('rental-owner portfolio questions and their report citations stay within th
    const context=await browser.newContext({viewport:{width,height:1000}})
    try{
     const [name,value]=owner.split('=');await context.addCookies([{name,value,url:h.origin}]);const page=await context.newPage();page.setDefaultTimeout(12000)
-    await page.goto(h.origin+'/owners');await page.screenshot({path:join(evidence,'owner-portal-'+width+'.png'),fullPage:true});await page.getByRole('link',{name:'Ask Cabin about your records',exact:true}).click();const form=page.getByRole('form',{name:'Portfolio question'});await form.getByLabel('Your question',{exact:true}).fill('Why did my owner net fall?');await form.getByLabel('Start date',{exact:true}).fill('2026-10-01');await form.getByLabel('End date (exclusive)',{exact:true}).fill('2026-11-01');await form.getByLabel('Start date',{exact:true}).fill('2026-11-01');await form.getByLabel('End date (exclusive)',{exact:true}).fill('2026-10-01');await form.getByRole('button',{name:'Ask Cabin',exact:true}).click();await expect(page.getByRole('alert')).toContainText('end date must follow');await expect(page.getByLabel('Your question',{exact:true})).toHaveValue('Why did my owner net fall?');await page.screenshot({path:join(evidence,'owner-question-error-'+width+'.png'),fullPage:true});await page.getByLabel('Start date',{exact:true}).fill('2026-10-01');await page.getByLabel('End date (exclusive)',{exact:true}).fill('2026-11-01');await page.getByRole('button',{name:'Ask Cabin',exact:true}).click()
+    await page.goto(h.origin+'/owners');await page.screenshot({path:join(evidence,'owner-portal-'+width+'.png'),fullPage:true});await page.locator('a[href="/owners/questions"]').click();const form=page.getByRole('form',{name:'Portfolio question'});await form.getByLabel('Your question',{exact:true}).fill('Why did my owner net fall?');await form.getByLabel('Start date',{exact:true}).fill('2026-10-01');await form.getByLabel('End date (exclusive)',{exact:true}).fill('2026-11-01');await form.getByLabel('Start date',{exact:true}).fill('2026-11-01');await form.getByLabel('End date (exclusive)',{exact:true}).fill('2026-10-01');await form.getByRole('button').click();await expect(page.getByRole('alert')).toContainText('end date must follow');await expect(page.getByLabel('Your question',{exact:true})).toHaveValue('Why did my owner net fall?');await page.screenshot({path:join(evidence,'owner-question-error-'+width+'.png'),fullPage:true});await page.getByLabel('Start date',{exact:true}).fill('2026-10-01');await page.getByLabel('End date (exclusive)',{exact:true}).fill('2026-11-01');await page.getByRole('form',{name:'Portfolio question'}).getByRole('button').click()
     await expect(page.getByRole('region',{name:'Answer from saved records'})).toContainText('Pine Ridge Cabin');assert.ok(!(await page.content()).includes(b.other.id));assert.ok(!(await page.content()).includes(b.other.ownerEmail));assert.equal(await page.getByRole('button',{name:'Approve assigned investigation'}).count(),0)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'owner question fits viewport');await accessible(page);await page.screenshot({path:join(evidence,'owner-answer-'+width+'.png'),fullPage:true})
     await page.getByRole('link',{name:'Current report',exact:true}).click();await expect(page.getByRole('heading',{name:'Your source report',exact:true})).toBeVisible();assert.ok(!(await page.content()).includes(b.other.id));assert.ok(!(await page.content()).includes(b.other.ownerEmail));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'owner report fits viewport');await accessible(page);await page.screenshot({path:join(evidence,'owner-report-'+width+'.png'),fullPage:true})

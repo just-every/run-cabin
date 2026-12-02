@@ -231,6 +231,8 @@ test('Archive resource history requires fresh Business and native admission, and
     assert.equal(historical.value.approval.state, 'expired')
     assert.equal((await h.state(cookie)).properties.find(row => row.id === f.home.id).name, f.home.name)
     await restore.pair()
+    assert.equal((await restore.c.mcp(readMethod, { uri: uri('homes', f.home.id) })).status, 401, 'no Business is bound before its first signed envelope')
+    await restore.c.adopt(null)
     assert.equal(errorCode(await restore.c.mcp(readMethod, { uri: uri('homes', f.home.id) })), 'policy_unset')
     await restore.c.adopt(autonomousPolicy())
     const fresh = await restore.c.mcp(readMethod, { uri: uri('homes', f.home.id) })
