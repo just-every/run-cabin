@@ -15,5 +15,5 @@ export function rentalInterests(data:Pick<Data,'properties'|'managementTerms'|'h
 export async function authorizedRentalInterests(db:D1Database,email:string,data?:Pick<Data,'properties'|'managementTerms'|'homeSettings'|'members'>){
  const source=data??await load(db),interests=rentalInterests(source,email)
  const member=source.members.find(m=>m.active&&m.email.trim().toLowerCase()===email.trim().toLowerCase()&&m.scope?.pmsRole==='rental_owner'&&(m.scope.actions.includes('owners:read')))
- return interests.filter(i=>i.primary||member?.scope?.propertyIds.includes(i.propertyId))
+ return interests.filter(i=>i.primary ? !source.homeSettings.find(h=>h.propertyId===i.propertyId)?.ownerPortalBlocked : member?.scope?.propertyIds.includes(i.propertyId))
 }

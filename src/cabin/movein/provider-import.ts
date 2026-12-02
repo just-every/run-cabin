@@ -1,10 +1,11 @@
 import { type Actor, type Context, owner, need, text, newId, sha, query, guard } from '../model'
-import { assertLive, mutate } from '../storage'
+import { assertLive, authority, mutate } from '../storage'
 import { canonicalJson } from '../../modules/import-kit/src/d1/index.ts'
-import { providerPlan, listingId } from './provider-plan'
+import { providerPlan } from './provider-plan'
 import { installRecords, removeRecords, type Inventory } from './provider-records'
-import { comparison, plannedTotals, importedTotals } from './reconcile'
-import type { Normalized } from './providers'
+import { comparison, plannedTotals, importedTotals, providerReceipt } from './reconcile'
+import { listingId, normalizeProvider, type Normalized, type Upload } from './providers'
+import { event } from '../audit/write'
 interface Saved {id:string;actor_id:string;provider:string;fingerprint:string;plan:string;status:string;created_at:string;imported_at:string|null;signed_off_at:string|null;explanations:string|null;inventory:string|null}
 async function saved(db:D1Database,actor:Actor,id:string){
  const row=await db.prepare('SELECT * FROM cb_provider_moveins WHERE id=? AND actor_id=?').bind(id,actor.id).first<Saved>()
@@ -13,7 +14,8 @@ async function saved(db:D1Database,actor:Actor,id:string){
 async function details(db:D1Database,row:Saved){
  const plan=JSON.parse(row.plan) as Normalized
  const reconciliation=comparison(plan.sourceTotals,row.status==='review'||row.status==='undone'?plannedTotals(plan):await importedTotals(db,row.id,plan))
- return {id:row.id,provider:row.provider,status:row.status,fingerprint:row.fingerprint,plan,reconciliation,createdAt:row.created_at,importedAt:row.imported_at,signedOffAt:row.signed_off_at,explanations:row.explanations?JSON.parse(row.explanations):null}
+ const receipt=plan.sourceCounts?await providerReceipt(db,row.id,row.status,plan,row.inventory?JSON.parse(row.inventory) as Inventory:null):null
+ return {id:row.id,provider:row.provider,status:row.status,fingerprint:row.fingerprint,plan,reconciliation,...(receipt&&{receipt}),createdAt:row.created_at,importedAt:row.imported_at,signedOffAt:row.signed_off_at,explanations:row.explanations?JSON.parse(row.explanations):null}
 }
 export async function providerJobs(db:D1Database,actor:Actor){
  if(actor.role!=='owner')return []
@@ -24,17 +26,35 @@ export async function providerJobs(db:D1Database,actor:Actor){
 export async function providerCommand(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>){
  owner(actor);await assertLive(db,actor)
  if(name==='import.provider.preview'){
-  const plan=await providerPlan(db,input),id=newId(),fingerprint=await sha(canonicalJson(plan))
-  await mutate(db,actor,name,c=>{c.entityId=id;c.queries.push(query('INSERT INTO cb_provider_moveins(id,actor_id,provider,fingerprint,plan,status,created_at) VALUES(?,?,?,?,?,?,?)',id,actor.id,plan.provider,fingerprint,JSON.stringify(plan),'review',c.now))})
-  return details(db,await saved(db,actor,id))
+  let normalized:Normalized
+  try { normalized=normalizeProvider(input.provider,input.files,input.asOf) }
+  catch(error) { need(false,(error as Error).message,422) }
+  const files=(input.files as Upload[]).map(({name,text})=>({name,text})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)
+  const sourceKey=await sha(canonicalJson({provider:normalized.provider,asOf:normalized.asOf,files}))
+  const matching="actor_id=? AND json_extract(plan,'$.sourceKey')=? AND COALESCE(json_extract(plan,'$.restorePaused'),0)=0 AND status!='undone'"
+  const find=()=>db.prepare('SELECT * FROM cb_provider_moveins WHERE '+matching+' ORDER BY rowid DESC LIMIT 1').bind(actor.id,sourceKey).first<Saved>()
+  const prior=await find()
+  if(prior){await assertLive(db,actor);return details(db,prior)}
+  const plan=await providerPlan(db,{...normalized,sourceKey},actor.email), id=newId(), fingerprint=await sha(canonicalJson(plan)), at=new Date().toISOString()
+  const a=authority(actor), log=event(actor,name,at,{kind:'import',id,revision:fingerprint,result:'review'})
+  await db.batch([
+   db.prepare(`INSERT INTO cb_provider_moveins(id,actor_id,provider,fingerprint,plan,status,created_at)
+     SELECT ?,?,?,?,?,?,? WHERE (${a.sql}) AND NOT EXISTS(SELECT 1 FROM cb_provider_moveins WHERE ${matching})`)
+    .bind(id,actor.id,plan.provider,fingerprint,JSON.stringify(plan),'review',at,...a.params,actor.id,sourceKey),
+   db.prepare(log.sql.replace(/VALUES\((.*)\)$/, 'SELECT $1 WHERE changes()=1')).bind(...log.params),
+  ])
+  const current=await find()
+  await assertLive(db,actor);need(current,'Move-in preview changed. Preview again.',409)
+  return details(db,current)
  }
  const id=text(input.id,'move-in ID'),row=await saved(db,actor,id),plan=JSON.parse(row.plan) as Normalized
  need(!(plan as Normalized & {restorePaused?:boolean}).restorePaused,'This restored move-in is historical. Preview the source files again with fresh calendar links before applying or changing it.',409)
  need(await sha(canonicalJson(plan))===row.fingerprint,'The saved preview changed. Preview the exports again.',409)
  if(name==='import.provider.apply'){
   need(input.fingerprint===row.fingerprint,'Approve the exact preview fingerprint',409)
+  if(plan.sourceKey&&(row.status==='imported'||row.status==='signed-off'))return details(db,row)
   need(row.status==='review','This move-in has already been imported or undone',409)
-  need(plan.homes.length>0,'Correct the refused listing rows and preview again before importing',409)
+  need(plan.homes.length>0||!!plan.members?.length,'Correct the refused listing rows and preview again before importing',409)
   await mutate(db,actor,name,async c=>{
    fence(c,row);c.entityId=id
    for(const home of plan.homes){
@@ -46,12 +66,18 @@ export async function providerCommand(db:D1Database,actor:Actor,name:string,inpu
   })
  }else if(name==='import.provider.signoff'){
   need(input.fingerprint===row.fingerprint,'Sign off the exact imported preview',409)
+  if(plan.sourceKey&&row.status==='signed-off')return details(db,row)
   need(row.status==='imported','Import this preview before signing off',409)
   need(input.confirm==='yes','Confirm you reviewed the cutover totals')
   await mutate(db,actor,name,async c=>{
    fence(c,row);c.entityId=id
    const reconciled=comparison(plan.sourceTotals,await importedTotals(db,id,plan)),explanations:Record<string,string>={}
    for(const difference of reconciled.differences)explanations[difference.metric]=text(input[`${difference.metric}Explanation`],`an explanation for ${difference.metric}`,2000)
+   if(plan.sourceCounts){
+    const receipt=await providerReceipt(db,id,row.status,plan,row.inventory?JSON.parse(row.inventory):null)
+    if(receipt.differences.length)explanations.recordCounts=text(input.recordCountsExplanation,'an explanation for saved row differences',4000)
+    if(receipt.omissions.length)explanations.omissions=text(input.omissionsExplanation,'an explanation covering the excluded fields',4000)
+   }
    if(plan.refusals.length)explanations.refusals=text(input.refusalsExplanation,'an explanation covering every refused row',4000)
    c.queries.push(query("UPDATE cb_provider_moveins SET status='signed-off',signed_off_at=?,explanations=? WHERE id=?",c.now,JSON.stringify(explanations),id),query('INSERT INTO cb_approvals(id,kind,record_id,revision,actor_id,at) VALUES(?,?,?,?,?,?)',newId(),'provider-cutover',id,row.fingerprint,actor.id,c.now))
   })

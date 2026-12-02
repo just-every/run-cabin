@@ -21,7 +21,20 @@ Choose **Undo provider import** on an imported or signed-off job. Undo checks th
 
 The owner can use `import.provider.preview` with `provider`, `asOf` (`YYYY-MM-DD`) and source files; the app submits files as repeated `sourceFiles` fields in a multipart form. The saved job includes its normalized plan, source-column mappings, refusals, fingerprint and reconciliation. Use `import.provider.apply` with `{id, fingerprint}` to import that plan, and `import.provider.undo` with `{id}` to undo it.
 
-Use `import.provider.signoff` with `id`, `fingerprint`, `confirm: "yes"` and the relevant explanation fields: `reservationsExplanation`, `futureNightsExplanation`, `ownerBalanceCentsExplanation`, and `refusalsExplanation`. A metric explanation is required when that metric differs; the refusals explanation is required when any row was refused. `GET /api/cabin/state` includes saved provider jobs alongside the original property-register jobs. Agents cannot perform move-in commands.
+Use `import.provider.signoff` with `id`, `fingerprint`, `confirm: "yes"` and the relevant explanation fields: `reservationsExplanation`, `futureNightsExplanation`, `ownerBalanceCentsExplanation`, and `refusalsExplanation`. A metric explanation is required when that metric differs; the refusals explanation is required when any row was refused. `GET /api/cabin/state` includes saved provider jobs alongside the original property-register jobs. The installation owner can give their agent a current owner session. Draft-only agent keys cannot use the import commands. Repeating the same provider, cutover date and named file contents returns the original review or applied receipt. Repeating the exact applied approval does not write any records. Guesty imports do not queue lifecycle messages or send invitations.
+
+For scripts, pass the owner-session Cookie header in a private mode-0600 file. The command prints the receipt, reconciliation, job ID and fingerprint. Review those before applying the exact job.
+
+```sh
+node scripts/guesty-move-in.mjs --origin http://127.0.0.1:8787 --session "$session_file" \
+  --as-of 2026-12-02 --file properties.csv --file reservations.csv \
+  --file users.csv --file owners.csv --file cabin-cutover-guesty.csv
+
+node scripts/guesty-move-in.mjs --origin http://127.0.0.1:8787 --session "$session_file" \
+  --apply "$job_id" --fingerprint "$fingerprint"
+```
+
+Guesty sign-off also requires `omissionsExplanation` when any columns were excluded and `recordCountsExplanation` if saved row counts diverge from the plan.
 
 ## Property-register kit
 

@@ -267,3 +267,19 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:MIGRATE-002:start -->
+MIGRATE-002 · Migration from reservation source A · partial.
+
+Evidence: `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs`.
+
+Remaining: Documented CSV reports and reviewed cutover terms; Guesty user and owner reports preserve supported active and inactive access. The exact reviewed upload is replay-safe, with native row counts, omissions and refusals in the receipt. The local 12-home rehearsal proves zero import mail and five stays through staff and guest routes. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open.
+<!-- contract-status:MIGRATE-002:end -->
+
+<!-- contract-status:MIGRATE-007:start -->
+MIGRATE-007 · CSV history, cutover rehearsal and accountable go-live · partial.
+
+Evidence: `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`; `src/cabin/ui/movein.ts`; `tests/movein.test.mjs`.
+
+Remaining: Source versus saved reservation counts, future nights and opening owner balances; Guesty adds per-kind saved counts and a row/field receipt. Sign-off accounts for differences and refused rows. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Full vendor history, live API parallel-run cutover and channel partner account reconnection remain open.
+<!-- contract-status:MIGRATE-007:end -->

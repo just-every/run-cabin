@@ -1,0 +1,8 @@
+First name,Last name,Email,Roles,Status
+Cécile,Quinn,cecile.quinn@example.com,General manager,Active
+Mina,Vale,mina.vale@example.com,Housekeeper,Active
+Brynn,Grey,brynn.grey@example.com,Housekeeper,Active
+Inez,García,inez.garcia@example.com,Housekeeper,Active
+Dani,Ng,dani.ng@example.com,Housekeeper,Suspended
+Oli,Pike,oli.pike@example.com,Housekeeper,Pending
+Duplicate,Quinn,cecile.quinn@example.com,General manager,Active

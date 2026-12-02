@@ -88,3 +88,98 @@ test('a host moves native provider exports into reconciled listings, guests and 
   }
  }finally{await h.close()}
 })
+
+test('Guesty rehearsal accounts for every source row, preserves scoped users and keeps import and replay silent', async () => {
+ const h=await harness({now:'2026-12-02T12:00:00Z',outbound:()=>new Response('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n')})
+ try{
+  const dir='tests/fixtures/movein/guesty-rehearsal'
+  const files=await Promise.all((await readdir(dir)).filter(name=>name.endsWith('.csv')).map(async name=>({name,text:await readFile(`${dir}/${name}`,'utf8')})))
+  const input={provider:'guesty',asOf:'2026-12-02',files}
+  const expected={homes:[14,12,2],reservations:[99,96,3],guestContacts:[99,96,3],members:[7,5,2],owners:[6,6,0],balances:[12,12,0],links:[4,3,1]}
+  const counts=Object.fromEntries(Object.entries(expected).map(([type,[count,carried,reportedNotCarried]])=>[type,{in:count,carried,reportedNotCarried}]))
+  const count=async table=>(await h.db.prepare(`SELECT count(*) AS n FROM ${table}`).first()).n
+  const changes=async()=>Promise.all(['cb_events','cb_approvals','cb_provider_moveins','cb_records','cb_members','oa_operators','oa_tokens','rer_mail_development_outbox'].map(count))
+  await h.cmd('import.provider.preview',input,'',401)
+  const authorization='Bearer '+(await h.cmd('agent.create',{label:'Move in restriction check'})).token
+  const denied=await h.send('/api/cabin/agent/command',{name:'import.provider.preview',input},'',{authorization})
+  assert.equal(denied.status,403)
+  const [preview,samePreview]=await Promise.all([h.cmd('import.provider.preview',input),h.cmd('import.provider.preview',{...input,files:[...files].reverse()})])
+  assert.equal(preview.id,samePreview.id)
+  assert.equal(preview.receipt.state,'planned')
+  assert.deepEqual(preview.receipt.counts,counts)
+  assert.equal((await h.state()).properties.length,0)
+  assert.equal(await count('cb_members'),0)
+  assert.equal(await count('cb_provider_moveins'),1)
+  assert.ok(preview.receipt.omissions.some(o=>o.field==='General notes'&&o.externalId==='6624410a0f00000000000107'))
+  assert.ok(!JSON.stringify(preview.receipt).includes('example.com'))
+  const approval={id:preview.id,fingerprint:preview.fingerprint}
+  await h.cmd('import.provider.apply',{...approval,fingerprint:'changed'},h.owner,409)
+  const applied=await h.cmd('import.provider.apply',approval)
+  assert.equal(applied.receipt.state,'saved')
+  assert.deepEqual(applied.receipt.counts,counts)
+  const state=await h.state()
+  assert.equal(state.bookings.length,96)
+  assert.equal(state.bookings.filter(b=>b.status==='cancelled').length,4)
+  assert.equal(state.bookings.filter(b=>b.guestEmail==='stay-00-00@example.com').length,2)
+  assert.equal(state.scheduled.length,0)
+  assert.equal(state.notices.length,0)
+  assert.equal(await count('oa_tokens'),0)
+  assert.equal(await count('rer_mail_development_outbox'),0)
+  assert.deepEqual((await h.db.prepare("SELECT status,count(*) n FROM oa_operators WHERE role='member' GROUP BY status").all()).results,[{status:'active',n:4}])
+  const manager=state.members.find(m=>m.name==='Cécile Quinn')
+  assert.deepEqual(manager.scope.actions,['calendar:read','reservations:read'])
+  assert.equal(manager.scope.propertyIds.length,12)
+  assert.equal(state.members.find(m=>m.name==='Dani Ng').active,false)
+  assert.ok(!state.members.some(m=>m.name==='Oli Pike'))
+  const initial=await changes()
+  assert.equal((await h.cmd('import.provider.preview',{...input,files:[...files].reverse()})).id,preview.id)
+  assert.deepEqual((await h.cmd('import.provider.apply',approval)).receipt,applied.receipt)
+  assert.deepEqual(await changes(),initial)
+  const applyPage=await h.send('/app/import',undefined,h.owner)
+  assert.match(applyPage.text,/Source row receipt/)
+  assert.match(applyPage.text,/Guest contact belongs to a refused reservation/)
+  assert.match(applyPage.text,/Excluded fields/)
+  assert.match(applyPage.text,/Portal access withheld/)
+  const ownerView=await h.send('/app/owners/preview?property=migrate:guesty:6624400a0f00000000000006',undefined,h.owner)
+  assert.match(ownerView.text,/No owner access/)
+  await h.send('/owners/signin',{email:'owner-6@example.com'})
+  assert.equal(await count('cb_owner_links'),0)
+
+  // These are customer-requested local sink messages, after checking that the
+  // import itself and a Worker tick sent zero messages.
+  await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})
+  assert.equal(await count('rer_mail_development_outbox'),0)
+  const sample=[
+   ['FT0107','Juniper · Caché','李 Jordan','2026-12-03','2026-12-05','booking.com','America/New_York'],
+   ['FT0207','Cedar & Stone','Iñaki Reyes','2026-12-04','2026-12-06','direct','America/Los_Angeles'],
+   ['FT0307','Café on Alder','Zoë O’Connor','2026-12-05','2026-12-07','airbnb','America/Chicago'],
+   ['FT0407','High Desert Casita','Łukasz Nowak','2026-12-06','2026-12-08','vrbo','America/Phoenix'],
+   ['FT0507','Hale Mālie','Renée Núñez','2026-12-07','2026-12-09','booking.com','Pacific/Honolulu'],
+  ]
+  const access=await h.accessState()
+  for(const [ref,home,guest,start,end,channel,zone] of sample){
+   const booking=state.bookings.find(b=>b.channelRef===ref)
+   const property=state.properties.find(p=>p.id===booking.propertyId)
+   const settings=state.homeSettings.find(p=>p.id===booking.propertyId)
+   assert.deepEqual([property.name,booking.guestName,booking.start,booking.end,booking.channel,settings.timeZone,booking.status],[home,guest,start,end,channel,zone,'confirmed'])
+   const page=await h.send('/app/calendar?reservation='+encodeURIComponent(booking.id),undefined,h.owner)
+   assert.equal(page.status,200)
+   assert.ok(page.text.includes(ref))
+   const link=access.guestPortalLinks.find(l=>l.bookingId===booking.id)
+   const path='/stay/'+link.token
+   assert.equal((await h.send(path+'/api',undefined,'',{accept:'application/json'})).status,401)
+   const guestSession=await h.verifyGuest(path)
+   const customer=await h.send(path+'/api',undefined,guestSession,{accept:'application/json'})
+   assert.equal(customer.status,200)
+   assert.deepEqual(customer.value.reservation,{id:booking.id,guestName:guest,status:'confirmed',start,end})
+   assert.equal(customer.value.home,home)
+   const customerPage=await h.send(path,undefined,guestSession)
+   assert.equal(customerPage.status,200)
+   assert.ok(customerPage.text.includes('Your stay'))
+  }
+  const memberSession=await h.signIn('cecile.quinn@example.com')
+  assert.equal((await h.send('/app/calendar',undefined,memberSession)).status,200)
+  assert.equal((await h.send('/app/statements',undefined,memberSession)).status,403)
+  await h.cmd('import.provider.undo',{id:preview.id},h.owner,409)
+ }finally{await h.close()}
+})

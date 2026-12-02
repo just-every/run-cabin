@@ -21,7 +21,7 @@ export async function homeCommand(c: Context, name: string, p: Record<string, un
  need(!cleanerId || c.data.members.some(m => m.id === cleanerId && m.active && m.role === 'cleaner'), 'Choose an active cleaner')
  need(!maintenanceId || c.data.members.some(m => m.id === maintenanceId && m.active), 'Choose an active person for maintenance')
  const lock = p.lockDeviceId === undefined || p.lockDeviceId === null || String(p.lockDeviceId).trim() === '' ? null : text(p.lockDeviceId, 'lock device ID', 120)
- const row: HomeSettings = { id: prop.id, revision: newId(), propertyId: prop.id, address: text(p.address, 'home address', 300), timeZone, checkInTime: clock(p.checkInTime ?? '16:00', 'check-in time'), checkOutTime: clock(p.checkOutTime ?? '10:00', 'check-out time'), cleanerId, maintenanceId, checklist: checklist(p.checklist), photosRequired: integer(Number(p.photosRequired ?? 1), 'Photos required', 1, 12), lockDeviceId: lock }
+ const row: HomeSettings = { ...(old?.ownerPortalBlocked && { ownerPortalBlocked: true }), id: prop.id, revision: newId(), propertyId: prop.id, address: text(p.address, 'home address', 300), timeZone, checkInTime: clock(p.checkInTime ?? '16:00', 'check-in time'), checkOutTime: clock(p.checkOutTime ?? '10:00', 'check-out time'), cleanerId, maintenanceId, checklist: checklist(p.checklist), photosRequired: integer(Number(p.photosRequired ?? 1), 'Photos required', 1, 12), lockDeviceId: lock }
  row.dispatch = propertyDispatch(c, p, old?.dispatch)
  need(!row.dispatch || !cleanerId || row.dispatch.approvedCleanerIds.includes(cleanerId), 'The default cleaner must be in this home’s approved team')
  need(row.checkOutTime <= row.checkInTime, 'Check-out must be no later than check-in so a same-day turnover fits')

@@ -1,0 +1,36 @@
+Record type,Provider,Listing ID,Listing name,Owner name,Owner email,Commission percent,Balance ID,Opening balance,Currency,As of,Channel,iCal URL,Email,Guesty role,Guesty access state,Cabin role,Assigned listing IDs,Cabin actions
+home,guesty,6624400a0f00000000000001,Juniper · Caché,Aurélie Moss,owner-1@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000001,,,owner-1@example.com,,opening-01,-125.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000002,Cedar & Stone,Devon Lin,owner-2@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000002,,,owner-2@example.com,,opening-02,-25.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000003,Café on Alder,Nadia Cruz,owner-3@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000003,,,owner-3@example.com,,opening-03,75.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000004,High Desert Casita,Kai Bennett,owner-4@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000004,,,owner-4@example.com,,opening-04,175.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000005,Hale Mālie,Samira Patel,owner-5@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000005,,,owner-5@example.com,,opening-05,275.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000006,Saltwater Lodge,Drew Silva,owner-6@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000006,,,owner-6@example.com,,opening-06,375.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000007,Fern Bend,Aurélie Moss,owner-1@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000007,,,owner-1@example.com,,opening-07,475.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000008,Robin’s Nest,Devon Lin,owner-2@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000008,,,owner-2@example.com,,opening-08,575.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f00000000000009,The Blue Door,Nadia Cruz,owner-3@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f00000000000009,,,owner-3@example.com,,opening-09,675.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f0000000000000a,Mañana House,Kai Bennett,owner-4@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f0000000000000a,,,owner-4@example.com,,opening-10,775.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f0000000000000b,Tide Corner,Samira Patel,owner-5@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f0000000000000b,,,owner-5@example.com,,opening-11,875.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f0000000000000c,The Hush,Drew Silva,owner-6@example.com,17.25,,,,,,,,,,,,
+balance,guesty,6624400a0f0000000000000c,,,owner-6@example.com,,opening-12,975.15,USD,2026-12-02,,,,,,,,
+home,guesty,6624400a0f0000000000000d,Retired Orchard,Aurélie Moss,owner-1@example.com,17.25,,,,,,,,,,,,
+link,guesty,6624400a0f00000000000001,,,,,,,,,Airbnb,https://calendar.example.com/airbnb/6624400a0f00000000000001.ics,,,,,,
+link,guesty,6624400a0f00000000000002,,,,,,,,,Airbnb,https://calendar.example.com/airbnb/6624400a0f00000000000002.ics,,,,,,
+link,guesty,6624400a0f00000000000003,,,,,,,,,Airbnb,https://calendar.example.com/airbnb/6624400a0f00000000000003.ics,,,,,,
+link,guesty,6624400a0f00000000000004,,,,,,,,,Airbnb,https://localhost/archive.ics,,,,,,
+member,guesty,,,,,,,,,,,,cecile.quinn@example.com,General manager,Active,manager,6624400a0f00000000000001|6624400a0f00000000000002|6624400a0f00000000000003|6624400a0f00000000000004|6624400a0f00000000000005|6624400a0f00000000000006|6624400a0f00000000000007|6624400a0f00000000000008|6624400a0f00000000000009|6624400a0f0000000000000a|6624400a0f0000000000000b|6624400a0f0000000000000c,calendar:read|reservations:read
+member,guesty,,,,,,,,,,,,mina.vale@example.com,Housekeeper,Active,cleaner,6624400a0f00000000000001|6624400a0f00000000000002,operations:read|turnover.checkout|turnover.complete
+member,guesty,,,,,,,,,,,,brynn.grey@example.com,Housekeeper,Active,cleaner,6624400a0f00000000000002|6624400a0f00000000000003,operations:read|turnover.checkout|turnover.complete
+member,guesty,,,,,,,,,,,,inez.garcia@example.com,Housekeeper,Active,cleaner,6624400a0f00000000000003|6624400a0f00000000000004,operations:read|turnover.checkout|turnover.complete
+member,guesty,,,,,,,,,,,,dani.ng@example.com,Housekeeper,Suspended,cleaner,6624400a0f00000000000004|6624400a0f00000000000005,operations:read|turnover.checkout|turnover.complete
+member,guesty,,,,,,,,,,,,oli.pike@example.com,Housekeeper,Pending,cleaner,6624400a0f00000000000005|6624400a0f00000000000006,operations:read|turnover.checkout|turnover.complete

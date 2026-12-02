@@ -17,3 +17,15 @@ The Cabin cutover CSV is explicitly operator-supplied supplemental data. It carr
 `api/*.json` contains harness objects wrapping separate documented API responses. They are synthetic response-shaped projections, not captured real account data. `adaptRecordedApi` is a pure offline adapter, and the application upload path refuses JSON. The Guesty fixture uses current V3 search and includes guest-detail, owner-statement and imported-calendar evidence. Hostaway embeds guests in reservation responses. OwnerRez uses paginated `items` and omitted empty values. No adapter invents owner opening balances or a missing provider endpoint.
 
 See [format profiles, limitations and official sources](../../../docs/move-in-formats.md). From the app root, run `node --test tests/movein.test.mjs` for the public move-in flow and integrated API fixture checks.
+
+`guesty-rehearsal/` models a 12-rental company with 99 reservation report rows
+and Guesty property, user-management and owner CSV downloads. The rows are
+invented. Reservation headers follow Guesty's documented report columns.
+Guesty documents the user CSV download and the owner report fields. It does
+not publish a header-by-header sample of each download, so those headers use
+the documented labels. The separate Cabin file contains the owner's verified
+property ownership, opening balances, iCal sources and access mappings. The
+fixture includes a duplicate listing, conflicting duplicate booking, a repeat
+guest, cancellations, a retired listing, an inquiry, a suspended team member,
+an unregistered owner, multiple US time zones, a multiline note with a private
+attachment link and an invalid iCal address. See the [format guide](../../../docs/move-in-formats.md).

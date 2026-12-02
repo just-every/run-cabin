@@ -10,7 +10,8 @@ export async function eraseSources(c:Context,s:ErasureScope){
  for(const row of (await c.db.prepare('SELECT id,plan,inventory,explanations FROM cb_provider_moveins').all<any>()).results){
   const contents=JSON.stringify(row),match=s.values.some(v=>contents.toLowerCase().includes(v.toLowerCase()))
   if(!match)continue
-  const plan=JSON.parse(row.plan);Object.assign(plan,{homes:[],stays:[],guests:[],balances:[],refusals:[],mappings:[],warnings:['Source file withdrawn by erasure. Import fresh sources to continue.'],sourceTotals:{reservations:0,futureNights:0,ownerBalanceCents:0}})
+  const plan=JSON.parse(row.plan);Object.assign(plan,{homes:[],stays:[],guests:[],balances:[],members:[],owners:[],omissions:[],refusals:[],mappings:[],warnings:['Source file withdrawn by erasure. Import fresh sources to continue.'],sourceTotals:{reservations:0,futureNights:0,ownerBalanceCents:0}})
+  delete plan.sourceKey;delete plan.sourceCounts
   c.queries.push(query('DELETE FROM cb_movein_guests WHERE movein_id=?',row.id),query("UPDATE cb_provider_moveins SET plan=?,inventory=NULL,explanations=NULL,status='undone' WHERE id=?",JSON.stringify(scrub(plan,s.values)),row.id))
  }
  // Unapproved register previews have no applied target to retire. Their plans

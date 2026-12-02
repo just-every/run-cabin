@@ -17,7 +17,7 @@ function cancel(row: Scheduled, reason: string) { if (['scheduled', 'failed', 'u
 function schedule(c: Context, direct: DirectStay[] = []) {
  const now = Date.parse(c.now)
  for (const b of c.data.bookings) {
-  if (b.restorePaused || b.guestErasedAt || !c.data.properties.some(p => p.id === b.propertyId)) continue
+  if (b.restorePaused || b.migrationSilent || b.guestErasedAt || !c.data.properties.some(p => p.id === b.propertyId)) continue
   const checkout = direct.find(s => s.bookingId === b.id), isStay = (b.kind ?? 'stay') === 'stay'
   if (!isStay && !checkout) continue
   const rows = c.data.scheduled.filter(r => r.bookingId === b.id), t = times(c, b)
@@ -47,7 +47,7 @@ export async function synchronizeMessages(c: Context) {
  schedule(c, await stays(c.db))
  for(const row of c.data.scheduled.filter(r=>r.status==='sent'||r.status==='suppressed')){
   const b=c.data.bookings.find(b=>b.id===row.bookingId)
-  if(!b||b.restorePaused||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b))continue
+  if(!b||b.restorePaused||b.migrationSilent||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b))continue
   const set=lifecycleHome(c.data,b.propertyId).schedule[row.rule];if(!set.enabled)continue
   const t=times(c,b),event=['confirmation','payment','signature','identity'].includes(row.rule)
   const base=event?Date.parse(b.approvedAt):['review','repeat','checkout'].includes(row.rule)?t.checkout:t.checkin

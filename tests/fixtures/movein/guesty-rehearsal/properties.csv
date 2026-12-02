@@ -1,0 +1,15 @@
+Listing ID,Nickname,Address,Time zone,Status
+6624400a0f00000000000001,Juniper · Caché,"416 Wren Hollow, Bracken VT",America/New_York,Active
+6624400a0f00000000000002,Cedar & Stone,"502 Lark Lane, Aster OR",America/Los_Angeles,Active
+6624400a0f00000000000003,Café on Alder,"100 Redbud Lane, Dale WI",America/Chicago,Active
+6624400a0f00000000000004,High Desert Casita,"47 Ocotillo Lane, Saguaro AZ",America/Phoenix,Active
+6624400a0f00000000000005,Hale Mālie,"30 Ipo Lane, Aloha HI",Pacific/Honolulu,Active
+6624400a0f00000000000006,Saltwater Lodge,"201 Tern Lane, Tide AK",America/Anchorage,Active
+6624400a0f00000000000007,Fern Bend,"416 Wren Hollow, Bracken VT",America/New_York,Active
+6624400a0f00000000000008,Robin’s Nest,"502 Lark Lane, Aster OR",America/Los_Angeles,Active
+6624400a0f00000000000009,The Blue Door,"100 Redbud Lane, Dale WI",America/Chicago,Active
+6624400a0f0000000000000a,Mañana House,"47 Ocotillo Lane, Saguaro AZ",America/Phoenix,Active
+6624400a0f0000000000000b,Tide Corner,"30 Ipo Lane, Aloha HI",Pacific/Honolulu,Active
+6624400a0f0000000000000c,The Hush,"201 Tern Lane, Tide AK",America/Anchorage,Active
+6624400a0f0000000000000d,Retired Orchard,"416 Wren Hollow, Bracken VT",America/New_York,Inactive
+6624400a0f00000000000001,Duplicate nickname,"416 Wren Hollow, Bracken VT",America/New_York,Active
