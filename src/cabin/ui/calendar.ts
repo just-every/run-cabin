@@ -1,4 +1,4 @@
-import { h, panel, empty, propertyName } from './shared'
+import { h, panel, empty, owner, propertyName } from './shared'
 import { addDays, channelName, describe, CHANNELS, overlaps } from '../inventory'
 import { localDay } from '../clock'
 import { homeSettings } from '../homes'
@@ -25,7 +25,13 @@ export function calendar(s: any, extras: Extras = {}) {
   const range = days === 1 ? date(from) : `${date(from)} – ${date(addDays(from, days - 1))}`
   const tools = `<div class="cal-tools"><nav class="segmented" aria-label="Dates shown">${SPANS.map(([n, label]) => `<a href="${h(link({ days: n === DAYS ? null : n, reservation: null }))}"${n === mode ? ' aria-current="true"' : ''}>${h(label)}</a>`).join('')}</nav><a class="button quiet" href="${h(link({ from: today, reservation: null }))}">Today</a><a class="button primary" href="/app/reservations#request">${icon('plus')}New reservation</a></div>`
   const top = `<div class="cal-top"><div class="page-heading"><p class="eyebrow">Calendar${one ? ` · <a href="${h(link({ home: null, reservation: null }))}">All homes</a>` : ''}</p><h1>${h(range)}</h1></div>${tools}</div>`
-  if (!s.properties.length) return top + panel('No homes yet', empty('Add a home in Properties & people, or use Move in, to begin.'))
+  if (!s.properties.length) {
+    if (!extras.guestSiteName) return top + panel('No homes yet', empty('Add a home in Properties & people, or use Move in, to begin.'))
+    const next = owner(s)
+      ? '<p><a href="/app/direct">Edit your guest website</a></p><p><a href="/app/people">Add a property</a> or <a href="/app/import">move in an existing property register</a> to start managing dates.</p>'
+      : '<p>The calendar shows homes once they have been added to your workspace.</p>'
+    return top + panel('Your guest website is ready', `<p><a href="/book">View ${h(extras.guestSiteName)} as a guest</a></p>${next}`)
+  }
   const channels: string[] = [...new Set<string>([...CHANNELS, ...s.connections.map((c: any) => c.channel), ...s.bookings.map((b: any) => b.channel), ...(channel ? [channel] : [])])]
   const filters = `<form class="cal-filters" method="get" action="/app/calendar" aria-label="Calendar filters"><input type="hidden" name="days" value="${mode}"><label>From<input type="date" name="from" value="${h(from)}" required></label><label>Property<select name="home" aria-label="Property"><option value="">All homes</option>${s.properties.map((p: any) => `<option value="${h(p.id)}"${p.id === one?.id ? ' selected' : ''}>${h(p.name)}</option>`).join('')}</select></label><label>Channel<select name="channel" aria-label="Channel"><option value="">All channels</option>${channels.map(ch => `<option value="${h(ch)}"${ch === channel ? ' selected' : ''}>${h(channelName(ch))}</option>`).join('')}</select></label><button type="submit">Apply filters</button>${one || channel ? `<a href="${h(link({ home: null, channel: null, reservation: null }))}">Clear filters</a>` : ''}</form>`
   const end = addDays(from, days), ids = new Set(homes.map((p: any) => p.id))

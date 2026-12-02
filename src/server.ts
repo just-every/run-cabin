@@ -1,5 +1,6 @@
 import { promotionDue } from './cabin/promotions/payments'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -17,6 +18,8 @@ import { settle } from './cabin/settle'
 import { emailHandler, pollChannels } from './cabin/inbox/inbound'
 import { seedDemo } from './demo'
 import { cabinAgentResponse, cabinBusinessSettings } from './cabin/agent-door/index.ts'
+import { applyFirstRun } from './cabin/website/first-run'
+import firstRun from './first-run.json'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -30,7 +33,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+const worker = {
   async fetch(request, env, execution) {
     const business = await cabinBusinessSettings(env).handle(request)
     if (business) return business
@@ -45,11 +48,11 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     if (auth) return auth
     const cabin = await cabinResponse(request, env)
     if (cabin) return cabin
-    // The installed variant: the Lobby at / and the public claim state it reads.
-    // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
-    const state = await setupStateResponse(request, runtimeBindings(env))
+    // The installed Lobby and the public claim state it reads.
+    const bindings = runtimeBindings(env)
+    const state = await setupStateResponse(request, bindings)
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+    const lobby = await lobbyResponse(request, bindings, identity)
     if (lobby) return lobby
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },
@@ -63,4 +66,9 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async email(message, env) {
     await emailHandler(message, runtimeBindings(env))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun(worker, {
+  content: (firstRun as { content?: FirstRunContent }).content,
+  apply: applyFirstRun,
+}), { seed: seedDemo })

@@ -4,6 +4,41 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {harness} from './harness.mjs'
 const day=n=>homeDay(n, 'America/New_York')
+test('company setup publishes an inquiry site, opens the authenticated workspace and preserves owner edits',async()=>{
+ const h=await harness({entry:'tests/first-run-worker.ts',unclaimed:true})
+ try{
+  assert.equal((await h.send('/')).headers.get('location'),'/book')
+  assert.equal((await h.send('/app')).status,303)
+  const directory=await h.send('/book')
+  assert.equal(directory.status,200)
+  assert.match(directory.text,/Slow mornings in the hills\./)
+  assert.match(directory.text,/Hilltop cabin/)
+  assert.match(directory.text,/mailto:guest-desk@stay\.example/)
+  assert.doesNotMatch(directory.text,/Search homes/)
+  assert.equal((await h.send('/book/hilltop-cabin')).status,404)
+
+  const boot=await h.send('/auth/bootstrap',{token:h.auth.SETUP_TOKEN,displayName:'Site owner'})
+  assert.equal(boot.status,303)
+  assert.equal((await h.send('/setup',undefined,boot.cookie)).headers.get('location'),'/app')
+  assert.equal((await h.send('/',undefined,boot.cookie)).headers.get('location'),'/app')
+  assert.match((await h.send('/app',undefined,boot.cookie)).text,/Your guest website is ready/)
+  const original=(await h.state(boot.cookie)).direct.site
+  const edited=await h.cmd('direct.site.save',{...original,name:'Host-edited stays',contactEmail:'new-desk@stay.example'},boot.cookie)
+
+  // Force the next Worker to attempt first-run application against the existing website.
+  await h.db.prepare('DELETE FROM rer_first_run').run()
+  await h.restart()
+  const rerun=await h.state(boot.cookie)
+  assert.equal(rerun.direct.site.revision,edited.revision)
+  assert.equal(rerun.properties.length,0)
+  assert.equal(rerun.direct.homes.length,0)
+  assert.match((await h.send('/book')).text,/mailto:new-desk@stay\.example/)
+  const history=(await h.send('/api/cabin/activity?action=first_run.booking_site',undefined,boot.cookie)).value
+  assert.equal(history.events.length,1)
+  assert.equal(history.events[0].actorKind,'automation')
+ }finally{await h.close()}
+})
+
 test('WEB-001: host website publishes only chosen media, searches current inventory, remembers analytics consent and verifies/revokes its portable domain',async()=>{
  let domainProof='',reaches=false
  const h=await harness({outbound:async request=>{assert.equal(new URL(request.url).hostname,'stays.example.com');return new Response(reaches?domainProof:'unrelated site')}})

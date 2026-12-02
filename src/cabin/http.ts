@@ -44,7 +44,8 @@ import { portalPage } from './owners/ui'
 import { ownersResponse } from './owners/http'
 import { financeImport } from './finance/import'
 import { resendStatement } from './finance/delivery'
-import { runtimeBindings,type Bindings } from '../auth.server'
+import { operatorAuth,runtimeBindings,type Bindings } from '../auth.server'
+import { admitted } from '../base/setup-state'
 import { command,snapshot,turnoverPhoto } from './domain'
 import { statementCsv } from './statements'
 import { importCommand } from './movein'
@@ -57,6 +58,7 @@ import { fail,need,type Actor } from './model'
 import { renderApp } from './ui'
 import { readyMessage } from './ui/turnovers'
 import { bookingResponse } from './direct/http'
+import { bookingSite } from './website/store'
 import { directCommand } from './direct/admin'
 import { stay } from './direct/store'
 import { signedAgreement } from './direct/public-ui'
@@ -203,6 +205,12 @@ async function signInSettings(request:Request,env:Bindings){
 }
 export async function cabinResponse(request:Request,original:Bindings):Promise<Response|null>{
  const url=new URL(request.url),path=url.pathname
+ if(path==='/'){
+  const env=runtimeBindings(original)
+  if(!['GET','HEAD'].includes(request.method)||!admitted(request,env.AUTH_ORIGIN)||!(await bookingSite(env.DB))?.guestHome)return null
+  const staff=request.headers.has('cookie')&&await operatorAuth(env).getSession(request)
+  return new Response(null,{status:302,headers:{location:staff?'/app':'/book','cache-control':'no-store'}})
+ }
  if(path.startsWith('/offers/'))return promotionGuestResponse(request,runtimeBindings(original))
  const preferences=await lifecyclePreferences(request,runtimeBindings(original));if(preferences)return preferences
  if(path==='/owners'||path.startsWith('/owners/'))return ownersResponse(request,original)
@@ -243,7 +251,14 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    const artifact=path.match(/^\/api\/cabin\/report-artifacts\/([\w-]+)$/)
    if(artifact){const file=await downloadReportArtifact(env.DB,who,artifact[1]);return new Response(file.content,{headers:{...headers,'content-type':file.contentType,'content-disposition':`attachment; filename="${file.filename}"`}})}
    if(path==='/api/cabin/reports.json'||path==='/api/cabin/reports.csv'){const report=await readReport(env.DB,who,url.searchParams);return path.endsWith('.json')?json(report):new Response(reportCsv(report),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="cabin-report.csv"'}})}
-   if(pages.has(path)){const pagePath=path==='/app'&&who.role!=='cleaner'?'/app/calendar':path,page=['/app/calendar','/app/inbox','/app/reports'].includes(pagePath)?await readPageData(env.DB,who,pagePath,url):undefined,state={...await snapshot(env,who,page),...(page?Object.fromEntries(Object.entries(page).filter(([key])=>key!=='data')):{})},identity=path==='/app/signin'?await signInSettings(request,original):undefined;return renderApp(state,path,{identity,reportSharing:path==='/app/reports'?await reportSharingState(env.DB,who):undefined,report:path==='/app/reports'?await readReport(env.DB,who,url.searchParams):undefined,activity:path==='/app/activity'?await history(env.DB,who,url.searchParams):undefined,activityParams:url.searchParams,from:url.searchParams.get('from'),days:url.searchParams.get('days'),home:url.searchParams.get('home'),channel:url.searchParams.get('channel'),reservation:url.searchParams.get('reservation'),request:url.searchParams.get('request'),thread,message:savedMessage(url.searchParams.get('done'),who,state,url.searchParams.get('record'))})}
+   if(pages.has(path)){
+    const pagePath=path==='/app'&&who.role!=='cleaner'?'/app/calendar':path
+    const page=['/app/calendar','/app/inbox','/app/reports'].includes(pagePath)?await readPageData(env.DB,who,pagePath,url):undefined
+    const state={...await snapshot(env,who,page),...(page?Object.fromEntries(Object.entries(page).filter(([key])=>key!=='data')):{})}
+    const identity=path==='/app/signin'?await signInSettings(request,original):undefined
+    const guestSite=pagePath==='/app/calendar'&&!state.properties.length?await bookingSite(env.DB):null
+    return renderApp(state,path,{identity,guestSiteName:guestSite?.guestHome?guestSite.name:undefined,reportSharing:path==='/app/reports'?await reportSharingState(env.DB,who):undefined,report:path==='/app/reports'?await readReport(env.DB,who,url.searchParams):undefined,activity:path==='/app/activity'?await history(env.DB,who,url.searchParams):undefined,activityParams:url.searchParams,from:url.searchParams.get('from'),days:url.searchParams.get('days'),home:url.searchParams.get('home'),channel:url.searchParams.get('channel'),reservation:url.searchParams.get('reservation'),request:url.searchParams.get('request'),thread,message:savedMessage(url.searchParams.get('done'),who,state,url.searchParams.get('record'))})
+   }
    if(path==='/api/cabin/access'){need(!who.isAgent,'A human access grant is required',403);const data=await snapshot(env,who);await record(env.DB,who,'human.access.read',{kind:'codes',result:'requested'});await assertLive(env.DB,who);return json(accessDetails(data))}
    if(path==='/api/cabin/state'||path==='/api/cabin/agent/context')return json(ordinaryState(await snapshot(env,who)))
    if(path.startsWith('/api/cabin/privacy/'))return await privacyDownload(env.DB,who,path)??json({error:'Not found'},404)

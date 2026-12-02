@@ -18,6 +18,8 @@ To start it again later, run `cd run-cabin && rer dev`. RER selects pinned Node 
 
 For a lasting installation with your own mailbox, in place of the one line use `npx -y @runeditrun/rer setup just-every/run-cabin` (enter your email when prompted), then `rer dev` in the `run-cabin` folder. Development mail is silently suppressed. Use the local personas below to try manager and cleaner roles. Hosted installations use email invitations. No provider account or purchased domain is needed locally.
 
+An agent can pass company details through `rer setup --answers .rer/setup-answers.json --non-interactive`. Cabin opens a guest website with the supplied introduction, stays and services, and public inquiry links. Once signed in, the owner can open and edit that website from the calendar. [Company setup and booking website](docs/booking-website.md).
+
 ## Do the first jobs
 
 1. **Properties & people:** add a property, owner name/email and commission. Enter commission as a percentage, for example 15 for 15%. The installation owner adds an active cleaner and sends their invitation. Only the owner grants access. Managers operate the portfolio; cleaners see only their own jobs.
@@ -82,6 +84,6 @@ pnpm run typecheck
 rer verify
 ```
 
-GitHub Verify shards source, types, domain, restore, run site and production runtime checks. Package mode pins `@runeditrun/rer@0.2.47`. Foundation: Base `ada9f574d8a7247edc3a1180b593ad182b1fbb37`. [Source reuse](docs/source-notes.md), [operations](RUN-LOCALLY.md), [agent instructions](AGENTS.md).
+GitHub Verify shards source, types, domain, restore, run site and production runtime checks. Package mode pins `@runeditrun/rer@0.2.174`. Foundation: Base `ada9f574d8a7247edc3a1180b593ad182b1fbb37`. [Source reuse](docs/source-notes.md), [operations](RUN-LOCALLY.md), [agent instructions](AGENTS.md).
 
 Run Cabin and review hosting options at https://run-cabin.com/run.

@@ -1,0 +1,11 @@
+{
+  "opens": "the public stay and inquiry site at / and the signed-in staff workspace at /app",
+  "takes": {
+    "name": { "label": "guest website name" },
+    "about": { "label": "public welcome introduction" },
+    "offers": { "label": "stay and service offers" },
+    "email": { "label": "public inquiry email" },
+    "phone": { "label": "public inquiry phone" },
+    "website": { "label": "public host website link" }
+  }
+}

@@ -2,6 +2,12 @@
 
 Open **Direct bookings → Your booking website** as the installation owner. Publish a host name, introduction, brand color, search description and privacy notice. Use the page editor to choose a unique address, title, plain-text content and optional search description. Content is escaped, never executable HTML. Your Cabin product homepage is separate.
 
+### Set up a guest website with company answers
+
+In a private answers file inside the checkout, set `OWNER_EMAIL` to the installation owner's sign-in email. Under `company`, provide the guest-facing `name`, `about`, `email`, `phone` and `website` you want to publish. Supply public `offers` as objects with a `name` and an optional plain-text `description`. Their names and descriptions can use up to 12,000 characters in total. Run `rer setup --answers .rer/setup-answers.json --non-interactive`, then `rer dev`.
+
+When there is no saved website, Cabin publishes those details and opens the guest site from `/`. Guests can ask the host about a stay while the host configures properties, dates, rates and payments. Offers are descriptions for guests to browse. They do not create property, availability or price records. Staff sign in using the link on the guest site. The owner can edit the welcome, public contact, offer page and installation home page in **Direct bookings → Your booking website**. Subsequent setup runs preserve the saved website.
+
 Published homes appear at `/book`. Guests search dates, guest count and amenities against the same quote and inventory rules as checkout. Results show exact USD totals including fees and tax. A property page shows amenities, house rules, cancellation policy and optional local guide. Stripe payment, signed agreement, required Identity check and separate damage authorization stay attached to one direct reservation.
 
 Property-team photos remain private. To publish a gallery, select its property photos in the website editor. Deleting a photo, withdrawing it from this list or unpublishing its home immediately refuses its public URL. Never select private completion photos, access credentials or sensitive instructions.

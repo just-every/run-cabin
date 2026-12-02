@@ -9,6 +9,7 @@ import { themeFrame } from './base/theme-frame'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
+import { installedGuestSite } from './cabin/website/first-run'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
@@ -98,7 +99,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  }
  if (url.pathname.startsWith('/auth/')) {const auth=operatorAuth(env);return fontDocumentResponse(await nativeHistory(request,env,auth,()=>createAuthHandler(auth)(request)))}
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme, prepared: installedGuestSite })
   if (setup) return setup
  }
 
