@@ -414,3 +414,34 @@ test('scoped financial roles can use their own payment doors and cannot read or 
 test('native saved channel pricing, direct length discounts and nightly floors preserve exact signed calculations',{timeout:120000},async()=>{
  const {pricingJourney}=await import('./pricing-support.mjs');await pricingJourney()
 })
+
+test('restoring dated rates keeps their IDs and later work, and refuses conflicting batches',async()=>{
+ const h=await harness({now:'2030-01-01T17:00:00Z'})
+ try{
+  let cfg=await home(h)
+  const propertyId=cfg.propertyId
+  const save=(start,end,nightlyCents)=>h.cmd('direct.rate.save',{propertyId,revision:cfg.revision,start,end,weekday:'all',nightlyCents})
+  cfg=await save('2030-03-01','2030-03-03',22000)
+  cfg=await save('2030-03-10','2030-03-12',24000)
+  const archived=cfg.rates
+  const manager=await h.person('RateManager','manager')
+  for(const rate of archived)cfg=await h.cmd('direct.rate.remove',{propertyId,revision:cfg.revision,rateId:rate.id},manager.cookie)
+  cfg=await save('2030-03-20','2030-03-22',26000)
+  const later=cfg.rates[0]
+  cfg=await h.cmd('direct.configure',{...settings,propertyId,revision:cfg.revision,description:'Later guide update'})
+  const restore=(rates,revision=cfg.revision,cookie=h.owner,status=200)=>h.cmd('direct.rate.restore',{propertyId,revision,rates},cookie,status)
+  await restore(archived,cfg.revision,manager.cookie,403)
+  await restore(archived,'old',h.owner,409)
+  await restore([archived[0],{...archived[1],start:later.start,end:later.end}],cfg.revision,h.owner,409)
+  await restore([archived[0],archived[0]],cfg.revision,h.owner,409)
+  assert.deepEqual((await h.accessState()).direct.homes[0].rates,[later])
+  cfg=await restore(archived)
+  assert.equal(cfg.description,'Later guide update')
+  assert.deepEqual(cfg.rates,[later,...archived])
+  for(const rate of cfg.rates){
+   const quote=await h.send('/book/pine-ridge/quote',{start:rate.start,end:rate.end,guests:2})
+   assert.equal(quote.status,200,quote.text)
+   assert.equal(quote.value.quote.rentCents,rate.nightlyCents*2)
+  }
+ }finally{await h.close()}
+})

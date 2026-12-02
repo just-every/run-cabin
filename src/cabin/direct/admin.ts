@@ -7,10 +7,11 @@ import { collectionPlans,publicCollection } from './collection-store'
 import { bookingSite,websiteCommand } from '../website/store'
 import { agreementCommand,publishTemplate } from '../agreements/commands'
 import type { Bindings } from '../../auth.server'
-import { manager,need,text,integer, type Actor } from '../model'
+import { manager,need,text,integer,owner, type Actor } from '../model'
 import { assertLive,mutate } from '../storage'
 import { homes,stays,stay,saveHome,saveStay } from './store'
 import { configure,day } from './rules'
+import type { NightlyRate } from './types'
 import { overlaps } from '../inventory'
 import { refresh,settleDeposit,reconcileDepositAction } from './payments'
 import { providerState,providerCommand } from './provider'
@@ -20,6 +21,14 @@ import { configureVerification,validateReviewer } from '../verification/policy'
 import { verificationCommand } from '../verification/commands'
 import { refundCommand } from './refunds'
 import { loadVerifications,mayReview,synchronizeVerification } from '../verification/records'
+function appendRate(rates: NightlyRate[], id: string, input: Record<string, unknown>) {
+ const start=day(input.start),end=day(input.end)
+ const weekday=input.weekday==='all'?null:integer(Number(input.weekday),'Day of week',0,6)
+ const nightlyCents=integer('nightlyDollars' in input?decimalUnits(input.nightlyDollars,'nightly rate'):Number(input.nightlyCents),'Nightly rate',1,100_000_000)
+ need(end>start,'Rate end must follow its start')
+ need(!rates.some(r=>overlaps(r,{start,end})&&(r.weekday===null||weekday===null||r.weekday===weekday)),'These dates already have a rate for that day. Remove the existing rate first.',409)
+ rates.push({id,start,end,weekday,nightlyCents})
+}
 export async function directState(env:Bindings,actor:Actor) {
  if(!['owner','manager'].includes(actor.role)||actor.isAgent)return {homes:[],stays:[]}
  await assertLive(env.DB,actor);const verifications=await loadVerifications(env.DB);const data={collections:(await collectionPlans(env.DB)).map(publicCollection),site:await bookingSite(env.DB),homes:await homes(env.DB),stays:(await stays(env.DB)).map(({bookingLinkSealed,...row})=>{const v=verifications.find(v=>v.bookingId===row.bookingId);if(v&&!mayReview(actor,v))delete row.identity;return row}),provider:await providerState(env)};await assertLive(env.DB,actor);return data
@@ -41,11 +50,23 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
   }
   row.revision=crypto.randomUUID();row.pricing=configurePricing(input,row.pricing,row.revision,c.now);saveHome(c,row);return row
  })
- if(name==='direct.rate.save'||name==='direct.rate.remove')return mutate(env.DB,actor,name,async c=>{
+ if(name==='direct.rate.restore')owner(actor)
+ if(name==='direct.rate.save'||name==='direct.rate.remove'||name==='direct.rate.restore')return mutate(env.DB,actor,name,async c=>{
   const propertyId=text(input.propertyId,'property ID'),row=(await homes(env.DB)).find(h=>h.propertyId===propertyId);need(row,'Save this home’s booking settings first',404);need(row.revision===input.revision,'This home changed. Reload before saving.',409)
   const rates=row.rates??=[]
   if(name==='direct.rate.remove'){const id=text(input.rateId,'rate ID');need(rates.some(r=>r.id===id),'Rate not found',404);row.rates=rates.filter(r=>r.id!==id)}
-  else {const start=day(input.start),end=day(input.end),weekday=input.weekday==='all'?null:integer(Number(input.weekday),'Day of week',0,6),nightlyCents=integer('nightlyDollars' in input?decimalUnits(input.nightlyDollars,'nightly rate'):Number(input.nightlyCents),'Nightly rate',1,100_000_000);need(end>start,'Rate end must follow its start');need(!rates.some(r=>overlaps(r,{start,end})&&(r.weekday===null||weekday===null||r.weekday===weekday)),'These dates already have a rate for that day. Remove the existing rate first.',409);row.rates=[...rates,{id:crypto.randomUUID(),start,end,weekday,nightlyCents}]}
+  else if(name==='direct.rate.save')appendRate(rates,crypto.randomUUID(),input)
+  else {
+   need(Array.isArray(input.rates)&&input.rates.length>0,'Provide the missing rate rules from the restored archive')
+   for (const rate of input.rates) {
+    need(rate&&typeof rate==='object'&&!Array.isArray(rate),'Use a saved rate rule')
+    const {id,start,end,weekday,nightlyCents}=rate
+    need(typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id),'Use the archived rate ID')
+    need(!rates.some(r=>r.id===id),'This rate ID is already in use',409)
+    need((weekday===null||Number.isInteger(weekday))&&Number.isInteger(nightlyCents),'Use the archived weekday and nightly cents')
+    appendRate(rates,id,{start,end,weekday:weekday===null?'all':weekday,nightlyCents})
+   }
+  }
   row.revision=crypto.randomUUID();saveHome(c,row);return row
  })
  if(name==='direct.configure')return mutate(env.DB,actor,name,async c=>{

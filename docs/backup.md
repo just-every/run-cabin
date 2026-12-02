@@ -60,6 +60,23 @@ rer dev
 
 At setup, use the original installation owner's email. Then enter your private configuration again and sign in. Cabin refuses a damaged archive, and refuses to restore over an installation that already has data.
 
+### Recover missing dated rates
+
+Restore the good archive into a separate copy at the backup's commit. When you
+have a later archive from the same install, pass it as `--journal` to enforce
+later erasures. Sign in as the owner and read the home's dated rates in
+`GET /api/cabin/state` under `direct.homes`. Compare them with the current
+installation and select the accidentally deleted rules for that same home.
+
+On the current installation, use an owner session and the same-origin
+`POST /api/cabin/command` with `name` set to `direct.rate.restore`. In `input`,
+send the home's `propertyId`, its current `revision`, and a `rates` array
+with the selected `id`, `start`, `end`, `weekday`, and `nightlyCents` values.
+The command keeps those IDs and the current home settings. An existing ID,
+overlapping rule, or stale home revision rejects the whole batch. Recheck the
+owner's dated rates and the signed-out booking quote for both restored and
+later dates.
+
 ## Erase a home
 
 As the owner, open **Properties & people**, then **Erase property data** on the home's card. This permanently removes the home with its calendars, bookings, turnovers and photos, statements and move-in source. It cannot be undone, so export first if you need to keep anything.
