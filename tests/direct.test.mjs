@@ -421,8 +421,8 @@ test('restoring dated rates keeps their IDs and later work, and refuses conflict
   let cfg=await home(h)
   const propertyId=cfg.propertyId
   const save=(start,end,nightlyCents)=>h.cmd('direct.rate.save',{propertyId,revision:cfg.revision,start,end,weekday:'all',nightlyCents})
-  cfg=await save('2030-03-01','2030-03-03',22000)
-  cfg=await save('2030-03-10','2030-03-12',24000)
+  cfg=await save('2030-03-01','2030-03-03',22001)
+  cfg=await save('2030-03-10','2030-03-12',24003)
   const archived=cfg.rates
   const manager=await h.person('RateManager','manager')
   for(const rate of archived)cfg=await h.cmd('direct.rate.remove',{propertyId,revision:cfg.revision,rateId:rate.id},manager.cookie)
@@ -430,18 +430,50 @@ test('restoring dated rates keeps their IDs and later work, and refuses conflict
   const later=cfg.rates[0]
   cfg=await h.cmd('direct.configure',{...settings,propertyId,revision:cfg.revision,description:'Later guide update'})
   const restore=(rates,revision=cfg.revision,cookie=h.owner,status=200)=>h.cmd('direct.rate.restore',{propertyId,revision,rates},cookie,status)
+  await restore(archived,cfg.revision,'',401)
   await restore(archived,cfg.revision,manager.cookie,403)
   await restore(archived,'old',h.owner,409)
   await restore([archived[0],{...archived[1],start:later.start,end:later.end}],cfg.revision,h.owner,409)
   await restore([archived[0],archived[0]],cfg.revision,h.owner,409)
   assert.deepEqual((await h.accessState()).direct.homes[0].rates,[later])
+  const damagedRevision=cfg.revision
   cfg=await restore(archived)
   assert.equal(cfg.description,'Later guide update')
   assert.deepEqual(cfg.rates,[later,...archived])
-  for(const rate of cfg.rates){
+  await restore(archived,damagedRevision,h.owner,409)
+  await restore(archived,cfg.revision,h.owner,409)
+  assert.deepEqual((await h.state()).direct.homes[0],cfg)
+  for(const [rate,totalCents] of [[later,65450],[archived[0],56652],[archived[1],61057]]){
    const quote=await h.send('/book/pine-ridge/quote',{start:rate.start,end:rate.end,guests:2})
    assert.equal(quote.status,200,quote.text)
    assert.equal(quote.value.quote.rentCents,rate.nightlyCents*2)
+   assert.equal(quote.value.quote.totalCents,totalCents)
   }
+ }finally{await h.close()}
+})
+
+test('a dated rate already saved on another home prevents the whole restore',async()=>{
+ const h=await harness({now:'2030-01-01T17:00:00Z'})
+ try{
+  let target=await home(h)
+  const property=await h.cmd('property.save',{name:'Cedar Point Cabin',ownerName:'Cedar Owner',ownerEmail:'cedar@stay.example',commissionBps:2000})
+  let other=await h.cmd('direct.configure',{...settings,propertyId:property.id,slug:'cedar-point'})
+  const save=(home,start,end,nightlyCents)=>h.cmd('direct.rate.save',{propertyId:home.propertyId,revision:home.revision,start,end,weekday:'all',nightlyCents})
+  target=await save(target,'2030-03-01','2030-03-03',22001)
+  const [missing]=target.rates
+  target=await h.cmd('direct.rate.remove',{propertyId:target.propertyId,revision:target.revision,rateId:missing.id})
+  other=await save(other,'2030-03-10','2030-03-12',24001)
+  const [stillSaved]=other.rates
+  const input={propertyId:target.propertyId,revision:target.revision,rates:[missing,stillSaved]}
+  const response=await h.send('/api/cabin/command',{name:'direct.rate.restore',input},h.owner)
+  const homes=(await h.state()).direct.homes
+  const quote=await h.send('/book/pine-ridge/quote',{start:stillSaved.start,end:stillSaved.end,guests:2})
+  assert.deepEqual({
+   status:response.status,
+   target:homes.find(v=>v.propertyId===target.propertyId),
+   other:homes.find(v=>v.propertyId===other.propertyId),
+   quoteStatus:quote.status,
+   rent:quote.value.quote.rentCents,
+  },{status:409,target,other,quoteStatus:200,rent:36000})
  }finally{await h.close()}
 })

@@ -160,7 +160,7 @@
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "9279425d98e56826c4d9719f933367b764375217fd3bbbbe93399a7cc2ebf7fa",
+      "sha256": "c8c46bd05a92ed1c75c2bb23067c05388ff4c9c65c44a7d7f85a0b743aaf278f",
       "executable": false
     },
     "docs/booking-website.md": {
@@ -2236,7 +2236,7 @@
       "executable": false
     },
     "src/cabin/direct/admin.ts": {
-      "sha256": "cba6368217f949acc4a54ba39818a4375d443bd4cc48fe66990884b817f52206",
+      "sha256": "378d77292b5087248c9644a996d8bb1c0b2d7ae0731bdedf25e18ca084322878",
       "executable": false
     },
     "src/cabin/direct/agreement-text.ts": {
@@ -6292,7 +6292,7 @@
       "executable": false
     },
     "tests/direct.test.mjs": {
-      "sha256": "0d8ca978abc65591d2cfbaef8c655702690133550b625aa837c32a724b799391",
+      "sha256": "130e88d1b1f07e9ef78d99c80cad0e5dde2d92f7e3503db3aef5970d54a6978c",
       "executable": false
     },
     "tests/dispatch.test.mjs": {

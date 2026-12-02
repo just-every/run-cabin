@@ -62,20 +62,22 @@ At setup, use the original installation owner's email. Then enter your private c
 
 ### Recover missing dated rates
 
-Restore the good archive into a separate copy at the backup's commit. When you
-have a later archive from the same install, pass it as `--journal` to enforce
-later erasures. Sign in as the owner and read the home's dated rates in
-`GET /api/cabin/state` under `direct.homes`. Compare them with the current
-installation and select the accidentally deleted rules for that same home.
+Pause writes and external actions, then back up the current installation before
+making repairs. Restore the good archive into a separate copy at the backup's
+commit and pass the current archive from the same installation as `--journal`
+to enforce later erasures. Sign in as the owner and read the home's dated rates
+in `GET /api/cabin/state` under `direct.homes`. Match the archived home's
+`propertyId` to the current home and select only the accidentally deleted rules.
 
 On the current installation, use an owner session and the same-origin
 `POST /api/cabin/command` with `name` set to `direct.rate.restore`. In `input`,
 send the home's `propertyId`, its current `revision`, and a `rates` array
 with the selected `id`, `start`, `end`, `weekday`, and `nightlyCents` values.
-The command keeps those IDs and the current home settings. An existing ID,
-overlapping rule, or stale home revision rejects the whole batch. Recheck the
-owner's dated rates and the signed-out booking quote for both restored and
-later dates.
+The command keeps those IDs and the current home settings. An ID already in use
+on any home, an overlapping rule, or a stale home revision rejects the whole
+batch. Check that the returned rate list includes each selected ID once, then
+recheck the owner's dated rates and the signed-out booking quote for both
+restored and later dates before resuming normal operations.
 
 ## Erase a home
 

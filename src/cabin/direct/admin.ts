@@ -52,19 +52,23 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
  })
  if(name==='direct.rate.restore')owner(actor)
  if(name==='direct.rate.save'||name==='direct.rate.remove'||name==='direct.rate.restore')return mutate(env.DB,actor,name,async c=>{
-  const propertyId=text(input.propertyId,'property ID'),row=(await homes(env.DB)).find(h=>h.propertyId===propertyId);need(row,'Save this home’s booking settings first',404);need(row.revision===input.revision,'This home changed. Reload before saving.',409)
+  const propertyId=text(input.propertyId,'property ID')
+  const configuredHomes=await homes(c.db)
+  const row=configuredHomes.find(h=>h.propertyId===propertyId);need(row,'Save this home’s booking settings first',404);need(row.revision===input.revision,'This home changed. Reload before saving.',409)
   const rates=row.rates??=[]
   if(name==='direct.rate.remove'){const id=text(input.rateId,'rate ID');need(rates.some(r=>r.id===id),'Rate not found',404);row.rates=rates.filter(r=>r.id!==id)}
   else if(name==='direct.rate.save')appendRate(rates,crypto.randomUUID(),input)
   else {
    need(Array.isArray(input.rates)&&input.rates.length>0,'Provide the missing rate rules from the restored archive')
+   const rateIds=new Set(configuredHomes.flatMap(home=>(home.rates??[]).map(rate=>rate.id)))
    for (const rate of input.rates) {
     need(rate&&typeof rate==='object'&&!Array.isArray(rate),'Use a saved rate rule')
     const {id,start,end,weekday,nightlyCents}=rate
     need(typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id),'Use the archived rate ID')
-    need(!rates.some(r=>r.id===id),'This rate ID is already in use',409)
+    need(!rateIds.has(id),'This rate ID is already in use',409)
     need((weekday===null||Number.isInteger(weekday))&&Number.isInteger(nightlyCents),'Use the archived weekday and nightly cents')
     appendRate(rates,id,{start,end,weekday:weekday===null?'all':weekday,nightlyCents})
+    rateIds.add(id)
    }
   }
   row.revision=crypto.randomUUID();saveHome(c,row);return row
