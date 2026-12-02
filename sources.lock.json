@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "2ac13769f1f7c979178df68451c58cc93f91c8326b695969e241980207b7c402",
+      "sha256": "f73984e1ca2d682f2f203a3a9b5ba70cd13a1c1847e74df8799a2fc1791e69fc",
       "executable": false
     },
     "docs/native-pricing.md": {
@@ -2840,7 +2840,7 @@
       "executable": false
     },
     "src/cabin/movein/provider-import.ts": {
-      "sha256": "2401c0bd96b502d67aa1ca8ea96fd0d3c48444b9a0101b1c3f9a7e46f9bfab6c",
+      "sha256": "e6759718feb595dbd5619c4d422efca176f4ca5611acc6c7abfdfbfd8764c8a1",
       "executable": false
     },
     "src/cabin/movein/provider-members.ts": {
@@ -3552,7 +3552,7 @@
       "executable": false
     },
     "src/cabin/ui/movein.ts": {
-      "sha256": "e3647b1d67cb31f1beca26106d6a3e955f64cda5c23b7f1288208f1f17d6a170",
+      "sha256": "ac1a5e159f63a17804a3e78fb8cca0f0c8c72d1905879ad6ec8098ed1aa9d27f",
       "executable": false
     },
     "src/cabin/ui/ops.ts": {

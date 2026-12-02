@@ -54,7 +54,7 @@ function signoff(job: any) {
     '<h4>Sign off this cutover</h4><p>Review the saved records and explain every difference and refused row before signing off.</p>' +
     metrics.map(([key, label]) => explanation(key, `${label} explanation`, differences.has(key))).join('') +
     (job.receipt?.differences.length ? explanation('recordCounts', 'Saved row differences explanation', true) : '') +
-    (job.receipt?.omissions.length ? explanation('omissions', 'Excluded fields explanation', true) : '') +
+    (job.receipt?.omissions.length ? explanation('omissions', 'Excluded fields explanation', false) : '') +
     explanation('refusals', 'Refused rows explanation — account for every refused row', job.plan.refusals.length > 0) +
     '<label class="check"><input type="checkbox" name="confirm" value="yes" required> I have reviewed the imported records, reconciliation and every refused row.</label>', 'Sign off cutover')
 }

@@ -34,7 +34,7 @@ node scripts/guesty-move-in.mjs --origin http://127.0.0.1:8787 --session "$sessi
   --apply "$job_id" --fingerprint "$fingerprint"
 ```
 
-Guesty sign-off also requires `omissionsExplanation` when any columns were excluded and `recordCountsExplanation` if saved row counts diverge from the plan.
+Guesty sign-off accepts an optional `omissionsExplanation` for excluded fields and requires `recordCountsExplanation` if saved row counts diverge from the plan.
 
 ## Property-register kit
 

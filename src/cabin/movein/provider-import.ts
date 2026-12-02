@@ -76,7 +76,7 @@ export async function providerCommand(db:D1Database,actor:Actor,name:string,inpu
    if(plan.sourceCounts){
     const receipt=await providerReceipt(db,id,row.status,plan,row.inventory?JSON.parse(row.inventory):null)
     if(receipt.differences.length)explanations.recordCounts=text(input.recordCountsExplanation,'an explanation for saved row differences',4000)
-    if(receipt.omissions.length)explanations.omissions=text(input.omissionsExplanation,'an explanation covering the excluded fields',4000)
+    if(receipt.omissions.length&&typeof input.omissionsExplanation==='string'&&input.omissionsExplanation.trim())explanations.omissions=text(input.omissionsExplanation,'an explanation covering the excluded fields',4000)
    }
    if(plan.refusals.length)explanations.refusals=text(input.refusalsExplanation,'an explanation covering every refused row',4000)
    c.queries.push(query("UPDATE cb_provider_moveins SET status='signed-off',signed_off_at=?,explanations=? WHERE id=?",c.now,JSON.stringify(explanations),id),query('INSERT INTO cb_approvals(id,kind,record_id,revision,actor_id,at) VALUES(?,?,?,?,?,?)',newId(),'provider-cutover',id,row.fingerprint,actor.id,c.now))
