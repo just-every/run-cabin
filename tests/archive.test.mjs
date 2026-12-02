@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
+import { checkPart } from '@runeditrun/rer/modules/portability/format'
 import { harness } from './harness.mjs'
 import { homeDay } from './home-calendar.mjs'
 import { exportRow } from '../src/cabin/archive/transform.mjs'
@@ -171,6 +172,13 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
       let outbound=0
       h=await harness({root:restored,...identity,outbound:request=>{outbound++;return new URL(request.url).pathname==='/fresh.ics'?archiveEdge(request):new Response('Refused',{status:599})}})
       const signed=await h.signIn(h.auth.OWNER_EMAIL), saved=await h.state(signed)
+      const operators=await h.send('/auth/operators',undefined,signed)
+      assert.equal(operators.status,200)
+      const heldCleaner=operators.value.find(operator=>operator.email===cleaner.email)
+      assert.equal(heldCleaner?.status,'inactive')
+      const reactivation=await h.send('/auth/operator/status',{operatorId:heldCleaner.id,status:'active'},signed)
+      assert.equal(reactivation.status,409)
+      assert.equal(reactivation.value.error,'invitation_required')
       const setup=await h.mf.dispatchFetch(h.origin+'/setup',{method:'POST',headers:{origin:h.origin,cookie:signed,'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes',redirect:'manual'})
       assert.equal(setup.status,303)
       assert.equal(setup.headers.get('location'),'/app')
@@ -181,7 +189,12 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
       assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'')
       assert.deepEqual(JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(apiStay.value.id).first()).data),{...apiRecord,restorePaused:true})
       assert.equal((await h.send(apiPath,undefined,'',apiHeaders)).status,401)
-      const restoredKey=await h.cmd('reservationApi.issue',{memberId:manager.id,propertyId:p.id,label:'Restored integration'},signed)
+      const restoredGrant={memberId:manager.id,propertyId:p.id,label:'Restored integration'}
+      await h.cmd('reservationApi.issue',restoredGrant,signed,409)
+      const invitation=await h.send('/auth/invite',{email:manager.email,displayName:manager.name,role:'member'},signed)
+      assert.equal(invitation.status,202)
+      await h.signIn(manager.email)
+      const restoredKey=await h.cmd('reservationApi.issue',restoredGrant,signed)
       const replay=await h.send(apiPath,apiInput,'',{authorization:'Bearer '+restoredKey.token,...idempotency})
       assert.equal(replay.status,200,replay.text)
       assert.deepEqual(replay.value,apiStay.value)
@@ -235,9 +248,25 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
       assert.equal(reconnected.connection.syncHistory[0].outcome,'recovered')
       assert.deepEqual(reconnected.connection.syncHistory.slice(1),proof.calendar.syncHistory)
       await h.close();h=null
-      const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
-      assert.equal(rows(bytes).flatMap(part=>part.items).find(item=>item.table==='cb_properties'&&item.row.id===p.id)?.row.register_reference,'REG-042')
-      assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
+      const parts=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
+      const original=parts(bytes), roundTrip=parts(await readFile(again,'utf8'))
+      const items=(archive,table)=>archive.flatMap(part=>part.items).filter(item=>item.table===table)
+      assert.equal(items(original,'cb_properties').find(item=>item.row.id===p.id)?.row.register_reference,'REG-042')
+      const [claim]=items(original,'oa_bootstrap')
+      const cancellations=new Map(items(original,'oa_invitation_cancellations').map(({row})=>[row.operator_id,row]))
+      const expectedOperators=items(original,'oa_operators').map(item=>{
+        const {row}=item
+        if(row.id===claim.row.claim_id||row.email.toLowerCase().endsWith('@dev.localhost'))return item
+        const version=row.version+Number(row.status!=='inactive')
+        cancellations.set(row.id,{operator_id:row.id,operator_version:version})
+        return {...item,row:{...row,status:'inactive',version}}
+      })
+      assert.deepEqual(items(roundTrip,'oa_operators'),expectedOperators)
+      assert.deepEqual(new Map(items(roundTrip,'oa_invitation_cancellations').map(({row})=>[row.operator_id,row])),cancellations)
+      assert.equal(items(roundTrip,'oa_invitation_cancellations').length,cancellations.size)
+      const unaffected=archive=>archive.map(part=>part.items.filter(item=>!['oa_operators','oa_invitation_cancellations'].includes(item.table))).filter(group=>group.length)
+      assert.deepEqual(unaffected(roundTrip),unaffected(original))
+      for(const [index,part] of roundTrip.entries())await checkPart(part,index)
       await command(restored,['import','--input',old,'--yes'],4)
     }
     async function checkErasedInstallation() {

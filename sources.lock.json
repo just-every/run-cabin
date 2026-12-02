@@ -92,7 +92,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "a581891c73a03b4baf77d1da215cc699fd133d89f5d959d110bd7f4f9da60e33",
+      "sha256": "567c6a7ad9f0f25be933cb2df468f591c5aed00f9a2c24eb905a65f9af4ae698",
       "executable": false
     },
     ".node-version": {
@@ -112,7 +112,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "d2f3a8a15756ad72e2142fc237fd4da98c4905947b139cb38cb3ed477a9bdd95",
+      "sha256": "18f35beb2f8140a88331a8324287a2a8e180fe3ee877b08e9eb03ebcd1956344",
       "executable": false
     },
     "base-copies.json": {
@@ -120,7 +120,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9469dc839ec4703b42e8c73a674c2017946cfa050b32197ad3c24e82cf2b3eb5",
+      "sha256": "0c3057287e7cac690bf928dac11b24064612a8ea661cb11cf5c6f187d11d983d",
       "executable": false
     },
     "composition.lock.json": {
@@ -692,7 +692,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8812d17ac0268a4669bc5e59d8223cb3948f65ae6fc449e707d04d38193a83cf",
+      "sha256": "02b2d271b3af57f041bf65b407df297b3d200a00e2092a58eef83c177c06ad10",
       "executable": false
     },
     "packaging.json": {
@@ -700,7 +700,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "9a3db526c0a4003d37ac381f03f38f0d416ddd81bbd997d949bc68185499315a",
+      "sha256": "b4cb8fe1acde227a9ba7a784db18312d556988cdea30f782e16714b1a0bc9f1c",
       "executable": false
     },
     "public/activity.css": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "3648293f533e598a9ef909287561a7e617be0e73c55ef66eb752c056c1dd6d26",
+      "sha256": "7e96e2a2b35ab5482eaf93635c0960b985f7a7b75fe6b6a087682fa10590fc9a",
       "executable": false
     },
     "rer-project.json": {
@@ -1928,7 +1928,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "88844c11ae907c434990116acc97d6e87b6c054fe5b0e1f8cb8167bf21d23140",
+      "sha256": "979f73849740de8f2d913c69494ba0552d1d00104bf9f51b5c3cd08e792be600",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -6440,7 +6440,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "abbfecd00921624c29f78970a1effc1bc8ad227134e952e8c2354a8c6a5f3e9e",
+      "sha256": "fc87b47cabfd5803de64705227946c0f74c502fd1294efa126c60ad4fe09f3e6",
       "executable": false
     },
     "tests/audit.test.mjs": {

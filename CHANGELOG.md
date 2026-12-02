@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-02
+
+rer 0.2.177: restore holds restored staff until admitted
+
 ## 0.1.2 (1 Dec 2026)
 
 - The workspace, owner portal and staff mail use the setup name. The workspace wordmark wraps on small screens.
