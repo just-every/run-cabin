@@ -124,6 +124,7 @@ test('Guesty rehearsal accounts for every source row, preserves scoped users and
   assert.equal(state.scheduled.length,0)
   assert.equal(state.notices.length,0)
   assert.equal(await count('oa_tokens'),0)
+  assert.equal(await count('cb_member_offboarding'),0)
   assert.equal(await count('rer_mail_development_outbox'),0)
   assert.deepEqual((await h.db.prepare("SELECT status,count(*) n FROM oa_operators WHERE role='member' GROUP BY status").all()).results,[{status:'active',n:4}])
   const manager=state.members.find(m=>m.name==='Cécile Quinn')

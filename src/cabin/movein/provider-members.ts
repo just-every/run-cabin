@@ -48,7 +48,8 @@ export async function installMember(c: Context, provider: string, source: Source
   // No invitations, credentials, sessions or contact verification are created.
   // The existing sign-in system authenticates this active member on request.
   if (operatorId) c.queries.push(query("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,?,'member','active',?)", operatorId, member.email, member.name, Date.parse(c.now)))
-  saveMemberGrant(c, member)
+  // A suspended Guesty staff grant does not revoke a distinct rental-owner account.
+  saveMemberGrant(c, member, {offboard:false})
   return { member, operatorId }
 }
 
@@ -67,5 +68,4 @@ export function removeMember(c: Context, { member, operatorId }: ImportedMember)
   }
   c.data.members = c.data.members.filter(m => m.id !== member.id)
   c.queries.push(query('DELETE FROM cb_member_scopes WHERE member_id=?', member.id), query('DELETE FROM cb_members WHERE id=?', member.id))
-  if (!member.active) c.queries.push(query('DELETE FROM cb_member_offboarding WHERE email=? COLLATE NOCASE', member.email))
 }

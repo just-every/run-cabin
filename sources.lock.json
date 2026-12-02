@@ -2844,7 +2844,7 @@
       "executable": false
     },
     "src/cabin/movein/provider-members.ts": {
-      "sha256": "77497a7f2013f56c8e117a4b6d13e713f4b8e35765e2cc153d2a6919ee30ff41",
+      "sha256": "80d056120d4a4cc104e0e171fe074bdb069175f7e3e0c6b98495f1e1bb30b9bf",
       "executable": false
     },
     "src/cabin/movein/provider-plan.ts": {
@@ -2992,7 +2992,7 @@
       "executable": false
     },
     "src/cabin/permissions/grants.ts": {
-      "sha256": "a5fd6374361e8d0409fcbe5204152267410ab02646ef590e33003a920b505d8a",
+      "sha256": "794af7c7912b6fc421b3d2c97be234bdb8b3243f464633f9087c25e840482a99",
       "executable": false
     },
     "src/cabin/permissions/interests.ts": {
@@ -6536,7 +6536,7 @@
       "executable": false
     },
     "tests/movein.test.mjs": {
-      "sha256": "a917a16b376bb96ed7d8a54803177cd69169777c63ccb5ba96f0b22c95ddf899",
+      "sha256": "8b574744bcd8bf30dea44f1342dc66f7c9d647be3a5bbe037b4a6b305c3ea491",
       "executable": false
     },
     "tests/owners.test.mjs": {
