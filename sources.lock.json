@@ -160,7 +160,7 @@
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "6fd708306848cfef9d12a0d84990d7485b08bc5df5004041606429413c1792fa",
+      "sha256": "ba7aec3691745a0cb6dec016d2740c2682cd58ef28653bdcb2de223cd34adf48",
       "executable": false
     },
     "docs/booking-website.md": {
@@ -6216,7 +6216,7 @@
       "executable": false
     },
     "tests/archive.test.mjs": {
-      "sha256": "6b7abe1e770f42291681862eaa42a9d15e00b22a0ffa63c030ed03ab0135e72c",
+      "sha256": "4e58a28fb0553effead674a27d01c4003c66df34d60b34d980b52dc023eba67c",
       "executable": false
     },
     "tests/audit.test.mjs": {

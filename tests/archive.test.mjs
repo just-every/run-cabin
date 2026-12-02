@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
+import { makePart } from '@runeditrun/rer/modules/portability'
 import { harness } from './harness.mjs'
 const exec = promisify(execFile)
 const cli = resolve('node_modules/.bin/rer')
@@ -44,7 +45,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
     await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:turnover.checklist,photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png',caption:'Linen ready'},cleaner.cookie)
     const proof=await populateArchive(h,p,cleaner)
-    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
+    const website=await h.cmd('direct.site.save',{name:'Archive host',origin:'https://archive.example.com',color:'#214d3d',guestHome:true,contactEmail:'guest-desk@stay.example',pages:[{slug:'about',title:'Our hosts',body:'Retained public page'}],listings:[]})
     const key=await h.cmd('agent.create',{label:'Excluded secret'})
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
     const identity={auth:h.auth,owner:h.owner}
@@ -54,9 +55,24 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     const bytes=await readFile(old,'utf8');assert.ok(bytes.includes('Temporary property'));assert.ok(!bytes.includes('Excluded secret'));assert.ok(!bytes.includes(agentHash));assert.ok(!bytes.includes(key.token));assert.ok(!bytes.includes(proof.sealed));for(const token of proof.privateLinks)assert.ok(!bytes.includes(token), 'Private capability remained in '+bytes.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part').flatMap(r=>r.items).filter(i=>JSON.stringify(i).includes(token)).map(i=>i.table+':'+i.row?.kind+':'+Object.entries(JSON.parse(i.row?.data??'{}')).filter(([k,v])=>JSON.stringify(v).includes(token)).map(([k])=>k).join(',')).join(','))
     await command(restored,['import','--input',old,'--yes'])
     await command(restored,['export','--output',again])
-    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(outbound,0);await h.close();h=null
-    const rows=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
-    assert.ok(rows(bytes).length>0);assert.deepEqual(rows(await readFile(again,'utf8')),rows(bytes))
+    let outbound=0;h=await harness({root:restored,...identity,outbound:()=>{outbound++;return new Response('Refused',{status:599})}}); const signed=await h.signIn(h.auth.OWNER_EMAIL); const saved=await h.state(signed); assert.equal(saved.turnovers.find(t=>t.id===turnover.id).status,'completed'); assert.ok(saved.importJobs.some(j=>j.status==='completed')); assert.equal((await h.send(`/api/cabin/turnovers/${turnover.id}/photo`,undefined,signed)).status,200); await checkRestored(h,signed,proof);const restoredSite=JSON.parse((await h.db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first()).data);assert.equal(restoredSite.pages[0].body,'Retained public page');assert.equal(restoredSite.domainVerified,false);assert.equal(restoredSite.domainChallenge,'');assert.equal(restoredSite.contact.email,website.contact.email);assert.equal(restoredSite.guestHome,true);assert.equal(outbound,0)
+    const parts=text=>text.split('\n').filter(Boolean).map(JSON.parse).filter(r=>r.kind==='part')
+    const expected=parts(bytes).map(part=>part.items)
+    assert.ok(expected.length>0)
+    const operators=expected.findIndex(items=>items[0].table==='oa_operators')
+    assert.ok(operators>=0)
+    const original=expected[operators].find(item=>item.row.email===cleaner.email)
+    assert.equal(original?.row.status,'active')
+    const held={...original.row,status:'inactive',version:original.row.version+1}
+    // RER preserves the operator identity and holds its authority until a fresh invitation.
+    expected.splice(operators,1,
+      [{kind:'row',table:'oa_invitation_cancellations',index:0,row:{operator_id:held.id,operator_version:held.version}}],
+      expected[operators].map(item=>item===original?{...item,row:held}:item))
+    assert.deepEqual(parts(await readFile(again,'utf8')),await Promise.all(expected.map((items,index)=>makePart(index,items))))
+    const reactivate=await h.send('/auth/operator/status',{operatorId:held.id,status:'active'},signed)
+    assert.equal(reactivate.status,409)
+    assert.equal(reactivate.value.error,'invitation_required')
+    await h.close();h=null
     await command(restored,['import','--input',old,'--yes'],4)
     const corrupt=join(temporary,'corrupt.rer');await writeFile(corrupt,bytes.replace('Temporary property','Changed property'),{mode:0o600})
     // Checksum damage is a transfer failure (1); restore policy conflicts remain 4.

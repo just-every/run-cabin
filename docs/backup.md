@@ -58,7 +58,7 @@ rer setup
 rer dev
 ```
 
-At setup, use the original installation owner's email. Then enter your private configuration again and sign in. Cabin refuses a damaged archive, and refuses to restore over an installation that already has data.
+At setup, use the original installation owner's email. Then enter your private configuration again and sign in. Restored staff keep their records and need a fresh invitation from the owner before signing in. Cabin refuses a damaged archive, and refuses to restore over an installation that already has data.
 
 ## Erase a home
 
