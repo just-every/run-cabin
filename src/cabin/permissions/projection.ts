@@ -1,5 +1,5 @@
 import type { Actor } from '../model'
-import { sensitiveTextRedactor } from '../connections/redaction'
+import { sensitiveTextRedactor, structuredReference } from '../connections/redaction'
 
 type Row = Record<string, any>
 type Scope = { propertyIds: string[]; actions: string[]; revision: number; pmsRole: string }
@@ -75,9 +75,10 @@ export function projectState<T>(state: T, actor: Actor): T {
   const secretField = /sealed|secret|password|credential|storageState|token|bankAccount|banking|routingNumber|taxId|ssn|idImage/i
   const pii = new Set(['guestName', 'guestEmail', 'guestPhone', 'email', 'phone', 'identities', 'facts', 'consents', 'signature', 'guest', 'recipient', 'reservationTerms'])
   const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close'])
-  const clean = (value: any, inherited: string[] = []): any => {
-    if (typeof value === 'string') return redact(value)
-    if (Array.isArray(value)) return value.map(item => clean(item, inherited)).filter(item => item !== undefined)
+  const clean = (value: any, inherited: string[] = [], field = ''): any => {
+    // A generated four-digit PIN can equal a date component in a structured field.
+    if (typeof value === 'string') return structuredReference(field) ? value : redact(value)
+    if (Array.isArray(value)) return value.map(item => clean(item, inherited, field)).filter(item => item !== undefined)
     if (!object(value)) return value
     const explicit = directScope(value), linked = references.some(key => typeof value[key] === 'string' && value[key]) ? propertyIds(value) : []
     const own = explicit.length ? explicit : linked, ids = own.length ? own : inherited
@@ -91,7 +92,7 @@ export function projectState<T>(state: T, actor: Actor): T {
       if (!finance && (money.has(key) || /(?:Cents|Bps)$/.test(key)) && !(key==='quoteCents'&&typeof value.threadRef==='string'&&typeof value.deadline==='string')) continue
       if (!finance && !owner && /^(?:ownerName|ownerEmail|owners|commissionBps)$/.test(key)) continue
       if (!guest && key === 'summary') { out[key] = 'Reserved'; continue }
-      const itemClean = clean(item, ids)
+      const itemClean = clean(item, ids, key)
       if (itemClean !== undefined) out[key] = itemClean
     }
     return out

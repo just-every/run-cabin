@@ -179,9 +179,13 @@ test('Guesty rehearsal accounts for every source row, preserves scoped users and
    assert.equal(customerPage.status,200)
    assert.ok(customerPage.text.includes('Your stay'))
   }
+  await h.db.prepare("UPDATE cb_records SET data=json_set(data,'$.code','2026') WHERE id=(SELECT id FROM cb_records WHERE kind='codes' LIMIT 1)").run()
   const memberSession=await h.signIn('cecile.quinn@example.com')
   assert.equal((await h.send('/app/calendar',undefined,memberSession)).status,200)
   assert.equal((await h.send('/app/statements',undefined,memberSession)).status,403)
+  const memberState=await h.state(memberSession)
+  assert.equal(memberState.bookings.find(b=>b.channelRef==='FT0107').start,'2026-12-03')
+  assert.deepEqual(memberState.codes,[])
   await h.cmd('import.provider.undo',{id:preview.id},h.owner,409)
  }finally{await h.close()}
 })

@@ -2204,7 +2204,7 @@
       "executable": false
     },
     "src/cabin/connections/redaction.ts": {
-      "sha256": "108bad39530cb102ba528263f53264e4f9dbbe8dfb7042476fce17d0d4759733",
+      "sha256": "8942c5e12b77a5b89cf841587d1197e5b57fa0d940861211036b9f3833b77b43",
       "executable": false
     },
     "src/cabin/connections/security-ui.ts": {
@@ -3008,7 +3008,7 @@
       "executable": false
     },
     "src/cabin/permissions/projection.ts": {
-      "sha256": "903b3c02ce1708509c7f5970ffb504103e9659699a44790d9736faace7d266e3",
+      "sha256": "28cc3f0fcc077115b3f8046da67e121022996b1812c6fc6daf758547a988c08c",
       "executable": false
     },
     "src/cabin/permissions/reads.ts": {
@@ -6536,7 +6536,7 @@
       "executable": false
     },
     "tests/movein.test.mjs": {
-      "sha256": "bc981fddc2a6215f64942194dd7565cc524b304443bf0baa166d664139deee10",
+      "sha256": "3bf479ad54851954781fcb20edb0820f9d6fc77a9e5e37dd329402a1e1c6a32a",
       "executable": false
     },
     "tests/owners.test.mjs": {
