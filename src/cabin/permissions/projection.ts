@@ -1,5 +1,5 @@
 import type { Actor } from '../model'
-import { sensitiveTextRedactor, structuredReference } from '../connections/redaction'
+import { sensitiveTextRedactor } from '../connections/redaction'
 
 type Row = Record<string, any>
 type Scope = { propertyIds: string[]; actions: string[]; revision: number; pmsRole: string }
@@ -77,7 +77,7 @@ export function projectState<T>(state: T, actor: Actor): T {
   const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close'])
   const clean = (value: any, inherited: string[] = [], field = ''): any => {
     // A generated four-digit PIN can equal a date component in a structured field.
-    if (typeof value === 'string') return structuredReference(field) ? value : redact(value)
+    if (typeof value === 'string') return /^(?:start|end|at|date|checkout|.*(?:At|Date))$/.test(field) && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{3})?Z?)?)?$/.test(value) ? value : redact(value)
     if (Array.isArray(value)) return value.map(item => clean(item, inherited, field)).filter(item => item !== undefined)
     if (!object(value)) return value
     const explicit = directScope(value), linked = references.some(key => typeof value[key] === 'string' && value[key]) ? propertyIds(value) : []

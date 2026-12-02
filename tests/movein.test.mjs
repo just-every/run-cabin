@@ -180,12 +180,171 @@ test('Guesty rehearsal accounts for every source row, preserves scoped users and
    assert.ok(customerPage.text.includes('Your stay'))
   }
   await h.db.prepare("UPDATE cb_records SET data=json_set(data,'$.code','2026') WHERE id=(SELECT id FROM cb_records WHERE kind='codes' LIMIT 1)").run()
+  // Source-supplied channel references are free text. Only typed dates may
+  // bypass PIN redaction when their calendar year happens to match a code.
+  await h.db.prepare("UPDATE cb_records SET data=json_set(data,'$.channelRef','entry code 2026') WHERE kind='bookings' AND json_extract(data,'$.channelRef')='FT0207'").run()
   const memberSession=await h.signIn('cecile.quinn@example.com')
   assert.equal((await h.send('/app/calendar',undefined,memberSession)).status,200)
   assert.equal((await h.send('/app/statements',undefined,memberSession)).status,403)
   const memberState=await h.state(memberSession)
   assert.equal(memberState.bookings.find(b=>b.channelRef==='FT0107').start,'2026-12-03')
+  assert.ok(!memberState.bookings.some(b=>b.channelRef==='entry code 2026'))
   assert.deepEqual(memberState.codes,[])
   await h.cmd('import.provider.undo',{id:preview.id},h.owner,409)
+ }finally{await h.close()}
+})
+
+const cutoverHome = { name: 'cabin-cutover-homes.csv', text:
+ 'Provider,Record type,Listing ID,Listing name,Owner name,Owner email,Commission percent\nguesty,home,H1,Juniper,Rae Ellis,rae@example.com,18.50' }
+const ownerReport = (rows) => ({name:'owners.csv', text:'Name,Email,Number of properties,Owners Portal activation,Preferred language\n'+rows})
+const activeOwner = 'Rae Ellis,rae@example.com,1,Active,French'
+const reservations = { name:'Guesty reservations.csv', text:
+ "Confirmation code,Listing ID,Listing’s nickname,Guest’s name,Check-in,Check-out,Integration,Status\nAB123,H1,Juniper,Alex Morgan,2026-12-03,2026-12-06,Airbnb,Confirmed" }
+const balanceCsv = (rows) => ({name:'cabin-cutover-balances.csv',text:
+ 'Provider,Record type,Listing ID,Owner email,Balance ID,Opening balance,Currency,As of\n'+rows})
+const balance = (id,amount,email='rae@example.com',currency='USD') => ['guesty','balance','H1',email,id,amount,currency,'2026-12-02'].join(',')
+const review = (h,files) => h.cmd('import.provider.preview',{provider:'guesty',asOf:'2026-12-02',files:[cutoverHome,...files]})
+const apply = (h,job) => h.cmd('import.provider.apply',{id:job.id,fingerprint:job.fingerprint})
+
+test('Guesty counts each refused balance and saves exact signed USD cents', async () => {
+ const h=await harness()
+ try{
+  const rows=[balance('good','-0.29'),balance('good','-0.29'),balance('other','145.07','other@example.com'),balance('foreign','100','rae@example.com','EUR')]
+  const job=await apply(h,await review(h,[balanceCsv(rows.join('\n'))]))
+  assert.deepEqual(job.receipt.counts.balances,{in:4,carried:1,reportedNotCarried:3})
+  assert.deepEqual(job.receipt.differences,[])
+  assert.deepEqual(job.reconciliation.destination,{reservations:0,futureNights:0,ownerBalanceCents:-29})
+  assert.equal(job.reconciliation.source.ownerBalanceCents,14449)
+ }finally{await h.close()}
+})
+
+test('Guesty refuses a total outside exact cents after dropping a rejected balance', async () => {
+ const h=await harness()
+ try{
+  const rows=[balance('one','90071992547409.91'),balance('wrong-owner','-0.03','other@example.com'),balance('two','0.02')]
+  const input={provider:'guesty',asOf:'2026-12-02',files:[cutoverHome,balanceCsv(rows.join('\n'))]}
+  const response=await h.send('/api/cabin/command',{name:'import.provider.preview',input},h.owner)
+  assert.equal(response.status,422)
+  assert.equal((await h.db.prepare('SELECT count(*) n FROM cb_provider_moveins').first()).n,0)
+ }finally{await h.close()}
+})
+
+test('Guesty recognizes reservations by exported columns even with the vendor in the filename', async () => {
+ const h=await harness()
+ try{
+  const job=await apply(h,await review(h,[reservations]))
+  assert.deepEqual(job.receipt.counts.reservations,{in:1,carried:1,reportedNotCarried:0})
+  assert.equal((await h.state()).bookings[0].channelRef,'AB123')
+ }finally{await h.close()}
+})
+
+test('Guesty reads a reservations report customized to use Reservation ID without Confirmation code',async()=>{
+ const h=await harness()
+ try{
+  const file={name:'reservations.csv',text:reservations.text.replace('Confirmation code','Reservation ID')}
+  const job=await apply(h,await review(h,[file]))
+  assert.equal(job.reconciliation.destination.reservations,1)
+  assert.equal((await h.state()).bookings[0].channelRef,'AB123')
+ }finally{await h.close()}
+})
+
+test('Guesty includes all unmapped owner fields in the receipt without their values',async()=>{
+ const h=await harness()
+ try{
+  const job=await review(h,[ownerReport(activeOwner)])
+  assert.ok(job.receipt.omissions.some(o=>o.file==='owners.csv'&&o.row===2&&o.field==='Preferred language'))
+  assert.ok(!JSON.stringify(job.receipt).includes('French'))
+ }finally{await h.close()}
+})
+
+test('Guesty grants portal access only with unambiguous active owner evidence',async(t)=>{
+ const h=await harness()
+ try{
+  for(const [label,files] of [
+   ['missing owners report',[]],
+   ['unreadable owners report',[{name:'owners.csv',text:'Email,Email\nrae@example.com,rae@example.com'}]],
+   ['conflicting owner rows',[ownerReport(activeOwner+'\nRae Ellis,rae@example.com,1,Suspended,French')]],
+  ])await t.test(label,async()=>{
+   const job=await review(h,files)
+   assert.equal(job.plan.homes[0].settings?.ownerPortalBlocked,true)
+   if(files[0]?.text.includes('Suspended'))assert.deepEqual(job.receipt.counts.owners,{in:2,carried:0,reportedNotCarried:2})
+   await apply(h,job)
+   await h.send('/owners/signin',{email:'rae@example.com'})
+   assert.equal((await h.db.prepare('SELECT COUNT(*) n FROM cb_owner_links').first()).n,0)
+   await h.cmd('import.provider.undo',{id:job.id})
+  })
+ }finally{await h.close()}
+})
+
+test('Guesty withholds a team grant when duplicate source rows disagree on access',async()=>{
+ const h=await harness()
+ try{
+  const files=[{name:'users.csv',text:'Name,Email,Role,Status\nAvery,avery@example.com,Housekeeper,Active\nAvery,avery@example.com,Housekeeper,Suspended'},
+   {name:'cabin-cutover-access.csv',text:'Provider,Record type,Email,Guesty role,Guesty access state,Cabin role,Assigned listing IDs,Cabin actions\nguesty,member,avery@example.com,Housekeeper,Active,cleaner,H1,operations:read'}]
+  const job=await apply(h,await review(h,files))
+  assert.deepEqual(job.receipt.counts.members,{in:2,carried:0,reportedNotCarried:2})
+  assert.equal((await h.db.prepare('SELECT COUNT(*) n FROM cb_members').first()).n,0)
+ }finally{await h.close()}
+})
+
+test('Guesty undo preserves post-import owner documents and their property',async()=>{
+ const h=await harness()
+ try{
+  const job=await apply(h,await review(h,[ownerReport(activeOwner)]))
+  const propertyId='migrate:guesty:H1'
+  const doc=await h.cmd('owner.document.add',{propertyId,kind:'invoice',title:'Supplies',content:'Local supplier invoice.'})
+  const response=await h.send('/api/cabin/command',{name:'import.provider.undo',input:{id:job.id}},h.owner)
+  assert.equal(response.status,409)
+  assert.ok(await h.db.prepare('SELECT 1 FROM cb_owner_documents d JOIN cb_properties p ON p.id=d.property_id WHERE d.id=?').bind(doc.id).first())
+ }finally{await h.close()}
+})
+
+test('an undone Guesty receipt stays empty when the same property is imported again',async()=>{
+ const h=await harness()
+ try{
+  const files=[ownerReport(activeOwner)],first=await apply(h,await review(h,files))
+  await h.cmd('import.provider.undo',{id:first.id})
+  const second=await apply(h,await review(h,files))
+  assert.notEqual(first.id,second.id)
+  const old=(await h.state()).importJobs.find(j=>j.id===first.id)
+  assert.equal(old.receipt.counts.homes.carried,0)
+  assert.equal(old.receipt.counts.owners.carried,0)
+ }finally{await h.close()}
+})
+
+test('an unapplied Guesty preview refreshes after a conflicting import is undone',async()=>{
+ const h=await harness()
+ try{
+  const first=await apply(h,await review(h,[ownerReport(activeOwner)]))
+  const files=[balanceCsv(balance('opening','1.01'))]
+  const blocked=await review(h,files)
+  assert.equal(blocked.plan.homes.length,0)
+  await h.cmd('import.provider.undo',{id:first.id})
+  const fresh=await review(h,files)
+  assert.equal(fresh.plan.homes.length,1)
+  const applied=await apply(h,fresh)
+  assert.equal(applied.reconciliation.destination.ownerBalanceCents,101)
+ }finally{await h.close()}
+})
+
+test('Guesty excludes unknown owner status values and reports conflicting portal columns',async()=>{
+ const h=await harness()
+ try{
+  const job=await review(h,[{name:'owners.csv',text:'Name,Email,Owners Portal activation,Owner registration status\nRae Ellis,rae@example.com,Active,Not registered'}])
+  assert.equal(job.plan.homes[0].settings?.ownerPortalBlocked,true)
+  assert.deepEqual(job.receipt.counts.owners,{in:1,carried:0,reportedNotCarried:1})
+ }finally{await h.close()}
+})
+
+test('Guesty undo retains a home referenced by a later explicit team grant',async()=>{
+ const h=await harness()
+ try{
+  const job=await apply(h,await review(h,[ownerReport(activeOwner)]))
+  const propertyId='migrate:guesty:H1'
+  const member=await h.cmd('member.save',{name:'Avery',email:'avery@example.com',pmsRole:'cleaner',actions:['operations:read'],propertyIds:[propertyId],active:true})
+  const response=await h.send('/api/cabin/command',{name:'import.provider.undo',input:{id:job.id}},h.owner)
+  assert.equal(response.status,409)
+  assert.ok((await h.state()).members.find(m=>m.id===member.id)?.scope.propertyIds.includes(propertyId))
+  assert.ok(await h.db.prepare('SELECT 1 FROM cb_properties WHERE id=?').bind(propertyId).first())
  }finally{await h.close()}
 })

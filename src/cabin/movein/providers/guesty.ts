@@ -54,7 +54,19 @@ export function isGuestyUsers(table: Table) {
     (['role', 'roles'].some(v => cols.has(v)) || /^(?:guesty[-_ ]?)?users?(?:[-_ ].*)?\.(csv|tsv)$/i.test(table.name))
 }
 
-export function readGuestyUsers(table: Table, plan: Normalized, approved: Map<string, Row>, used: Set<string>) {
+// A reviewed mapping cannot resolve contradictory access states in the source.
+export function conflictingGuestyUsers(tables: Table[]) {
+  const signatures = new Map<string, string>(), conflicts = new Set<string>()
+  for (const table of tables.filter(isGuestyUsers)) for (const { values } of table.rows) {
+    const email = memberEmail(values)
+    const access = JSON.stringify([key(value(values, 'Role', 'Roles')), key(value(values, 'Status'))])
+    if (signatures.has(email) && signatures.get(email) !== access) conflicts.add(email)
+    signatures.set(email, access)
+  }
+  return conflicts
+}
+
+export function readGuestyUsers(table: Table, plan: Normalized, approved: Map<string, Row>, used: Set<string>, conflicts: Set<string>) {
   for (const row of table.rows) {
     const r = row.values, email = memberEmail(r), name = value(r, 'Name', 'Full name') ||
       [value(r, 'First name'), value(r, 'Last name')].filter(Boolean).join(' ')
@@ -67,6 +79,7 @@ export function readGuestyUsers(table: Table, plan: Normalized, approved: Map<st
       refuse(row.error ?? 'Guesty user needs a valid email and a name within Cabin’s limit.'); continue
     }
     if (mapping) used.add(email)
+    if (conflicts.has(email)) { refuse('Guesty user rows disagree on access for this email. Resolve the source conflict.'); continue }
     if (!mapping) { refuse('Missing reviewed Cabin access mapping for this Guesty user.'); continue }
     // Require explicit reviewed actions and listing IDs. The Guesty CSV is not
     // evidence of Cabin role equivalence or of a dynamic property scope.
@@ -91,9 +104,11 @@ export function guessReportId(row: Row): string | undefined {
 
 export function guestyRowKind(table: Table): string {
   const cols = new Set(table.columns.map(key))
-  if (cols.has('task id') || /task/i.test(table.name)) return 'task'
+  if (cols.has('task id')) return 'task'
+  if (cols.has('listing id') && ['confirmation code', 'reservation id', 'nickname', "listing's nickname", 'title', "listing's title"].some(c => cols.has(c))) return 'unrecognized'
+  if (/task/i.test(table.name)) return 'task'
   if (cols.has('owners portal activation') || cols.has('number of properties') || /owner/i.test(table.name)) return 'owner'
-  if (/contacts?|guests?/i.test(table.name)) return 'contact'
+  if (/(?:^|[^a-z])(?:contacts?|guests?)(?:[^a-z]|$)/i.test(table.name)) return 'contact'
   return 'unrecognized'
 }
 
@@ -108,17 +123,20 @@ export function countRefusedReport(plan: Normalized, table: Table, kind: string)
 export function readGuestyOwners(table: Table, plan: Normalized) {
   for (const row of table.rows) {
     const r = row.values, email = value(r, 'Email').toLowerCase(), name = value(r, 'Name')
-    const status = key(value(r, 'Owners Portal activation', 'Owners Portal status', 'Owner registration status', 'Status'))
+    const stateColumns = ['Owners Portal activation', 'Owners Portal status', 'Owner registration status', 'Owners Portal activation or registration status', 'Status']
+    const states = stateColumns.map(c => key(value(r, c))).filter(Boolean)
+    const status = states[0] ?? ''
+    const supported = new Set(['Name', 'Email', 'Number of properties', 'Owner ID', 'ID', ...stateColumns].map(key))
     const externalId = guessReportId(row) ?? `owner-row-${row.location.row}`
     plan.sourceCounts!.owners++
     if (row.error || !emailValid(email) || !name || name.length > 160) {
       plan.refusals.push({ ...row.location, kind: 'owner', externalId, reason: row.error ?? 'Owner row needs a valid email and name.' })
       continue
     }
-    for (const field of ['Phone number', 'Notes']) if (value(r, field)) {
-      plan.omissions?.push({ ...row.location, kind: 'owner', externalId, field, reason: 'Cabin’s rental ownership records have no matching owner contact field.' })
+    for (const field of table.columns) if (!supported.has(key(field)) && value(r, field)) {
+      plan.omissions?.push({ ...row.location, kind: 'owner', externalId, field, reason: 'Cabin’s rental ownership records have no mapping for this field.' })
     }
     const properties = value(r, 'Number of properties')
-    plan.owners!.push({ externalId, name, email, status, properties, location: row.location })
+    plan.owners!.push({ externalId, name, email, status: states.every(s => s === status) ? status : 'conflicting', properties, location: row.location })
   }
 }

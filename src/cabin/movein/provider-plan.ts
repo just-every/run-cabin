@@ -17,14 +17,19 @@ export async function providerPlan(db:D1Database,plan:Normalized,ownerEmail:stri
   for(const link of home.links)if(link.location)refuse('link',home.externalId,'Link belongs to a refused listing.',link.location)
  }
  plan.homes=homes
- if(plan.mappings.some(m=>m.kind==='Guesty owners report')){
+ if(plan.provider==='guesty'){
   const owners=new Map<string,NonNullable<Normalized['owners']>[number]>()
+  const conflicting=new Set<string>()
   for(const row of plan.owners??[]){
-   if(owners.has(row.email)){refuse('owner',row.externalId,'Duplicate owner email.',row.location);continue}
+   const prior=owners.get(row.email)
+   if(prior){
+    if(prior.status!==row.status||prior.name!==row.name||prior.properties!==row.properties)conflicting.add(row.email)
+    refuse('owner',row.externalId,'Duplicate owner email.',row.location);continue}
    owners.set(row.email,row)
   }
   const accepted=[]
   for(const [email,row] of owners){
+   if(conflicting.has(email)){refuse('owner',row.externalId,'Conflicting owner identity or access in duplicate source rows.',row.location);continue}
    const owned=homes.filter(h=>h.ownerEmail===email)
    if(!owned.length||owned.some(h=>h.ownerName!==row.name)||row.properties&&String(owned.length)!==row.properties){
     refuse('owner',row.externalId,'Owner name, email or property count does not match the verified cutover ownership.',row.location);continue
@@ -70,6 +75,8 @@ export async function providerPlan(db:D1Database,plan:Normalized,ownerEmail:stri
   else if(b.ownerEmail.toLowerCase()!==home.ownerEmail.toLowerCase())refuse('owner balance',b.externalId,'Balance owner does not match the listing owner.',b.location)
   else{balanceIds.add(b.externalId);balances.push(b)}
  }
+ const total=balances.reduce((sum,b)=>sum+BigInt(b.amountCents),0n)
+ need(total>=BigInt(Number.MIN_SAFE_INTEGER)&&total<=BigInt(Number.MAX_SAFE_INTEGER),'Accepted opening balances exceed the supported exact money range',422)
  plan.balances=balances
  for(const home of homes){
   if(!balances.some(b=>b.listingId===home.externalId))refuse('missing balance',home.externalId,'No verified opening owner balance supplied for this listing. Supply an explicit USD balance, including zero, or explain the missing balance before sign-off.',home.location)

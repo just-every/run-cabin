@@ -1,6 +1,6 @@
 import { channel, date, emailValid, key, nights, parseCsv, status, value } from './csv'
 import { isCutover, readCutover } from './cutover'
-import { countRefusedReport, guestyRowKind, isGuestyUsers, readGuestyOwners, readGuestyUsers, reportFields } from './guesty'
+import { conflictingGuestyUsers, countRefusedReport, guestyRowKind, isGuestyUsers, readGuestyOwners, readGuestyUsers, reportFields } from './guesty'
 import { nativeRows } from './native'
 import type { NativeHome, NativeStay, Normalized, Provider, Table, Upload } from './types'
 export type { Location, Normalized, Provider, Refusal, SourceBalance, SourceGuest, SourceHome, SourceStay, Upload } from './types'
@@ -33,11 +33,12 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   if (tables.reduce((sum, table) => sum + table.rows.length, 0) > 500) throw new Error('Initial move-in supports at most 500 source rows across all files')
   const supplemental = readCutover(provider, tables.filter(table => isCutover(table.name)), out)
   const nativeHomes: NativeHome[] = [], nativeStays: NativeStay[] = []
+  const conflictingUsers = provider === 'guesty' ? conflictingGuestyUsers(tables.filter(t => !isCutover(t.name))) : new Set<string>()
   const usedMappings = new Set<string>()
   for (const table of tables.filter(table => !isCutover(table.name))) {
     if (provider === 'guesty' && isGuestyUsers(table)) {
       out.mappings.push({ file: table.name, kind: 'Guesty user report', columns: table.columns })
-      readGuestyUsers(table, out, supplemental.members, usedMappings)
+      readGuestyUsers(table, out, supplemental.members, usedMappings, conflictingUsers)
       continue
     }
     const kind = provider === 'guesty' ? guestyRowKind(table) : 'unrecognized'
@@ -137,6 +138,7 @@ export function normalizeProvider(provider: unknown, files: unknown, asOf: unkno
   }
   for (const [id, row] of supplemental.reservations) if (!usedSupplements.has(id)) out.refusals.push({ ...row.location, kind: 'reservation mapping', externalId: id, reason: 'Supplemental Reservation ID has no matching native report row' })
   if (!nativeStays.length) out.warnings.push('No native reservation rows were found. Export the full future date range, including cancellations, and check the source reservation count.')
+  if (provider === 'guesty' && out.balances.length) out.warnings.push('Opening balances are saved as cutover evidence only. The owner trust ledger and owner statements currently omit these amounts.')
   if (!out.balances.length) out.warnings.push('No opening owner balances were supplied. Add explicit USD balance rows, including zero balances, reconciled to owner statements at cutover.')
   if (out.homes.some(home => !home.links.length)) out.warnings.push('Some homes have no retained channel iCal links. Provide each existing channel export URL in the Cabin cutover file.')
   if (provider === 'hostaway') out.warnings.push('Rental Activity does not include guest email/phone or native listing IDs. Homes match exact listing names; guest contact details remain empty where absent.')

@@ -34,17 +34,29 @@ export async function providerCommand(db:D1Database,actor:Actor,name:string,inpu
   const matching="actor_id=? AND json_extract(plan,'$.sourceKey')=? AND COALESCE(json_extract(plan,'$.restorePaused'),0)=0 AND status!='undone'"
   const find=()=>db.prepare('SELECT * FROM cb_provider_moveins WHERE '+matching+' ORDER BY rowid DESC LIMIT 1').bind(actor.id,sourceKey).first<Saved>()
   const prior=await find()
-  if(prior){await assertLive(db,actor);return details(db,prior)}
-  const plan=await providerPlan(db,{...normalized,sourceKey},actor.email), id=newId(), fingerprint=await sha(canonicalJson(plan)), at=new Date().toISOString()
+  if(prior&&prior.status!=='review'){await assertLive(db,actor);return details(db,prior)}
+  // A pending preview depends on current ownership, erasures and team grants.
+  // Recompute before reuse and invalidate the old approval when its plan changes.
+  const version=await db.prepare('SELECT version FROM cb_meta WHERE id=1').first<number>('version')
+  const plan=await providerPlan(db,{...normalized,sourceKey,...(normalized.provider==='guesty'?{reviewVersion:2}:{})},actor.email)
+  const id=prior?.id??newId(), fingerprint=await sha(canonicalJson(plan)), at=new Date().toISOString()
   const a=authority(actor), log=event(actor,name,at,{kind:'import',id,revision:fingerprint,result:'review'})
+  const unchanged=`(${a.sql}) AND (SELECT version FROM cb_meta WHERE id=1)=?`
+  const write=prior
+   ?db.prepare(`UPDATE cb_provider_moveins SET plan=?,fingerprint=? WHERE id=? AND actor_id=? AND status='review'
+      AND fingerprint=? AND fingerprint!=? AND ${unchanged}`)
+     .bind(JSON.stringify(plan),fingerprint,id,actor.id,prior.fingerprint,fingerprint,...a.params,version)
+   :db.prepare(`INSERT INTO cb_provider_moveins(id,actor_id,provider,fingerprint,plan,status,created_at)
+      SELECT ?,?,?,?,?,?,? WHERE ${unchanged} AND NOT EXISTS(SELECT 1 FROM cb_provider_moveins WHERE ${matching})`)
+     .bind(id,actor.id,plan.provider,fingerprint,JSON.stringify(plan),'review',at,...a.params,version,actor.id,sourceKey)
   await db.batch([
-   db.prepare(`INSERT INTO cb_provider_moveins(id,actor_id,provider,fingerprint,plan,status,created_at)
-     SELECT ?,?,?,?,?,?,? WHERE (${a.sql}) AND NOT EXISTS(SELECT 1 FROM cb_provider_moveins WHERE ${matching})`)
-    .bind(id,actor.id,plan.provider,fingerprint,JSON.stringify(plan),'review',at,...a.params,actor.id,sourceKey),
+   write,
+   db.prepare('UPDATE cb_meta SET version=version+1 WHERE id=1 AND changes()=1'),
    db.prepare(log.sql.replace(/VALUES\((.*)\)$/, 'SELECT $1 WHERE changes()=1')).bind(...log.params),
   ])
   const current=await find()
-  await assertLive(db,actor);need(current,'Move-in preview changed. Preview again.',409)
+  await assertLive(db,actor)
+  need(current&&(current.status!=='review'||current.fingerprint===fingerprint),'Records changed while preparing the move-in. Preview again.',409)
   return details(db,current)
  }
  const id=text(input.id,'move-in ID'),row=await saved(db,actor,id),plan=JSON.parse(row.plan) as Normalized
@@ -54,6 +66,7 @@ export async function providerCommand(db:D1Database,actor:Actor,name:string,inpu
   need(input.fingerprint===row.fingerprint,'Approve the exact preview fingerprint',409)
   if(plan.sourceKey&&(row.status==='imported'||row.status==='signed-off'))return details(db,row)
   need(row.status==='review','This move-in has already been imported or undone',409)
+  need(plan.provider!=='guesty'||plan.reviewVersion===2,'Preview the Guesty files again to review current access and opening balances.',409)
   need(plan.homes.length>0||!!plan.members?.length,'Correct the refused listing rows and preview again before importing',409)
   await mutate(db,actor,name,async c=>{
    fence(c,row);c.entityId=id

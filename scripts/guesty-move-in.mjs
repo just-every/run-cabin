@@ -29,8 +29,8 @@ async function main() {
     body: JSON.stringify({ name, input }), signal: AbortSignal.timeout(120_000),
   })
   if (!response.ok) throw new Error(`Cabin returned HTTP ${response.status}. Review the source files or open Move in with a current owner session.`)
-  const { result: { id, fingerprint: exact, status, receipt, reconciliation } } = await response.json()
-  process.stdout.write(JSON.stringify({ id, fingerprint: exact, status, receipt, reconciliation }, null, 2) + '\n')
+  const { result: { id, fingerprint: exact, status, receipt, reconciliation, plan } } = await response.json()
+  process.stdout.write(JSON.stringify({ id, fingerprint: exact, status, receipt, reconciliation, warnings: plan.warnings }, null, 2) + '\n')
 }
 
 main().catch(error => {

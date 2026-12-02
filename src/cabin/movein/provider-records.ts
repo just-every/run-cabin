@@ -1,10 +1,11 @@
+import { propertyDependencyTables } from './targets'
 import { homeSettings } from '../homes'
 import { installMember, removeMember, type ImportedMember } from './provider-members'
 import { syncPortal, endPortalSessions } from '../portal/lifecycle'
 import { recordReservations } from '../reservations/history'
 import { captureManagement } from '../properties/terms'
 import { syncGuests } from '../guests/sync'
-import { type Context, type Booking, type Connection, kinds, query, need, newId } from '../model'
+import { type Context, type Booking, type Connection, kinds, query, guard, need, newId } from '../model'
 import { dispatch } from '../dispatch'
 import { scheduleMessages } from '../inbox/schedule'
 import { listingId, type Normalized } from './providers'
@@ -54,10 +55,15 @@ export async function removeRecords(c:Context,id:string,inventory:Inventory){
  const guests=(await c.db.prepare('SELECT id,source_id,data FROM cb_movein_guests WHERE movein_id=?').bind(id).all()).results
  const balances=(await c.db.prepare('SELECT id,property_id,source_id,owner_email,amount_cents,as_of FROM cb_opening_balances WHERE movein_id=?').bind(id).all()).results
  need(stable(guests)===stable(inventory.guests)&&stable(balances)===stable(inventory.balances),'Imported guests or owner balances changed. Undo is blocked to preserve your work.',409)
- for(const propertyId of ids){
-  const dependency=await c.db.prepare('SELECT 1 FROM cb_direct_homes WHERE property_id=? UNION ALL SELECT 1 FROM cb_direct_stays WHERE property_id=? LIMIT 1').bind(propertyId,propertyId).first()
-  need(!dependency,'An imported listing now has direct-booking configuration or stays. Undo is blocked.',409)
+ const properties=JSON.stringify([...ids])
+ // These stores live outside the provider snapshot. Fence them in the same
+ // transaction as deletion, including later grants naming the stable IDs.
+ for(const table of propertyDependencyTables){
+  c.queries.push(guard(`NOT EXISTS(SELECT 1 FROM ${table} WHERE property_id IN (SELECT value FROM json_each(?)))`,properties))
  }
+ const memberIds=JSON.stringify((inventory.members??[]).map(m=>m.member.id))
+ c.queries.push(guard(`NOT EXISTS(SELECT 1 FROM cb_member_scopes s,json_each(s.property_ids) p
+   WHERE p.value IN (SELECT value FROM json_each(?)) AND s.member_id NOT IN (SELECT value FROM json_each(?)))`,properties,memberIds))
  for(const member of inventory.members??[])removeMember(c,member)
  for(const link of c.data.guestPortalLinks.filter(l=>ids.has(l.propertyId)))endPortalSessions(c,link,'erased')
  const recordIds=new Set(inventory.records.map(r=>r.id))

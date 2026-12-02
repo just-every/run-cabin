@@ -273,7 +273,7 @@ MIGRATE-002 · Migration from reservation source A · partial.
 
 Evidence: `./src/cabin/movein/providers/`; `src/cabin/movein/provider-import.ts`; `src/cabin/movein/provider-records.ts`; `docs/move-in-formats.md`; `tests/movein.test.mjs`.
 
-Remaining: Documented CSV reports include reviewed cutover terms. Guesty user and owner reports preserve supported active and inactive access. The exact reviewed upload is replay-safe, with native row counts, omissions and refusals in the receipt. The local 12-home rehearsal proves zero import mail and five stays through staff and guest routes. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open.
+Remaining: Documented CSV reports include reviewed cutover terms. Guesty user and owner reports preserve supported active and inactive access. The exact reviewed upload is replay-safe, with native row counts, omissions and refusals in the receipt. Opening balances remain in the cutover register and are absent from trust-ledger statements. Scripts require an owner session. The local 12-home rehearsal proves zero import mail and five stays through staff and guest routes. API response adapters use recorded synthetic fixtures only. Live API credentials, threads and attachments, fees, rules, tasks and settlement history, full channel account and co-host mappings and inaccessible source history remain open.
 <!-- contract-status:MIGRATE-002:end -->
 
 <!-- contract-status:MIGRATE-007:start -->

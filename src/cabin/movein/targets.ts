@@ -5,8 +5,8 @@ export const destination='cabin:properties',mappingVersion='property-csv-v1'
 export const fields=['id','name','owner_name','owner_email','commission_bps','version'] as const
 // Every domain store that requires a live property participates in the same
 // read, commit and reversal fence. Audit events intentionally outlive homes.
-const dependentTables = ['cb_direct_homes','cb_direct_stays','cb_opening_balances','cb_ledger_journals','cb_owner_policies','cb_owner_documents','cb_owner_expenses','cb_owner_stay_requests','cb_owner_reserve_reports','cb_tax_config','cb_tax_sources','cb_tax_lines','cb_tax_reports']
-const inUse = `(EXISTS(SELECT 1 FROM cb_records d WHERE json_extract(d.data,'$.propertyId')=p.id) OR ${dependentTables.map(table=>`EXISTS(SELECT 1 FROM ${table} d WHERE d.property_id=p.id)`).join(' OR ')})`
+export const propertyDependencyTables = ['cb_direct_homes','cb_direct_stays','cb_ledger_journals','cb_owner_policies','cb_owner_documents','cb_owner_expenses','cb_owner_stay_requests','cb_owner_reserve_reports','cb_tax_config','cb_tax_sources','cb_tax_lines','cb_tax_reports']
+const inUse = `(EXISTS(SELECT 1 FROM cb_records d WHERE json_extract(d.data,'$.propertyId')=p.id) OR ${[...propertyDependencyTables,'cb_opening_balances'].map(table=>`EXISTS(SELECT 1 FROM ${table} d WHERE d.property_id=p.id)`).join(' OR ')})`
 const select=`SELECT p.*,r.revision AS import_revision,${inUse} AS in_use FROM cb_properties p LEFT JOIN cb_import_revisions r ON r.property_id=p.id`
 const sql=(sql:string,...params:any[]):D1Sql=>({sql,params})
 function scope(dest:string,kind:string){need(dest===destination&&kind==='property','Invalid import target',409)}
