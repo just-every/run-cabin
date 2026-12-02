@@ -348,3 +348,15 @@ test('Guesty undo retains a home referenced by a later explicit team grant',asyn
   assert.ok(await h.db.prepare('SELECT 1 FROM cb_properties WHERE id=?').bind(propertyId).first())
  }finally{await h.close()}
 })
+
+test('Guesty portal suspension belongs to the departing owner on an approved transfer',async()=>{
+ const h=await harness()
+ try{
+  await apply(h,await review(h,[ownerReport(activeOwner.replace('Active','Suspended'))]))
+  const home=(await h.state()).properties[0]
+  await h.cmd('owner.transfer',{propertyId:home.id,propertyRevision:home.revision,ownerName:'Robin Bell',ownerEmail:'robin@example.com',reason:'Verified purchase of the property'})
+  for(const email of ['rae@example.com','robin@example.com'])await h.send('/owners/signin',{email})
+  const links=await h.db.prepare('SELECT email FROM cb_owner_links ORDER BY email').all()
+  assert.deepEqual(links.results,[{email:'robin@example.com'}])
+ }finally{await h.close()}
+})

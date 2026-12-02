@@ -2980,7 +2980,7 @@
       "executable": false
     },
     "src/cabin/people.ts": {
-      "sha256": "f51e6ce6528a0f7bb2def77b44ee1d0a2cf2d58d42625c2c18f43d5e5d6660fb",
+      "sha256": "4e566e573e9a19e230a490374ee46897501d815080fb4afc4805c544be28dfd9",
       "executable": false
     },
     "src/cabin/permissions/authority.ts": {
@@ -6536,7 +6536,7 @@
       "executable": false
     },
     "tests/movein.test.mjs": {
-      "sha256": "4a632dbe1245d8571d07ba296471858ab6aaf06933e8955e03c7c63f031840d7",
+      "sha256": "a065ac9c855b507a14a2139253b5b5f3383623c4737193315f2b18a88f5c7052",
       "executable": false
     },
     "tests/owners.test.mjs": {

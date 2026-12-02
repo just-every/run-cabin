@@ -13,6 +13,10 @@ export async function peopleCommand(c:Context,name:string,p:Record<string,unknow
   const row={id,revision:(old?.revision??0)+1,name:text(p.name,'property name',160),ownerName:text(p.ownerName,'owner name',160),ownerEmail:email,commissionBps:integer(p.commissionBps,'commissionBps',0,10000)}
   if(!old)saveManagement(c,row,{...p,effectiveFrom:'0001-01-01'})
   else if(old.ownerName!==row.ownerName||old.ownerEmail!==row.ownerEmail||old.commissionBps!==row.commissionBps)saveManagement(c,row,p)
+  if(old && old.ownerEmail.toLowerCase()!==email){
+   const settings=c.data.homeSettings.find(home=>home.propertyId===id)
+   if(settings?.ownerPortalBlocked){delete settings.ownerPortalBlocked;settings.revision=newId()}
+  }
   if(old)Object.assign(c.data.properties.find(v=>v.id===id)!,row);else c.data.properties.push(row)
   c.queries.push(query('INSERT INTO cb_properties(id,name,owner_name,owner_email,commission_bps,version) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,owner_name=excluded.owner_name,owner_email=excluded.owner_email,commission_bps=excluded.commission_bps,version=excluded.version',row.id,row.name,row.ownerName,row.ownerEmail,row.commissionBps,row.revision));c.entityId=id;return row
  }
