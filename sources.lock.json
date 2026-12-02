@@ -2659,6 +2659,10 @@
       "sha256": "eb33375c74c4b5314b08321c1cd095c8de2ebc5e7bdb001c81acf865da79240d",
       "executable": false
     },
+    "src/cabin/first-run.ts": {
+      "sha256": "07ea0e95267de3859ce56888d2b948645f2bc0ecf7814233ec6f924fc80c662b",
+      "executable": false
+    },
     "src/cabin/guest.ts": {
       "sha256": "104cc9d5efdddd9d872e5b25e36ba9f649d50497afbfce6dd6bc66c29001b3be",
       "executable": false
@@ -3933,6 +3937,10 @@
     },
     "src/family/holiday/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "e433697795224e300754f8f4f46adc6a79740cea228c3a9b1df7f953ba7d645b",
       "executable": false
     },
     "src/foundation/runtime/contract-anchor.mjs": {
@@ -6549,6 +6557,10 @@
     },
     "tests/financial-exceptions-support.mjs": {
       "sha256": "3bbc98b848e9067d35d1865987e8e49bfd609ec2f4212c3e2feccb72bf9b9fc6",
+      "executable": false
+    },
+    "tests/first-run-worker.ts": {
+      "sha256": "c8b8191eef85f2925736be43830c1af68245a7ea7e2b085ee46fbdd4201b4857",
       "executable": false
     },
     "tests/fixtures/booking/confirm.json": {
