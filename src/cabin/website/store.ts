@@ -9,6 +9,8 @@ interface PublicContact {email?:string;phone?:string;website?:string}
 export interface BookingSite {embedOrigins?:string[];revision:string;name:string;intro:string;color:string;origin:string;domainVerified:boolean;domainChallenge:string;seoDescription:string;analytics:boolean;privacy:string;pages:SitePage[];listings:ListingPage[];contact?:PublicContact;guestHome?:boolean}
 export async function bookingSite(db:D1Database):Promise<BookingSite|null>{const r=await db.prepare("SELECT data FROM cb_booking_site WHERE id='site'").first<{data:string}>();return r?JSON.parse(r.data):null}
 const optional=(v:unknown,max:number)=>v?text(v,'text',max):''
+// RER normalizes the company's 300-character URL before the Worker receives it.
+const maxPublicWebsiteLength=3000
 export function publicContact(rawEmail:unknown, rawPhone:unknown, rawWebsite:unknown):PublicContact {
  const contact:PublicContact={}
  if(rawEmail){
@@ -18,9 +20,11 @@ export function publicContact(rawEmail:unknown, rawPhone:unknown, rawWebsite:unk
  }
  if(rawPhone)contact.phone=text(rawPhone,'public contact phone',40)
  if(rawWebsite){
+  const address=text(rawWebsite,'public website URL',maxPublicWebsiteLength)
   let url:URL
-  try{url=new URL(text(rawWebsite,'public website URL',300))}catch{need(false,'Enter an HTTP or HTTPS public website URL')}
+  try{url=new URL(address)}catch{need(false,'Enter an HTTP or HTTPS public website URL')}
   need(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password,'Enter an HTTP or HTTPS public website URL')
+  need(url.href.length<=maxPublicWebsiteLength,'Public website URL is too long after encoding')
   contact.website=url.href
  }
  return contact

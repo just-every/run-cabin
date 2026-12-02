@@ -17,7 +17,9 @@ function offerPage(offers: unknown): SitePage[] {
   if (!Array.isArray(offers) || !offers.length) return []
   const body = offers.map(offer => {
     const name = text(offer.name, 'company offer name', 160)
-    return offer.description === undefined ? name : name + '\n' + text(offer.description, 'company offer description', 12000)
+    const description = offer.description
+    if (description == null || (typeof description === 'string' && !description.trim())) return name
+    return name + '\n' + text(description, 'company offer description', 12000)
   }).join('\n\n')
   need(body.length <= 12000, 'Keep the company offer names and descriptions within 12,000 characters in total')
   return [{ slug: 'stays-and-services', title: 'Stays and services', body, description: '' }]

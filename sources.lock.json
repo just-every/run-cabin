@@ -2288,7 +2288,7 @@
       "executable": false
     },
     "src/cabin/direct/http.ts": {
-      "sha256": "1cc1a011e6df2e11a9dd3004af2edc2c67371f7f795479723c1bc31b9a8faaec",
+      "sha256": "d0dfa40131958b0e853e525be541b523a3feb87a3a57008ff0644d69f24ed79b",
       "executable": false
     },
     "src/cabin/direct/manual-receipts.ts": {
@@ -3648,19 +3648,19 @@
       "executable": false
     },
     "src/cabin/website/first-run.ts": {
-      "sha256": "46818b488804da3d6991aa65142f5026d6f36024c7715ba58ff3821fdfb6fb3f",
+      "sha256": "978c5b6304caff6301b79349b3557f76e762760080b6f6ceb34c393a37c8d012",
       "executable": false
     },
     "src/cabin/website/http.ts": {
-      "sha256": "96a3bd49033948878c3430e191c133b38fe5a29c6b36efc8db5b1e9652b12957",
+      "sha256": "638c4124ac96c4cbb1df52d1abc11de78e43ea89e20c6a578f3d456a56aca6f0",
       "executable": false
     },
     "src/cabin/website/pages.ts": {
-      "sha256": "6c50bd511cbae5bbd4dbdfc282c131b5a8ff2026c7fea38e1c8c5667eb62d1c2",
+      "sha256": "8e751ed09aff1f215e25326228ede12508638135b940071b9865fed48b1fbdbf",
       "executable": false
     },
     "src/cabin/website/store.ts": {
-      "sha256": "2c3b46a85f5ffc47a11a38ab872f012417f7722b2bb88e8ff6f2dd680641951f",
+      "sha256": "7f5cf73b55863a18c8ed5dc9ddfae948f8610024d3843e90845bee080725c734",
       "executable": false
     },
     "src/cabin/website/ui.ts": {
@@ -6324,7 +6324,7 @@
       "executable": false
     },
     "tests/first-run-worker.ts": {
-      "sha256": "70105a08a250b27a040a5a0263660f8805349a1bd8ca60e7cbddc86cddff26f4",
+      "sha256": "3c5de7e93a4e74ba9b26b1ca594809aee00b6794c1b010a830ae60d47b8edf83",
       "executable": false
     },
     "tests/fixtures/booking/confirm.json": {
@@ -6676,7 +6676,7 @@
       "executable": false
     },
     "tests/website.test.mjs": {
-      "sha256": "30251ca54e6b4805c19537c277efb9430da64160d99f50acc0e6db6c420e7978",
+      "sha256": "7d94d81be9cd4c1ad631b730cd10217591ded990159d025c39d62f0a3a28fe47",
       "executable": false
     },
     "tests/work-orders.test.mjs": {

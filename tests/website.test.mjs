@@ -14,14 +14,20 @@ test('company setup publishes an inquiry site, opens the authenticated workspace
   assert.match(directory.text,/Slow mornings in the hills\./)
   assert.match(directory.text,/Hilltop cabin/)
   assert.match(directory.text,/mailto:guest-desk@stay\.example/)
-  assert.doesNotMatch(directory.text,/Search homes/)
+  assert.match(directory.text,/href="tel:\+12075550142;ext=12"/)
+  assert.ok(directory.text.includes(new URL('https://stays.example/'+'旅'.repeat(40)).href))
+  assert.doesNotMatch(directory.text,/<form[^>]*action="\/book"/)
   assert.equal((await h.send('/book/hilltop-cabin')).status,404)
 
   const boot=await h.send('/auth/bootstrap',{token:h.auth.SETUP_TOKEN,displayName:'Site owner'})
   assert.equal(boot.status,303)
   assert.equal((await h.send('/setup',undefined,boot.cookie)).headers.get('location'),'/app')
   assert.equal((await h.send('/',undefined,boot.cookie)).headers.get('location'),'/app')
-  assert.match((await h.send('/app',undefined,boot.cookie)).text,/Your guest website is ready/)
+  const app=await h.send('/app',undefined,boot.cookie)
+  assert.equal(app.status,200)
+  for(const route of ['/book','/app/direct','/app/people','/app/import']) {
+   assert.ok(app.text.includes(`href="${route}"`),`workspace links to ${route}`)
+  }
   const original=(await h.state(boot.cookie)).direct.site
   const edited=await h.cmd('direct.site.save',{...original,name:'Host-edited stays',contactEmail:'new-desk@stay.example'},boot.cookie)
 
@@ -39,6 +45,16 @@ test('company setup publishes an inquiry site, opens the authenticated workspace
  }finally{await h.close()}
 })
 
+test('company setup publishes a named offer with a blank optional description',async()=>{
+ const h=await harness({entry:'tests/first-run-worker.ts',auth:{CABIN_TEST_EMPTY_DESCRIPTION:'1'},unclaimed:true})
+ try{
+  assert.equal((await h.send('/')).headers.get('location'),'/book')
+  const directory=await h.send('/book')
+  assert.equal(directory.status,200)
+  assert.match(directory.text,/Lakeside lodge/)
+ }finally{await h.close()}
+})
+
 test('WEB-001: host website publishes only chosen media, searches current inventory, remembers analytics consent and verifies/revokes its portable domain',async()=>{
  let domainProof='',reaches=false
  const h=await harness({outbound:async request=>{assert.equal(new URL(request.url).hostname,'stays.example.com');return new Response(reaches?domainProof:'unrelated site')}})
@@ -51,7 +67,7 @@ test('WEB-001: host website publishes only chosen media, searches current invent
   const profile=await h.cmd('property.profile',{propertyId:properties[0].id,address:'18 Lake Road, Portland, Maine',timeZone:'America/New_York',occupancyLimit:4,amenities:['Lake access','Wi-Fi'],houseRules:'Quiet after 10 pm',photos:[{photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}]})
   const photo=profile.photos[0].id
   assert.equal((await h.send('/book/photos/'+photo)).status,404)
-  const input={name:'Maine Rest',intro:'Two peaceful homes',color:'#214d3d',origin:'https://stays.example.com',seoDescription:'Book your Maine break',privacy:'Counts are optional',analytics:true,pages:[{slug:'about',title:'Meet your hosts',body:'Family run since 2010.'}],listings:[{propertyId:properties[0].id,photoIds:[photo],guide:'Walk to the public lake trail.'}]}
+  const input={name:'Maine Rest',intro:'Two peaceful homes',color:'#214d3d',origin:'https://stays.example.com',guestHome:true,seoDescription:'Book your Maine break',privacy:'Counts are optional',analytics:true,pages:[{slug:'about',title:'Meet your hosts',body:'Family run since 2010.'}],listings:[{propertyId:properties[0].id,photoIds:[photo],guide:'Walk to the public lake trail.'}]}
   let site=await h.cmd('direct.site.save',input);domainProof=site.domainChallenge
   const editor=await h.send('/app/direct',undefined,h.owner);assert.match(editor.text,/Maine Rest/)
   const form=new FormData();for(const [key,value]of Object.entries({revision:site.revision,name:input.name,color:input.color,origin:input.origin,seoDescription:input.seoDescription,analytics:'yes',['guide_'+properties[0].id]:'Walk to the public lake trail.'}))form.append(key,value)
@@ -67,7 +83,12 @@ test('WEB-001: host website publishes only chosen media, searches current invent
   const db=await h.mf.getD1Database('DB');assert.equal((await db.prepare('SELECT count(*) n FROM cb_booking_views').first()).n,0)
   await h.send('/book',undefined,'cabin_booking_analytics=allow');assert.equal((await db.prepare('SELECT sum(views) n FROM cb_booking_views').first()).n,1)
   await h.cmd('direct.site.verify',{},h.owner,409);reaches=true;site=await h.cmd('direct.site.verify',{})
-  const custom=await h.mf.dispatchFetch('https://stays.example.com/book');assert.equal(custom.status,200);assert.match(await custom.text(),/https:\/\/stays.example.com\/book/)
+  const custom=await h.mf.dispatchFetch('https://stays.example.com/book');assert.equal(custom.status,200)
+  const customPage=await custom.text()
+  assert.match(customPage,/https:\/\/stays.example.com\/book/)
+  const staffLink=customPage.match(/href="([^"]*\/signin\?returnTo=%2Fapp)"/)?.[1]
+  assert.equal(staffLink,h.origin+'/signin?returnTo=%2Fapp')
+  assert.equal((await h.mf.dispatchFetch(staffLink)).status,200)
   assert.equal((await h.mf.dispatchFetch('https://wrong.example.com/book')).status,403)
   assert.equal((await h.mf.dispatchFetch('https://stays.example.com/book/consent',{method:'POST',headers:{origin:'https://attacker.example'},body:'choice=allow'})).status,403)
   const consent=await h.mf.dispatchFetch('https://stays.example.com/book/consent',{method:'POST',headers:{origin:'https://stays.example.com'},body:'choice=deny',redirect:'manual'});assert.equal(consent.status,303);assert.match(consent.headers.get('set-cookie'),/analytics=deny/)
