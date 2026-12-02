@@ -3964,7 +3964,7 @@
       "executable": false
     },
     "src/identity.ts": {
-      "sha256": "dc22e619c38c453c2456b5ce0b3ddce90d8029fc4e2903ef1c139f03c1aabd8b",
+      "sha256": "977b48c02d3ade3514e7cccfa58d7e9334bb0b1597cf7e9e615d731672fe2617",
       "executable": false
     },
     "src/mail.server.d.mts": {
