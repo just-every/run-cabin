@@ -3144,7 +3144,7 @@
       "executable": false
     },
     "src/cabin/permissions/reservation-api.ts": {
-      "sha256": "a3018747cc049e2a6d77af3d035fb3ee17e3ebda48a888ce3dfc862dde6febf2",
+      "sha256": "cd130d5e1e4b77b18794e7ae3a1fa4a278c3e4436b1325f66023cfd29816fc22",
       "executable": false
     },
     "src/cabin/permissions/ui.ts": {
