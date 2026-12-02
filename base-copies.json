@@ -1799,7 +1799,7 @@
     {
       "path": "src/modules/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "f2a1828c9f2f5c70b3c6065292de0f7dfa971b12",
+      "revision": "8140643f96a441dd937194f8c1fcc96754dd8d29",
       "files": {
         "src/modules/agent-door/admission.ts": "c67ee28a1ae61b963619ffc64807baaa37b618aec41d6a2d90f1852f5beebf9e",
         "src/modules/agent-door/ADOPTING.md": "80b27ced9223b7d6b6dbd259fb7d50494f3dc7376540d7eeccc25977977686d5",
@@ -2142,7 +2142,7 @@
     {
       "path": "src/modules/business-settings",
       "originPath": "modules/business-settings",
-      "revision": "f2a1828c9f2f5c70b3c6065292de0f7dfa971b12",
+      "revision": "8140643f96a441dd937194f8c1fcc96754dd8d29",
       "files": {
         "src/modules/business-settings/ADOPTING.md": "e6926a3043e81412069c0d7da3273a98a387c88fb5e829d40c8e6d40be31b4d2",
         "src/modules/business-settings/apply.ts": "eab1947f7285cae5a42f7535f1f54873c6845629228e0c0645a7e4beda5a294a",

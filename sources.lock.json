@@ -92,7 +92,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "a581891c73a03b4baf77d1da215cc699fd133d89f5d959d110bd7f4f9da60e33",
+      "sha256": "567c6a7ad9f0f25be933cb2df468f591c5aed00f9a2c24eb905a65f9af4ae698",
       "executable": false
     },
     ".node-version": {
@@ -112,15 +112,15 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "d4888b53b2f10b547b71f23492b17367fe4e7bf5052615f3efabb44da5604da1",
+      "sha256": "81419f5dc463ba829ba37e5b980fdaa3fa7ef09a7eda7dc15894de698cfabea4",
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "31d707327005dc3ca92b945e2bf6e75b977df449927b99d81189ca7221a7f297",
+      "sha256": "cc203050c1e7a110b82601f92d6d29a3ed0d5d73bafeb5604e41b2554fc5fb35",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9469dc839ec4703b42e8c73a674c2017946cfa050b32197ad3c24e82cf2b3eb5",
+      "sha256": "3575b797ca268387becc18d8adefb0e9682193a571211e8f5db632eb93726449",
       "executable": false
     },
     "composition.lock.json": {
@@ -640,7 +640,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d006c0d93af44e81db14797ec52759b47ad606b191bd5077365ff63af12459e7",
+      "sha256": "2774352841e54ea9c54ff1bf239522391aefb384ee0abe6ac464fe30e4a6556d",
       "executable": false
     },
     "packaging.json": {
@@ -648,7 +648,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "9a3db526c0a4003d37ac381f03f38f0d416ddd81bbd997d949bc68185499315a",
+      "sha256": "d738a9745661abdb3f8a847484db594d0b82340c8c2cdcb5dc477e9582ec1e92",
       "executable": false
     },
     "public/activity.css": {
@@ -1024,7 +1024,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "3648293f533e598a9ef909287561a7e617be0e73c55ef66eb752c056c1dd6d26",
+      "sha256": "fd72fd36510777a4c3ffcf64410ef738ad6aff6c0ba4ee22d37720dffe22f508",
       "executable": false
     },
     "rer-project.json": {
@@ -1868,7 +1868,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "88844c11ae907c434990116acc97d6e87b6c054fe5b0e1f8cb8167bf21d23140",
+      "sha256": "979f73849740de8f2d913c69494ba0552d1d00104bf9f51b5c3cd08e792be600",
       "executable": false
     },
     "src/auth.server.ts": {
