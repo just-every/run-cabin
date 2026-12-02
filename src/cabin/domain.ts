@@ -1,15 +1,22 @@
+import { hostReviewCommand, hostReviewQueue } from './reservations/host-reviews'
 import { inquiryCommand } from './reservations/inquiries'
 import { financialCaseCommand } from './finance/exceptions/commands'
 import { caseState } from './finance/exceptions/store'
 import { caseEvidence } from './finance/exceptions/evidence'
 import { bankCommand } from './finance/banking/commands'
+import { isPayoutBatchPreview } from './finance/banking/payout-batch'
 import { bankState } from './finance/banking/store'
 import { questionCommand } from './questions/commands'
 import { reportSharingCommand } from './reports/sharing'
 import { projectState } from './permissions/projection'
+import { hasAction, permitsProperty } from './permissions/policy'
+import { canRepairLock, reportLockFailure } from './locks/backup'
+import { canReadPropertyRegister } from './properties/register'
+import { cabinProfile } from './profile'
 import { expireQuotes } from './reservations/quotes'
-import { agentState } from './channel-agent/store'
+import { agentState, emptyAgentState } from './channel-agent/store'
 import { promotionState } from './promotions/store'
+import { gapRecommendations } from './promotions/recommendations'
 import { issueCommand } from './issues/commands'
 import { secureAccount } from './connections/credentials'
 import { paymentBalances } from './reservations/balances'
@@ -56,11 +63,19 @@ export async function command(db:D1Database,actor:Actor,name:string,input:Record
  const before=await load(db),c:Context={db,actor,before,data:structuredClone(before),queries:[],now:new Date().toISOString(),entityId:null}
 expireQuotes(c)
 if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
- for(const handler of [inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
+ if(isPayoutBatchPreview(name,input)){
+  const result=await bankCommand(c,name,input)
+  await assertLive(db,actor)
+  return result
+ }
+ for(const handler of [hostReviewCommand,inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
  need(false,'Unknown command',404)
 }
-export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]}){
+export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]},includeGapRecommendations=false){
  await assertLive(env.DB,actor);const data=page?.data??await load(env.DB)
+ if(!cabinProfile.propertyReferenceLabel||!canReadPropertyRegister(actor)){
+  data.properties=data.properties.map(({registerReference:_,...p})=>p)
+ }
  if(actor.role==='cleaner'){data.guestPortalLinks=[];data.staffQuotes=[];data.inquiries=[];
   data.statementSchedules=[];
   data.financialAllocations=[];data.sharedCosts=[];data.workExpenses=[];data.propertyProfiles=[]; data.managementTerms=[];
@@ -75,7 +90,7 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
   data.homeSettings=data.homeSettings.filter(r=>propertyIds.has(r.propertyId)).map(r=>({...r,cleanerId:null,maintenanceId:null,lockDeviceId:null,dispatch:undefined,guide:undefined}));data.notices=[];data.payouts=[];data.deliveries=[];data.postings=[]
   data.bookings=data.bookings.filter(b=>bookingIds.has(b.id)).map(({lifecycle:_life,blockUse:_use,guestName:_,guestEmail:_email,guestPhone:_phone,channelRef:_ref,...b})=>({...b,summary:'Reserved'}))
   data.properties=data.properties.filter(p=>propertyIds.has(p.id)).map(p=>({...p,ownerName:'',ownerEmail:'',commissionBps:0}))
-  data.messages=[];data.threadCases=[];data.scheduled=[];data.inbox=[];data.recoveryPolicies=[];data.recoveries=data.recoveries.filter(r=>turnoverIds.has(r.turnoverId)).map(r=>({...r,issue:undefined,proposal:r.proposal?{...r.proposal,creditCents:0,extraCleaningCents:0,guestText:'',baseline:'',alternative:undefined}:undefined,alternativeOrigin:undefined,recurrence:undefined,execution:undefined,previous:undefined,offerUrl:undefined,offerId:undefined,guestAcceptedAt:undefined,balanceCents:undefined,appliedBaseline:undefined}))
+  data.messages=[];data.threadCases=[];data.scheduled=[];data.inbox=[];data.recoveryPolicies=[];data.recoveries=data.recoveries.filter(r=>turnoverIds.has(r.turnoverId)&&r.issue?.source!=='feedback').map(r=>({...r,issue:undefined,proposal:r.proposal?{...r.proposal,creditCents:0,extraCleaningCents:0,guestText:'',baseline:'',alternative:undefined}:undefined,alternativeOrigin:undefined,recurrence:undefined,execution:undefined,previous:undefined,offerUrl:undefined,offerId:undefined,guestAcceptedAt:undefined,balanceCents:undefined,appliedBaseline:undefined}))
   data.ledgerSettings=[];data.members=data.members.filter(m=>m.id===actor.memberId);data.feeds=[];data.calendarDrafts=[];data.statements=[];data.events=[];data.connections=[];data.exports=[];data.requests=[]
   data.approvals=data.approvals.filter(a=>a.kind==='turnover'&&turnoverIds.has(a.recordId))
  }
@@ -86,18 +101,29 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
  data.verifications=verificationState(data,actor) as typeof data.verifications
  data.inbox=data.inbox.map(r=>({...r,ai:r.ai&&{...r.ai,keySealed:''}}))
  if(['owner','manager'].includes(actor.role)&&!actor.isAgent){const selected=data.bookings.filter(b=>b.lifecycle?.price&&(!page?.balanceBookingIds||page.balanceBookingIds.includes(b.id))),balances=await paymentBalances(env.DB,selected);for(const b of selected)(b as any).reservationBalance=balances.get(b.id)}
- const full=page?{channelAgent:{accounts:[],profiles:[],actions:[]},agentKeys:[],importJobs:[],lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},direct:await calendarDirect(env.DB,page.balanceBookingIds??[])}:await (async()=>{
- return {channelAgent:actor.role==='owner'&&!actor.isAgent?await agentState(env.DB):{accounts:[],profiles:[],actions:[]},promotions:await promotionState(env.DB,actor),privacy:await privacyState(env.DB,actor),restore:await restoreState(env.DB,actor),sharing:await sharingState(env,actor),taxes:await taxState(env.DB,actor),ownerOperations:await ownerOperationsState(env.DB,actor),...guestState(data,actor),ledger:await ledgerState(env.DB,actor),trustBank:await bankState(env.DB,actor),financialExceptions:await Promise.all((await caseState(env.DB,actor)).map(async row=>({...row,evidence:await caseEvidence({db:env.DB,data,before:data,actor,queries:[],now:new Date().toISOString(),entityId:null},row)}))),qbo:await qboState(env,actor),books:actor.scope&&!actor.scope.actions.includes('*')?null:await booksState(env,actor),direct:await directState(env,actor),actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},agentKeys:await agentKeys(env,actor),importJobs:await importJobs(env.DB,actor)}
+ const full=page?{channelAgent:emptyAgentState,agentKeys:[],importJobs:[],lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},direct:await calendarDirect(env.DB,page.balanceBookingIds??[])}:await (async()=>{
+ return {channelAgent:actor.role==='owner'&&!actor.isAgent?await agentState(env.DB):emptyAgentState,promotions:await promotionState(env.DB,actor),privacy:await privacyState(env.DB,actor),restore:await restoreState(env.DB,actor),sharing:await sharingState(env,actor),taxes:await taxState(env.DB,actor),ownerOperations:await ownerOperationsState(env.DB,actor),...guestState(data,actor),ledger:await ledgerState(env.DB,actor),trustBank:await bankState(env.DB,actor),financialExceptions:await Promise.all((await caseState(env.DB,actor)).map(async row=>({...row,evidence:await caseEvidence({db:env.DB,data,before:data,actor,queries:[],now:new Date().toISOString(),entityId:null},row)}))),qbo:await qboState(env,actor),books:actor.scope&&!actor.scope.actions.includes('*')?null:await booksState(env,actor),direct:await directState(env,actor),actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),lockAccount:!managedInstall(env)&&await secureAccount(env,'seam'),messaging:{sms:!managedInstall(env)&&await secureAccount(env,'twilio'),booking:!managedInstall(env)&&await secureAccount(env,'booking')},agentKeys:await agentKeys(env,actor),importJobs:await importJobs(env.DB,actor)}
  })()
  data.collectionPlans=[]
- const state={...data,...full,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env)}
+ if(actor.role==='cleaner'||actor.isAgent)data.lockFailures=[]
+ else for(const failure of data.lockFailures)if(failure.approval)delete failure.approval.bodySealed
+ const lockRepairAssignees = !page && !actor.isAgent && ['owner','manager'].includes(actor.role) &&
+  (hasAction(actor,reportLockFailure) || hasAction(actor,'task.assign'))
+  ? data.properties.filter(p=>permitsProperty(actor,p.id)).map(p=>({
+   propertyId:p.id,choices:data.members.filter(m=>canRepairLock(m,p.id)).map((m):[string,string]=>[m.id,m.name]),
+  })) : []
+ data.rateObservations=[]
+ const gaps=includeGapRecommendations&&'promotions' in full&&full.promotions?await gapRecommendations(env.DB,actor,data,full.direct.homes,full.direct.stays,full.promotions.policies):undefined
+ const reviewAccess = !actor.isAgent && ['owner', 'manager'].includes(actor.role)
+ const state={...data,...full,hostReviewPolicies:reviewAccess?data.hostReviewPolicies:[],hostReviews:reviewAccess?hostReviewQueue(data,Date.now()):[],gapRecommendations:gaps,lockRepairAssignees,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),...(env.RER_DEMO==='1'&&{demo:true})}
  await assertLive(env.DB,actor);return projectState(state,actor)
 }
 /** A completed turnover's cover photo, or any photo by id: owners and managers, the turnover's cleaner once it is done, a task's assignee or reporter. */
-export async function turnoverPhoto(db:D1Database,actor:Actor,id:string,byPhotoId=false){
+export async function turnoverPhoto(db:D1Database,actor:Actor,id:string,byPhotoId=false,expected?:{id:string;bookingId:string;propertyId:string}){
  need(!actor.isAgent,'Human access required for photo evidence',403);await assertLive(db,actor)
- const photo=await db.prepare(`SELECT p.id,p.mime_type,hex(p.bytes) AS bytes_hex,r.kind,r.data FROM cb_photos p JOIN cb_records r ON r.id=p.turnover_id AND r.kind IN ('turnovers','tasks','propertyProfiles') WHERE p.id=${byPhotoId?'?':"(SELECT json_extract(data,'$.completion.photoId') FROM cb_records WHERE kind='turnovers' AND id=?)"}`).bind(id).first<any>()
+ const photo=await db.prepare(`SELECT p.turnover_id,p.mime_type,hex(p.bytes) AS bytes_hex,r.kind,r.data FROM cb_photos p JOIN cb_records r ON r.id=p.turnover_id AND r.kind IN ('turnovers','tasks','propertyProfiles') WHERE p.id=${byPhotoId?'?':"(SELECT json_extract(data,'$.completion.photoId') FROM cb_records WHERE kind='turnovers' AND id=?)"}`).bind(id).first<any>()
  need(photo,'Photo not found',404);const row=JSON.parse(photo.data),cleaner=actor.role==='cleaner'
+ if(expected)need(photo.kind==='turnovers'&&photo.turnover_id===expected.id&&row.bookingId===expected.bookingId&&row.propertyId===expected.propertyId,'Photo not found for this reservation',404)
  const allowed=photo.kind==='turnovers'?cleaner&&row.cleanerId===actor.memberId&&row.status==='completed':cleaner&&(row.assigneeId===actor.memberId||row.raisedBy===actor.id||row.work?.inspectorId===actor.memberId)
  need(actor.role==='owner'||actor.role==='manager'||allowed,'Photo not found',404)
  need(typeof photo.bytes_hex==='string'&&photo.bytes_hex.length>0&&/^(?:[0-9A-F]{2})+$/.test(photo.bytes_hex),'Stored photo evidence is invalid',500)

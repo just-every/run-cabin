@@ -1,10 +1,10 @@
-Cabin can move homes, owners, guests, reservations and opening owner balances from Guesty, Hostaway or OwnerRez exports. You preview a saved plan, import its accepted rows, compare source totals with the saved Cabin records, then sign off the cutover. The original homes-only property-register kit remains available under **Property-register CSV · homes only**.
+Cabin can move homes, owners, guests, reservations and opening owner balances from [supported provider exports](/docs/move-in-formats). You preview a saved plan, import its accepted rows, compare source totals with the saved Cabin records, then sign off the cutover. The original homes-only property-register kit remains available under **Property-register CSV · homes only**.
 
 ## Provider exports
 
-1. Sign in as the installation owner and open **Move in**. Select Guesty, Hostaway or OwnerRez and the cutover date used for future-night and opening-balance reconciliation.
-2. Select the original native exports together under **Native export files**. Add a supplementary cutover CSV for ownership, commissions, opening balances and iCal links missing from the exports. OwnerRez's Date Range export also needs supplementary reservation rows identifying channel and status. Use the exact supported report headings and cutover columns in [Move-in formats](/docs/move-in-formats); Cabin does not guess missing provider fields.
-3. Choose **Preview exports**. This stores the source mapping, accepted rows, row refusals and fingerprint without creating homes, guests or reservations.
+1. Sign in as the installation owner and open **Move in**. Choose your provider and the cutover date for future-night and opening-balance reconciliation. For an original Lodgify booking report, select **Lodgify**. To map custom columns, use **Import Lodgify CSVs**.
+2. Select your files together. Add a supplementary cutover CSV for any ownership terms, commissions, opening balances or iCal links you need to supply separately. OwnerRez's Date Range export also needs supplementary reservation rows identifying channel and status. For Lodgify, choose **Map CSV columns** and confirm the report type, fields and date order for each report. See [Move-in formats](/docs/move-in-formats).
+3. Choose **Preview exports** or **Preview Lodgify import** to save the source mapping, accepted rows, row refusals and fingerprint for review. Homes, guests and reservations are created on approval.
 4. Review **Source → Cabin**, then expand the homes, reservations, guests and opening-balance tables. In a preview, the Cabin column represents the accepted plan. Refused rows show their file, row, record kind, source ID where available, and reason. Correct the files and preview again, or import the accepted records with the refusals explicitly excluded.
 5. Choose **Import accepted records**. This applies exactly the saved fingerprint. Reconciliation now compares source totals with the imported records actually saved in Cabin: reservation count, confirmed future nights from the cutover date, and opening owner balances.
 6. Explain every source-to-Cabin difference and account for every refused row, tick the review confirmation, then choose **Sign off cutover**. Sign-off records your explanations and time; an import with unexplained differences or refusals cannot be signed off.
@@ -21,15 +21,19 @@ Choose **Undo provider import** on an imported or signed-off job. Undo checks th
 
 The owner can use `import.provider.preview` with `provider`, `asOf` (`YYYY-MM-DD`) and source files; the app submits files as repeated `sourceFiles` fields in a multipart form. The saved job includes its normalized plan, source-column mappings, refusals, fingerprint and reconciliation. Use `import.provider.apply` with `{id, fingerprint}` to import that plan, and `import.provider.undo` with `{id}` to undo it.
 
+For Lodgify, send `files` as `{name, text}` entries and `mappings` as `{file, kind, columns, dateOrder?}` entries, one for each file other than `cabin-cutover-lodgify.csv`. Use `reservations`, `listings` or `balances` as `kind`, and map Cabin's field names to original CSV headings in `columns`. `dateOrder` is `dmy` by default and also accepts `mdy`. The owner command `import.provider.columns` takes `files` and returns the report headings and available mapping fields.
+
 Use `import.provider.signoff` with `id`, `fingerprint`, `confirm: "yes"` and the relevant explanation fields: `reservationsExplanation`, `futureNightsExplanation`, `ownerBalanceCentsExplanation`, and `refusalsExplanation`. A metric explanation is required when that metric differs; the refusals explanation is required when any row was refused. `GET /api/cabin/state` includes saved provider jobs alongside the original property-register jobs. Agents cannot perform move-in commands.
 
 ## Property-register kit
 
-The property-register kit (version 1) brings in homes, owners and commissions from one spreadsheet. It does not import bookings, guests, balances, statements or photos. You preview it first, approve the exact plan, and can undo it while imported homes are unchanged.
+The property-register kit imports homes, owners and commissions from one spreadsheet. It also preserves the optional register reference from a Cabin download. The CSV covers these property fields only. Use an installation archive for bookings, guests, balances, statements, photos and other records. You preview the CSV first, approve the exact plan, and can undo it while imported homes are unchanged.
 
 ## The CSV
 
-Save your register as a CSV with exactly these five columns, in this order. The working example is [properties.csv](https://github.com/just-every/run-cabin/blob/main/fixtures/properties.csv):
+Paste the original **Download property CSV** from **Properties & people**. Its fixed headings retain the property ID, name, owner name and email, commission percentage and, when enabled at the source, the **Register reference**. Cabin reverses its own formula-protection escaping on import. A destination with the reference hidden still stores it, and the owner sees it in the preview. Avoid resaving the download in a spreadsheet editor, which can change cell values.
+
+For a spreadsheet from another source, use exactly these five columns, in this order. The working example is [properties.csv](https://github.com/just-every/run-cabin/blob/main/fixtures/properties.csv):
 
 ```csv
 external_id,name,owner_name,owner_email,commission_bps

@@ -55,7 +55,7 @@ export function workItems(data:TaxData,operational:Data,propertyId?:string,perio
    if(!['active','not-required'].includes(j.registrationStatus))issues.push(`${home.name}: ${j.name} registration is ${j.registrationStatus}.`)
    const finalDate=period?new Date(Date.parse(period.end+'T00:00:00Z')-86400000).toISOString().slice(0,10):new Date().toISOString().slice(0,10)
    if(j.registrationUntil&&j.registrationUntil<finalDate)issues.push(`${home.name}: ${j.name} registration evidence expires before this review period ends.`)
-   if(!j.recipient||!j.partner)issues.push(`${home.name}: ${j.name} needs an accountant or approved filing partner recipient.`)
+   if(!j.partner)issues.push(`${home.name}: ${j.name} needs a filing authority, accountant or approved filing partner.`)
   }
  }
  return [...new Set(issues)]

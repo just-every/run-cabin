@@ -10,9 +10,10 @@ const categories: Record<string, string[]> = {
   properties: ['calendar', 'reservations', 'operations', 'finance', 'inbox', 'identity', 'access', 'reports', 'owners'],
   propertyProfiles: ['calendar', 'reservations', 'operations', 'access'],
   bookings: ['calendar', 'reservations', 'operations', 'inbox', 'finance', 'reports'],
+  hostReviewPolicies: ['reservations'], hostReviews: ['reservations'],
   inquiries: ['reservations', 'inbox'], feeds: ['calendar'], calendarDrafts: ['calendar'], requests: ['reservations'], staffQuotes: ['reservations'],
   homeSettings: ['operations', 'access'], turnovers: ['operations'], tasks: ['operations'],
-  readinessPlans: ['operations'], readinessRecords: ['operations'], recoveries: ['operations'],
+  readinessPlans: ['operations'], readinessRecords: ['operations'], lockFailures: ['operations'], lockRepairAssignees: ['operations'], recoveries: ['operations'],
   recoveryPolicies: ['operations'], messages: ['inbox'], threadCases: ['inbox'], scheduled: ['inbox'],
   statements: ['finance'], statementSchedules: ['finance'], financialAllocations: ['finance'],
   sharedCosts: ['finance'], workExpenses: ['finance'], managementTerms: ['finance', 'owners'],
@@ -74,7 +75,7 @@ export function projectState<T>(state: T, actor: Actor): T {
   const redact=sensitiveTextRedactor(access?[]:secrets)
   const secretField = /sealed|secret|password|credential|storageState|token|bankAccount|banking|routingNumber|taxId|ssn|idImage/i
   const pii = new Set(['guestName', 'guestEmail', 'guestPhone', 'email', 'phone', 'identities', 'facts', 'consents', 'signature', 'guest', 'recipient', 'reservationTerms'])
-  const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close'])
+  const money = new Set(['managementTerms', 'ownerTerms', 'ownerAllocations', 'allocation', 'reservationBalance', 'price', 'quote', 'invoice', 'deposit', 'refunds', 'taxFilings', 'close', 'ratePlanner'])
   const clean = (value: any, inherited: string[] = []): any => {
     if (typeof value === 'string') return redact(value)
     if (Array.isArray(value)) return value.map(item => clean(item, inherited)).filter(item => item !== undefined)

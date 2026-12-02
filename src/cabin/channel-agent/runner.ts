@@ -6,6 +6,7 @@ import { assertLive,mutate } from '../storage'
 import { seal,unseal } from '../seal'
 import { held, overlaps } from '../inventory'
 import { rows,save } from './store'
+import { recordClosureReceipt,retryClosureConflict } from './closures'
 import { PROFILE,ACTION,KEY,EVIDENCE,type Profile,type Action,type RunnerKey } from './types'
 const domains:Record<string,string>={airbnb:'airbnb.com',vrbo:'vrbo.com','booking.com':'booking.com'}
 const domainAllowed=(host:string,ch:string)=>host===domains[ch]||host.endsWith('.'+domains[ch])
@@ -32,6 +33,7 @@ async function screenshot(env:Bindings,c:Context,id:string,side:string,value:unk
 /** Dedicated runner credentials may only lease authorized jobs and return their results. */
 export async function runnerOperation(env:Bindings,request:Request,p:Record<string,unknown>){
  const actor=await identity(env,request)
+ const receivedAt=new Date().toISOString()
  if(p.op==='authorize'){
   const action=(await rows<Action>(env.DB,ACTION)).find(a=>a.id===p.id),profile=(await rows<Profile>(env.DB,PROFILE)).find(r=>r.id===action?.profileId)
   need(action&&profile&&action.status==='running'&&action.lease===p.lease&&action.leaseUntil!>new Date().toISOString(),'Browser action lease expired',409)
@@ -54,7 +56,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
    catch(error) {readError=true;discardReadEvidence=!!(error as {discardChannelEvidence?:boolean})?.discardChannelEvidence}
   }
  }
- return mutate(env.DB,actor,'channelAgent.runner',async c=>{
+ const update=()=>mutate(env.DB,actor,'channelAgent.runner',async c=>{
   const actions=await rows<Action>(env.DB,ACTION),profiles=await rows<Profile>(env.DB,PROFILE)
   if(p.op==='claim'){
    for(const a of actions.filter(a=>a.status==='running'&&a.leaseUntil!<c.now)){
@@ -110,7 +112,8 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
     profile.status='needs_you';profile.challenge=['signin','2fa','captcha','bot','terms'].includes(String(p.challenge))?p.challenge as Profile['challenge']:'uncertain'
    }
   }
-  a.status=outcome;a.completedAt=c.now;a.performedBy=actor.email||actor.id;delete a.lease;delete a.leaseUntil
+  a.status=outcome;a.completedAt=a.kind==='close'&&outcome==='succeeded'?receivedAt:c.now;a.performedBy=actor.email||actor.id;delete a.lease;delete a.leaseUntil
+  await recordClosureReceipt(c,a)
   // Only failures reported before any mutation are retryable. Uncertain writes always need the host.
   if(outcome==='failed'&&a.kind!=='connect'&&!isRead&&a.attempts<3){a.status='queued';a.nextAt=new Date(Date.now()+30000*4**(a.attempts-1)).toISOString()}
   profile.updatedAt=c.now;save(c,PROFILE,profile);save(c,ACTION,a)
@@ -119,6 +122,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
   }
   return {id:a.id,status:a.status}
  })
+ return p.op==='complete'&&p.outcome==='succeeded'&&p.result==='closed'?retryClosureConflict(update):update()
 }
 export async function evidence(env:Bindings,actor:Actor,id:string,side:string){
  need(actor.role==='owner'&&!actor.isAgent,'Only the owner can read channel evidence',403);await assertLive(env.DB,actor)

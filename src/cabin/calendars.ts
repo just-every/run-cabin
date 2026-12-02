@@ -2,7 +2,13 @@ import { type Context, type Booking, type CalendarDraft, type CalendarEvent, typ
 import { sharesCapacity } from './capacity'
 import { parseCalendar } from './calendar-file'
 import { channel as channelOf } from './inventory'
-export async function calendarBaseline(c: Context, propertyId: string) { return sha(JSON.stringify({capacity:c.data.propertyProfiles.map(p=>[p.propertyId,p.inventoryUnits]),bookings:c.data.bookings.filter(b => sharesCapacity(c.data,b.propertyId,propertyId)).sort((a,b) => a.id.localeCompare(b.id))})) }
+export async function calendarBaseline(c: Context, propertyId: string) {
+ const capacity=c.data.propertyProfiles.map(p=>[p.propertyId,p.inventoryUnits])
+ // A departure confirmation does not change the reservation or its inventory.
+ const bookings=c.data.bookings.filter(b=>sharesCapacity(c.data,b.propertyId,propertyId))
+  .sort((a,b)=>a.id.localeCompare(b.id)).map(({guestCheckout,...booking})=>booking)
+ return sha(JSON.stringify({capacity,bookings}))
+}
 function clashes(bookings: { id: string; propertyId: string; start: string; end: string }[], data: Context['data']): Clash[] {
  const found: Clash[] = []
  for (let i=0;i<bookings.length;i++) for (let j=i+1;j<bookings.length;j++) {

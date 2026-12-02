@@ -6,7 +6,7 @@
 
 Homepage rows 5 and 31 require eligible USD payout evidence; 12, 15, 16, 42 and 46 require OTA partner accounts; 17 requires channel messaging, US A2P and WhatsApp access; 26 requires live locks and channel recovery; 33 is proved by the 26 October QBO sandbox journey; 35 requires an authorized filing partner; and 14 requires pricing-provider access. None changed status. The expanded brief therefore selected CONTRACT clauses beyond those rows.
 
-These are all remaining target/push-further clauses: **27 partial and 25 missing** (including the 19 October SYNC-011 launch route). A dependency can be unfinished product work, permissioned source evidence, another clause, or an outside account. This table does not imply that every remaining task requires an account. The round selected partial clauses; missing clauses remain separate product work.
+The table tracks **29 partial and 25 missing** target or push-further clauses, including the 19 October SYNC-011 launch route. Dependencies include unfinished product work, permissioned source evidence, other clauses and outside accounts.
 
 | Clause | Status | Remaining dependency |
 | --- | --- | --- |
@@ -46,14 +46,14 @@ These are all remaining target/push-further clauses: **27 partial and 25 missing
 | FIN-006 | partial | Native source-backed trust-bank model and reconciliation exist. Actual distributions and returned ACH need selected licensed US partner approval, authorized funded trust accounts, verified payees and execution authority; the owner-only unexecuted planning boundary awaits ct. |
 | FIN-007 | done | Closed 26 October: native authorized QBO month, refund, expense, exact totals, repeat and external-edit handling proved by `tests/qbo-sandbox.mjs` and `evidence/fin-007-qbo-sandbox-2026-10-26.json`. |
 | FIN-008 | partial | Authorized statutory filing/remittance partner; nonmonthly periods, taxable-base differences and jurisdiction/rate lookup. |
-| FIN-009 | missing | Authorized US tax-reporting partner/account, taxpayer identity custody, filing/correction acceptance. |
+| FIN-009 | partial | Authorized US tax-reporting partner/account, taxpayer identity custody, filing/correction acceptance and recipient delivery. |
 | REPORT-001 | missing | Source-linked operational/revenue/owner report implementation, complete exports and scale proof. |
 | REPORT-002 | missing | Saved report definitions, authorized recipients, durable schedules and received delivery. |
 | API-001 | partial | Scoped app grants, documented booking/finance API, signed event webhooks and Zapier integration. |
 | MIGRATE-002 | partial | Permissioned Guesty API/export corpus with full history and live channel/account reconnection. |
 | MIGRATE-003 | partial | Permissioned Hostaway API/export corpus with threads, operations, settlements and live reconnection. |
 | MIGRATE-004 | partial | Permissioned OwnerRez history/agreements/payment corpus and reauthorized collection/channel accounts. |
-| MIGRATE-005 | missing | Permissioned Lodgify corpus, adapter, retained documents/media and website/domain cutover. |
+| MIGRATE-005 | partial | Permissioned Lodgify corpus, property content and media, rates, messages, agreements, payment and refund history, tasks, website and domain cutover, and guest booking-link continuity. |
 | MIGRATE-006 | missing | Permissioned Hospitable/Breezeway corpora/accounts and migration/reconnection adapters. |
 | MIGRATE-007 | partial | Full source history and live parallel cutover/rollback using approved existing OTA listing accounts. |
 | MOBILE-001 | missing | Native iOS/Android clients, device/offline/push implementation and distribution authority. |
@@ -61,7 +61,7 @@ These are all remaining target/push-further clauses: **27 partial and 25 missing
 | RUNTIME-001 | partial | Remaining provider job implementations/accounts plus interrupted external acceptance and clean macOS/Linux lifecycle proof. |
 | AGENT-001 | partial | Automatic relocation/rescheduling, collision/recurrence handling and real channel/lock readiness evidence. |
 | AGENT-002 | partial | Source-seeking reconciliation worker, actual bank/settlement evidence and approved distribution through FIN-006. |
-| AGENT-004 | missing | Occupancy optimization with rate, inventory, capacity and owner-contribution constraints; live publication depends on channel/pricing accounts. |
+| AGENT-004 | partial | Booking-pace and external pricing feeds, approved live channel rate publication, and reconciliation of a purchased recommendation against its owner-net forecast. |
 | AGENT-005 | missing | Source-linked portfolio question and approved follow-up implementation, with complete reports/data scope. |
 | BOUNDARY-001 | missing | Named approved OTA, payments/banking, tax, protection and telecom partners plus end-to-end acknowledged product delivery. |
 | SITE-002 | partial | Demo host availability, isolated visitor journey and scheduled erasure proof. Owned exclusively by the dm lane; excluded from this round. |

@@ -3,6 +3,7 @@ import type { Bindings } from '../../auth.server'
 import { need,text,newId,sha,type Actor } from '../model'
 import { held,channel,overlaps } from '../inventory'
 import { mutate } from '../storage'
+import { setDirectStopSell } from '../direct/stop-sell'
 import { rows,save } from './store'
 import { PROFILE,ACTION,KEY,type Profile,type Action,type RunnerKey } from './types'
 export function host(actor:Actor){need(actor.role==='owner'&&!actor.isAgent,'Only the installation owner can control channel profiles',403)}
@@ -14,6 +15,7 @@ export function listingUrl(value:unknown,ch:string){
 }
 export async function channelAgentCommand(env:Bindings,actor:Actor,name:string,p:Record<string,unknown>){
  host(actor)
+ if(name==='channelAgent.stopSell')return mutate(env.DB,actor,name,c=>setDirectStopSell(c,p))
  if(name==='channelAgent.runner.create'){
   const token=crypto.randomUUID()+crypto.randomUUID(),hash=await sha(token)
   await mutate(env.DB,actor,name,c=>{

@@ -1,7 +1,7 @@
 import { erase } from './privacy-flow.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {run} from './harness.mjs'
+import {harness, run} from './harness.mjs'
 
 const header='external_id,name,owner_name,owner_email,commission_bps'
 const row=(id,name=id)=>`${id},${name},Morgan Lee,MORGAN@stay.example,1500`
@@ -78,3 +78,35 @@ test('MIGRATE-001: collision, malformed source and authority guards refuse publi
  assert.equal((await h.send('/api/cabin/command',{name:'import.undo',input:{id:a.id}},'',{authorization:`Bearer ${key.token}`})).status,401)
  assert.equal((await h.state()).properties.length,1)
 }))
+
+test('a Cabin download moves the exact property fields through review, approval and undo', async () => {
+ const source = await harness({ editionExample: 'examples/atlas-robotics' })
+ let property, csv
+ try {
+  property = await source.cmd('property.save', {
+   name: "'East, Flat", ownerName: '+Field Operations', ownerEmail: 'field@atlas.example',
+   commissionBps: 1234, registerReference: '=US-MW-042',
+  })
+  const result = await source.send('/api/cabin/properties.csv', undefined, source.owner)
+  assert.equal(result.status, 200)
+  csv = result.text
+  assert.match(csv, /"''East, Flat","'\+Field Operations","field@atlas.example","12.34","'=US-MW-042"/)
+ } finally {
+  await source.close()
+ }
+ await run(async target => {
+  const page = await form(target, 'import.preview', {csv})
+  assert.match(page, /Register reference/)
+  assert.match(page, /=US-MW-042/)
+  const [review] = (await target.state()).importJobs
+  assert.deepEqual(review.properties, [property])
+  const approved = await target.cmd('import.approve', {id:review.id, fingerprint:review.fingerprint})
+  assert.equal(approved.job.state, 'completed')
+  const {registerReference, ...ordinary} = property
+  assert.deepEqual((await target.state()).properties, [ordinary])
+  assert.equal((await target.db.prepare('SELECT register_reference FROM cb_properties WHERE id=?').bind(property.id).first()).register_reference, registerReference)
+  const undone = await target.cmd('import.undo', {id:review.id})
+  assert.equal(undone.job.state, 'undone')
+  assert.deepEqual((await target.state()).properties, [])
+ })
+})

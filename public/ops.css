@@ -24,7 +24,7 @@
 .cabin .address a{font-weight:500}
 .cabin nav.days{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-6px 0 20px}
 .cabin nav.days a{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--rer-surface);color:var(--ink-2);text-decoration:none;font-size:13px;font-weight:500;text-transform:capitalize}
-.cabin nav.days a[aria-current]{background:var(--pine);border-color:var(--pine);color:#fff}
+.cabin nav.days a[aria-current]{background:var(--cabin-accent);border-color:var(--pine);color:var(--cabin-accent-text)}
 .rer-themed .cabin nav.days .pick-day{display:flex;align-items:center;gap:8px;margin:0 0 0 6px}
 .rer-themed .cabin nav.days .pick-day label{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}
 .rer-themed .cabin nav.days .pick-day input{min-height:34px;padding:4px 8px;width:auto}.rer-themed .cabin nav.days .pick-day button{min-height:34px;padding:0 14px}

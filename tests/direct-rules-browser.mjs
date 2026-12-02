@@ -19,6 +19,22 @@ export async function directRulesBrowser(h){
    await rate.getByLabel('Rate start',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:join(evidence,`rates-${width}.png`)})
    // The shell uses text-labelled controls; inspect any icon-only control here.
    const icons=page.locator('button,a').filter({has:page.locator('svg')});for(const control of await icons.all()){const label=await control.getAttribute('aria-label');if(!(await control.innerText()).trim()&&label){await control.focus();assert.equal(await control.evaluate(el=>getComputedStyle(el,'::after').opacity),'1')}}
+   const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+   for(const [group,allowed] of [['Allowed check-in days',['Tuesday','Thursday']],['Allowed checkout days',['Friday','Saturday']]]){
+    const fields=page.getByRole('group',{name:group,exact:true})
+    for(const day of weekdays)await fields.getByRole('checkbox',{name:day,exact:true}).setChecked(allowed.includes(day))
+   }
+   await page.getByRole('button',{name:'Save booking settings',exact:true}).click()
+   await page.getByText('Saved pricing and booking rules',{exact:true}).click()
+   await expect(page.getByText('Allowed check-in days: Tuesday, Thursday',{exact:true})).toBeVisible()
+   await expect(page.getByText('Allowed checkout days: Friday, Saturday',{exact:true})).toBeVisible()
+   await page.goto(h.origin+'/book/pine-ridge');await expect(page.getByText('Check-in is available on Tuesday, Thursday.',{exact:true})).toBeVisible()
+   await page.getByLabel('Arrival',{exact:true}).fill('2030-01-16');await page.getByLabel('Checkout',{exact:true}).fill('2030-01-18');await page.getByRole('button',{name:/Check price and availability/}).click()
+   await expect(page.getByRole('alert')).toContainText('Check-in is unavailable on Wednesday')
+   const home=(await h.accessState()).direct.homes[0]
+   const blockedPayment=await h.send('/book/pine-ridge/checkout',{start:'2030-01-16',end:'2030-01-18',guests:3,homeRevision:home.revision})
+   assert.equal(blockedPayment.status,400,'weekday validation precedes Stripe setup')
+   assert.match(blockedPayment.value.error,/Check-in is unavailable on Wednesday/)
    await page.goto(h.origin+'/book/pine-ridge');await page.getByLabel('Arrival',{exact:true}).fill('2030-01-15');await page.getByLabel('Checkout',{exact:true}).fill('2030-01-18');await page.getByLabel('Guests',{exact:true}).fill('3');await page.getByRole('button',{name:/Check price and availability/}).click()
    await expect(page.getByRole('heading',{name:'Review your stay',exact:true})).toBeVisible();await expect(page.getByText('$819.50',{exact:true})).toBeVisible();await expect(page.getByText('3 nights at dated rates',{exact:true})).toBeVisible();await expect(page.locator('.price > div').nth(2)).toContainText('$250.00')
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'guest breakdown fits the viewport');await page.screenshot({path:join(evidence,`quote-${width}.png`),fullPage:true})

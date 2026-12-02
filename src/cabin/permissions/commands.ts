@@ -16,6 +16,7 @@ export async function commandScope(db:D1Database,actor:Actor,name:string,input:R
   let row=byId.get(id)
   if(!row){const stored=await db.prepare('SELECT data FROM cb_records WHERE id=?').bind(id).first<{data:string}>();if(stored)row=JSON.parse(stored.data)}
   if(!row){const stored=await db.prepare('SELECT property_id AS propertyId FROM cb_direct_stays WHERE id=? UNION ALL SELECT property_id FROM cb_owner_expenses WHERE id=? UNION ALL SELECT property_id FROM cb_owner_stay_requests WHERE id=? LIMIT 1').bind(id,id,id).first<any>();if(stored)row=stored}
+  if(!row&&(name.startsWith('tax.report.')||name==='tax.evidence.record'))row=await db.prepare('SELECT property_id AS propertyId FROM cb_tax_reports WHERE id=?').bind(id).first<{propertyId:string}>()
   if(row?.propertyId)properties.add(row.propertyId)
   else if(row?.bookingId&&byId.get(row.bookingId)?.propertyId)properties.add(byId.get(row.bookingId).propertyId)
   else unresolved.push(id)

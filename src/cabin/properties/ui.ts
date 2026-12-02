@@ -11,8 +11,9 @@ export function propertyEditor(s: any, p: any): string {
  const profile = s.propertyProfiles.find((r: any) => r.propertyId === p.id), home = homeSettings(s, p.id)
  const currentPhotos = profile?.photos ?? [], listingIds = profile?.listingIds
  const body = hidden('propertyId', p.id) + hidden('revision', profile?.revision ?? '') + hidden('homeRevision', home.revision)
-  + '<p class="muted">Each listing has its own calendar. Assign the physical rooms it consumes; a whole home consumes every room selected. Leave empty for an independent unit. Interchangeable rooms require an explicit assignment before booking.</p>'
+  + '<p class="muted">A whole-home booking holds every room selected. Leave the rooms unselected for an independent unit.</p>'
   + '<fieldset><legend>Physical rooms used by this listing</legend>' + s.properties.map((unit: any) => `<label class="check"><input type="checkbox" name="inventoryUnits" value="${h(unit.id)}" ${(profile?.inventoryUnits ?? []).includes(unit.id) ? 'checked' : ''}> ${h(unit.name)}</label>`).join('') + hidden('inventoryUnits', '') + '</fieldset>'
+  + choose('roomPool', 'Let staff book any one of these rooms', [['false', 'No'], ['true', 'Yes, assign a free room automatically']], profile?.roomPool ? 'true' : 'false', '', 'required')
   + input('buildingName', 'Building name (optional)', profile?.buildingName ?? '', 'maxlength="160"')
   + input('unitName', 'Unit name or number (optional)', profile?.unitName ?? '', 'maxlength="160"')
   + input('address', 'Property address', home.address, 'required maxlength="300" autocomplete="street-address"')

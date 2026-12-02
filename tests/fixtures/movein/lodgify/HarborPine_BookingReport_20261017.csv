@@ -1,0 +1,18 @@
+Id,Type,Source,SourceText,Name,DateArrival,DateDeparture,Nights,HouseName,House_Id,DateCreated,TotalAmount,AmountToPay,Currency,PromotionCode,Status,Email,Phone,CountryName,IPCreated,IPCountry
+0714201,Booking,Manual,,Isabel Vega,08/10/2026,10/10/2026,2,"Cabaña Brisa, East",681426,16/09/2026 13:40,380.00,0.00,USD,,Booked,isabel@example.com,+1 202 555 0121,United States,192.0.2.1,US
+0714202,Booking,Manual,Airbnb,"Ana, ""Naná"" Gómez",17/10/2026,20/10/2026,3,"Cabaña Brisa, East",681426,21/09/2026 11:04,612.35,0.00,USD,,Booked,ana@example.com,+1 202 555 0122,United States,192.0.2.2,US
+0714203,Booking,Website,,Zoë Tremblay,02/11/2026,05/11/2026,3,"Cabaña Brisa, East",681426,22/09/2026 08:20,625.00,200.00,USD,FALL,Booked,zoe@example.com,,Canada,192.0.2.3,CA
+0714204,Booking,Manual,Vrbo,Elliot Wright,12/11/2026,14/11/2026,2,"Cabaña Brisa, East",681426,23/09/2026 09:45,410.00,0.00,USD,,Booked,,,United States,,
+0714205,Booking,Manual,Booking.com,Chloé Roy,18/10/2026,21/10/2026,3,River Glass Loft,681427,24/09/2026 12:37,578.40,0.00,USD,,Booked,chloe@example.com,,Canada,,
+0714206,Booking,Manual,,Dev Patel,01/11/2026,03/11/2026,2,River Glass Loft,681427,24/09/2026 17:06,399.00,0.00,USD,,Booked,dev@example.com,+1 202 555 0126,United States,192.0.2.6,US
+0714207,Booking,Airbnb,Airbnb,Hana Kim,07/11/2026,09/11/2026,2,River Glass Loft,681427,25/09/2026 12:15,389.00,0.00,USD,,Booked,,,Canada,,
+0714208,Booking,Manual,,Béatrice Léon,10/11/2026,11/11/2026,1,River Glass Loft,681427,25/09/2026 17:35,240.00,0.00,USD,,Booked,bea@example.com,+1 202 555 0128,United States,192.0.2.8,US
+0714209,Booking,Vrbo,Vrbo,Matteo Rossi,27/11/2026,01/12/2026,4,"Cabaña Brisa, East",681426,27/09/2026 11:18,844.10,0.00,USD,,Booked,matteo@example.com,,Italy,,
+0714210,Booking,Website,,Jamie Ellis,04/12/2026,06/12/2026,2,River Glass Loft,681427,30/09/2026 16:26,422.00,0.00,USD,,Booked,jamie@example.com,,United States,192.0.2.10,US
+0714211,Booking,Manual,,Jo Mills,12/12/2026,14/12/2026,2,River Glass Loft,681427,01/10/2026 17:10,428.00,428.00,USD,,Tentative,jo@example.com,,United States,,
+0714212,Booking,Website,,Lúcia Cruz,12/12/2026,14/12/2026,2,"Cabaña Brisa, East",681426,02/10/2026 12:44,480.00,0.00,USD,,Declined,lucia@example.com,,United States,192.0.2.12,US
+0714213,Booking,Manual,,Lou Banks,04/23/2027,26/04/2027,3,River Glass Loft,681427,02/10/2026 18:03,590.00,0.00,USD,,Booked,lou@example.com,,United States,,
+0714214,Booking,Manual,,Nora Mills,14/12/2026,16/12/2026,2,River Glass Loft,,03/10/2026 10:32,410.00,0.00,USD,,Booked,nora@example.com,,United States,,
+0714202,Booking,Manual,Airbnb,"Ana, ""Naná"" Gómez",17/10/2026,20/10/2026,3,"Cabaña Brisa, East",681426,21/09/2026 11:04,612.35,0.00,USD,,Booked,ana@example.com,+1 202 555 0122,United States,192.0.2.2,US
+0714215,Booking,Manual,Expedia,Maya Chen,16/12/2026,18/12/2026,2,River Glass Loft,681427,04/10/2026 11:15,460.00,0.00,USD,,Booked,maya@example.com,,United States,,
+0714216,Inquiry,Website,,Cory Miller,18/12/2026,20/12/2026,2,River Glass Loft,681427,05/10/2026 20:16,0.00,0.00,USD,,Open,cory@example.com,,United States,,

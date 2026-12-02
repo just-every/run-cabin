@@ -18,6 +18,7 @@
         { "slug": "statements", "title": "Owner statements", "file": "statements.md", "summary": "Import channel payout CSVs, match stays, review management fees and owner payout, approve and deliver frozen statements, and export to Pantry or QuickBooks." },
         { "slug": "financial-exceptions", "title": "Financial exception cases", "file": "financial-exceptions.md", "summary": "Investigate split settlements, missing fees and refunds, review source-linked corrections and keep unresolved owner distributions visible." },
         { "slug": "portfolio-questions", "title": "Portfolio questions", "file": "portfolio-questions.md", "summary": "Ask scoped questions about owner net, arrivals, reservations and saved conversations, follow their sources and approve assigned investigations." },
+        { "slug": "reservation-api", "title": "Reservation API", "file": "reservation-api.md", "summary": "Create and read manual reservations through a versioned API with revocable credentials for individual homes." },
         { "slug": "agent-access", "title": "Agent access", "file": "agent-access.md", "summary": "Give the agent you already use a token to prepare calendar reviews, turnovers and statements for a person to approve." },
         { "slug": "company-agent-door", "title": "Company agent access", "file": "company-agent-door.md", "summary": "Use company policy for visible rental records and owner-sponsored drafts, with the current authority and provider limits." }
       ]
@@ -25,7 +26,7 @@
     {
       "title": "Keep your data",
       "pages": [
-        { "slug": "move-in", "title": "Move in your homes", "file": "move-in.md", "summary": "Upload Guesty, Hostaway or OwnerRez exports, review records and refusals, reconcile totals and sign off or undo." },
+        { "slug": "move-in", "title": "Move in your homes", "file": "move-in.md", "summary": "Upload provider exports, review records and refusals, reconcile totals and sign off or undo." },
         { "slug": "move-in-formats", "title": "Provider export formats", "file": "move-in-formats.md", "summary": "Documented provider CSV columns, missing export data and the supplementary cutover file." },
         { "slug": "backup", "title": "Back up, restore and erase", "file": "backup.md", "summary": "Export the whole installation to one archive, restore it into a fresh copy, and erase a home for good." },
         { "slug": "erasure", "title": "Erasure and retention", "file": "erasure.md", "summary": "Review and erase personal data, inspect legal holds and receipts, and prevent erased contacts being reused." },

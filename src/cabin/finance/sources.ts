@@ -118,7 +118,7 @@ export function parsePayoutCsv(source: SourceLine['source'], csv: string, eviden
   const externalId = `${source}:${JSON.stringify(transactionId ? ['transaction', transactionId] : ['reservation', reference, type, date, payoutId])}`
   if (seen.has(externalId)) row.error('duplicate or indistinguishable payment. Include provider transaction IDs or payout IDs to distinguish equal split payments.')
   seen.add(externalId)
-  lines.push({ source, externalId, payoutId, reference, ...stayDates(row), guestName: row.text(['Guest', 'Guest name', 'Traveler name']), date, ...amounts, currency: 'USD' })
+  lines.push({ source, externalId, payoutId, reference, ...stayDates(row), guestName: row.text(['Guest', 'Guest name', 'Traveler name']), date, ...amounts, currency: 'USD', ...(transactionId ? { transactionId } : {}) })
  }
  need(lines.length > 0, 'The CSV contains no supported reservation payments or refunds.')
  return lines

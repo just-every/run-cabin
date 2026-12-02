@@ -18,7 +18,23 @@ import { startVerification,reconcileVerification } from '../verification/provide
 import { reconcileRefunds } from './refunds'
 import { paymentLedger,depositLedger } from './settlement-ledger'
 import { depositReceipt } from './settlement-receipts'
+import { demoPaymentReceipt } from './demo-payment'
 const update=async(env:Bindings,id:string,action:string,change:(s:DirectStay)=>void,actor=DIRECT_SYSTEM)=>mutate(env.DB,actor,action,async c=>{const s=await stay(env.DB,id);change(s);saveStay(c,s);return s})
+type PaymentReceipt={id:string;customerId?:string;paymentMethod?:string}
+async function recordPayment(env:Bindings,id:string,receipt:(s:DirectStay,now:string)=>PaymentReceipt){
+ const result=await mutate(env.DB,DIRECT_SYSTEM,'direct.paid',async c=>{
+  const row=await stay(c.db,id),payment=receipt(row,c.now)
+  if(row.paymentId)return {row,recorded:false}
+  need(row.phase==='held'&&!row.restored,'This stay is no longer awaiting payment',409)
+  row.paymentId=payment.id;row.customerId=payment.customerId;row.paymentMethod=payment.paymentMethod
+  row.phase='paid';delete row.error;saveStay(c,row);return {row,recorded:true}
+ },result=>result.recorded)
+ return result.row
+}
+export async function confirmDemoPayment(env:Bindings,id:string){
+ await recordPayment(env,id,(row,now)=>demoPaymentReceipt(env,row,now))
+ return refresh(env,id)
+}
 export async function refresh(env:Bindings,id:string,actor:AuditActor=DIRECT_SYSTEM) {
  let s=await stay(env.DB,id)
  if(s.restored||s.phase==='expired')return s
@@ -32,7 +48,7 @@ export async function refresh(env:Bindings,id:string,actor:AuditActor=DIRECT_SYS
   const session=await readCheckout(paymentEnv(env,s),s.checkoutId)
   if(session.payment_status==='paid'){
    const pi=session.payment_intent;need(pi&&typeof pi==='object'&&pi.status==='succeeded'&&pi.amount_received===s.quote.totalCents&&pi.currency==='usd'&&session.metadata?.stayId===s.id,'Stripe payment does not match this stay',409)
-   s=await mutate(env.DB,DIRECT_SYSTEM,'direct.paid',async c=>{const row=await stay(env.DB,id);if(row.paymentId)return row;row.paymentId=pi.id;row.customerId=typeof session.customer==='string'?session.customer:session.customer?.id;row.paymentMethod=typeof pi.payment_method==='string'?pi.payment_method:pi.payment_method?.id;row.phase='paid';delete row.error;saveStay(c,row);return row})
+   s=await recordPayment(env,id,()=>({id:pi.id,customerId:typeof session.customer==='string'?session.customer:session.customer?.id,paymentMethod:typeof pi.payment_method==='string'?pi.payment_method:pi.payment_method?.id}))
   }else if(session.status==='expired')return expire(env,id)
  }
  if(!s.paymentId){if(!s.checkoutId&&Date.now()>Date.parse(s.holdUntil))return expire(env,id);return s}

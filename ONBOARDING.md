@@ -1,26 +1,14 @@
-# Foundation setup adapter
+# Cabin setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+For product move-in, sign in as the owner and open **Move in** at
+`/app/import`. Review a supported export and approve the exact import plan.
+Use [Move in](docs/move-in.md) for formats and undo. Installation backups use
+`rer import`, as described in [Run it locally](RUN-LOCALLY.md).
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-cabin`. Use `dev` in place of
+`setup` to also start the app. Without Node, use
+`curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-cabin`.
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
@@ -29,7 +17,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Cabin owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -39,12 +27,16 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
-Keep setup defaults factual and do not infer owner identity or credentials.
+For installed app wording and business rules, see
+[Adapt Cabin](docs/adapting.md).
+
+The manifest declares application branding, the first owner, managed secrets
+and optional mail and identity-provider settings. Local setup accepts the
+owner-email flag and keeps mail suppressed. The installer answer for mail is
+`later`. The local runtime binding is `development`. The adapter
+defaults let an interrupted setup resume before saved installer answers exist.
+The branding hook writes the name and colour before the build. See
+[Adapting Cabin](docs/adapting.md) for the installed surfaces and workflow settings.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,
@@ -73,8 +65,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The declared portability policy verifies backups and restores them
+atomically into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.

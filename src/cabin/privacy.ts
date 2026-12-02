@@ -48,6 +48,11 @@ export async function privacyCommand(c:Context,p:Record<string,unknown>,name='pr
   const bookingIds=new Set(c.data.bookings.filter(b=>b.propertyId===id).map(b=>b.id));eraseProfiles(c,new Set(c.data.guests.filter(g=>bookingIds.has(g.bookingId)).map(g=>g.id)))
   for(const g of c.data.guests){g.facts=g.facts.filter(f=>!f.propertyIds.includes(id));g.consents=g.consents.filter(v=>v.propertyId!==id)}
   const ids=[] as string[];for(const kind of kinds)for(const row of c.data[kind])if('propertyId' in row&&row.propertyId===id)ids.push(row.id)
+  const listingRecords=(await c.db.prepare(`SELECT id FROM cb_records WHERE kind='listingReviews' AND json_extract(data,'$.propertyId')=?
+   UNION SELECT entity_id AS id FROM cb_events WHERE entity_kind='listingReviews' AND property_id=? AND entity_id IS NOT NULL`).bind(id,id).all<{id:string}>()).results
+  const listingIds=listingRecords.map(row=>row.id)
+  ids.push(...listingIds)
+  c.queries.push(query("DELETE FROM cb_approvals WHERE kind='listing' AND record_id IN (SELECT value FROM json_each(?))",JSON.stringify(listingIds)))
   for(const bookingId of bookingIds)c.queries.push(query('DELETE FROM cb_guest_challenges WHERE booking_id=?',bookingId),query('DELETE FROM cb_guest_sessions WHERE booking_id=?',bookingId),query('DELETE FROM cb_guest_limits WHERE booking_id=?',bookingId))
   c.queries.push(query('DELETE FROM cb_guest_guide_files WHERE property_id=?',id),query('DELETE FROM cb_qbo_catalog'))
   await eraseVerification(c,bookingIds)

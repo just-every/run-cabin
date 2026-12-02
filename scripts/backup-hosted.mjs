@@ -16,6 +16,7 @@ import { openDump } from './backup/sql.mjs'
 import { migrationSeeds, restorePlan } from './backup/restore.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const workpaperExclusions = 'Hosted backups omit 1099 contractor payments, reviews and frozen accountant CSVs.'
 const usage = `Usage, from the Cabin folder:
   rer run backup:hosted -- [--environment NAME] [--env-file .env.cabin] [--output exports/FILE.sql]
   rer run backup:hosted -- --restore exports/FILE.sql --environment NEW --env-file .env.cabin --yes`
@@ -97,6 +98,7 @@ async function main() {
       // guards, row replacement and the restored fence; no raw dump is uploaded.
       wrangler(env, ['d1', 'execute', db.name, '--remote', '--yes', '--file', file])
       console.log(`Restored ${o.restore} into ${db.name}. Sign in again, review restored history and reconnect providers before creating new work. Old charges, messages and access are never replayed.`)
+      console.log(workpaperExclusions)
     } else {
       const output = resolve(root, o.output ?? join('exports', `${db.name}-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`))
       if (existsSync(output)) throw Error(`${output} already exists. Name a new file with --output.`)
@@ -107,6 +109,7 @@ async function main() {
       const backup = await sanitizeDump(readFileSync(raw, 'utf8'))
       writeFileSync(output, backup.text, { mode: 0o600, flag: 'wx' })
       console.log(`Saved ${backup.rows} rows to ${output} (${statSync(output).size} bytes), readable only by you (mode 600). Keep it private: it holds guests, owners, bookings and photos.`)
+      console.log(workpaperExclusions)
     }
   } finally {
     for (const db of [archive, target, seeded]) db?.close()

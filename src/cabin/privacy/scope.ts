@@ -1,5 +1,5 @@
 import { guestGroup } from '../guests/resolve'
-import { need, text, type Context } from '../model'
+import { need, text, type Context, type GuestMessage } from '../model'
 export interface ErasureScope { entity:'guest'|'property'|'member'; id:string; revision:string; bookings:Set<string>; properties:Set<string>; values:string[] }
 export async function erasureScope(c:Context,p:Record<string,unknown>):Promise<ErasureScope> {
  const entity=text(p.entity??'property','entity'),id=text(p.id,'record ID')
@@ -22,6 +22,15 @@ export async function erasureScope(c:Context,p:Record<string,unknown>):Promise<E
 }
 function collectOwners(row:any,values:any[]){if(!row||typeof row!=='object')return;for(const [key,value] of Object.entries(row)){if(['ownerName','ownerEmail'].includes(key)&&typeof value==='string')values.push(value);if(key==='owners'&&Array.isArray(value))for(const owner of value)values.push(owner.name,owner.email);else if(value&&typeof value==='object')collectOwners(value,values)}}
 export function inScope(s:ErasureScope,row:any){return s.entity==='property'?row.propertyId===s.id:s.entity==='guest'?s.bookings.has(row.bookingId)||s.bookings.has(row.nextBookingId):[row.actorId,row.preparedBy,row.approvedBy,row.memberId,row.cleanerId,row.assigneeId,row.raisedBy,row.closedBy,row.createdBy,row.recordedBy].includes(s.id)}
+export function scopedMessages(c: Context, s: ErasureScope): GuestMessage[] {
+ if (s.entity === 'property') {
+  // A moved reservation and its historical messages can belong to different homes.
+  return c.data.messages.filter(m => m.propertyId === s.id || m.bookingId && s.bookings.has(m.bookingId))
+ }
+ const guest = s.entity === 'guest' ? c.data.bookings.find(b => b.id === s.id) : undefined
+ const email = guest?.guestEmail?.toLowerCase(), phone = guest?.guestPhone
+ return c.data.messages.filter(m => inScope(s, m) || email && m.email?.toLowerCase() === email || phone && m.phone === phone)
+}
 export function scrub(value:any,values:string[]):any {
  if(typeof value==='string'){if(/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32,128})$/i.test(value))return value;for(const v of values)if(v.length>=3)value=value.replace(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),'[erased]');return value}
  if(Array.isArray(value))return value.map(v=>scrub(v,values))

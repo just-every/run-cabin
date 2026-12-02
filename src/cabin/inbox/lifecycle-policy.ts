@@ -2,6 +2,7 @@ import type { Booking, Context, Data, ScheduleRule } from '../model'
 import { homeSettings } from '../homes'
 import { homeReadiness } from '../readiness'
 import { accessBlocked, agreementOf, currentDocument } from '../agreements/records'
+import { lockFailure } from '../locks/backup'
 import { verificationOf, resolved } from '../verification/records'
 import { paymentBalance } from '../reservations/finance'
 import { consent } from '../guests/resolve'
@@ -23,9 +24,18 @@ export function quietUntil(data: Pick<Data, 'inbox' | 'homeSettings'>, b: Bookin
 export function lifecycleOptout(data: Pick<Data, 'inbox' | 'bookings'>, b: Booking) {
  const decisions=data.inbox.flatMap(i=>i.lifecycle?.optouts??[]).filter(o=>o.bookingId===b.id||data.bookings.some(old=>old.id===o.bookingId&&old.propertyId===b.propertyId&&old.guestEmail&&old.guestEmail===b.guestEmail)).sort((a,b)=>b.at.localeCompare(a.at)); return decisions[0]?.disabled??false
 }
+/** Imported stays need a per-home schedule, and earlier booking events must never replay. */
+export function moveInMessagePaused(data: Pick<Data, 'inbox' | 'homeSettings'>, b: Booking, rule: ScheduleRule) {
+ if (!b.moveInAt) return false
+ if (['confirmation', 'payment', 'signature', 'identity'].includes(rule) || !lifecycleHome(data, b.propertyId).revision) return true
+ const settings = homeSettings(data, b.propertyId)
+ const checkout = instant(`${b.end.slice(0, 10)}T${b.departureTime ?? settings.checkOutTime}`, settings.timeZone)
+ return checkout <= Date.parse(b.moveInAt)
+}
 export function releaseReady(data: Data, b: Booking) {
  const home = data.properties.find(p => p.id === b.propertyId)
- return !accessBlocked(data, b.id) && !!home && homeReadiness(data, home, b.start.slice(0, 10)).state === 'ready'
+ return !accessBlocked(data, b.id) && lockFailure(data, b).task?.status !== 'open' &&
+  !!home && homeReadiness(data, home, b.start.slice(0, 10)).state === 'ready'
 }
 /** All template placeholders use current facts. Access capabilities are absent until every release condition passes. */
 export async function lifecycleContent(c: Pick<Context, 'db' | 'data'>, b: Booking, rule: ScheduleRule, origin: string | null) {

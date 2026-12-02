@@ -15,7 +15,7 @@ export async function taxState(db:D1Database,actor:Actor) {
  if(actor.isAgent||!['owner','manager'].includes(actor.role))return {config:[],sources:[],lines:[],reports:[],deliveries:[],evidence:[],workItems:[]}
  await assertLive(db,actor);const data=await taxData(db)
  const {load}=await import('../storage'),{workItems}=await import('./calculate');const operational=await load(db)
- const {stays}=await import('../direct/store');const paidDirectStays=(await stays(db)).filter(s=>s.paymentId&&s.phase==='confirmed'&&!data.sources.some(source=>source.bookingId===s.bookingId)).map(s=>({id:s.id,propertyId:s.propertyId,bookingId:s.bookingId,start:s.start,end:s.end,paymentMode:s.paymentMode??'recorded',paymentId:s.paymentId}))
+ const {stays}=await import('../direct/store');const paidDirectStays=(await stays(db)).filter(s=>s.paymentId&&!s.demoPayment&&s.phase==='confirmed'&&!data.sources.some(source=>source.bookingId===s.bookingId)).map(s=>({id:s.id,propertyId:s.propertyId,bookingId:s.bookingId,start:s.start,end:s.end,paymentMode:s.paymentMode??'recorded',paymentId:s.paymentId}))
  const state={...data,paidDirectStays,workItems:workItems(data,operational)};await assertLive(db,actor);return state
 }
 export function revision(old:Config|undefined,input:Record<string,unknown>){if(old)need(old.revision===input.revision,'Tax configuration changed. Reload before saving.',409);return newId()}

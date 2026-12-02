@@ -1,4 +1,4 @@
-All private routes use the installation’s native operator session. The installation owner grants manager and cleaner access by email; a native member account alone grants no Cabin access. Every read, command, photo and CSV checks the current operator and grant. Revocation takes effect on the next request; mutation transactions fence authority again before committing.
+The private workspace routes use the installation’s native operator session. The installation owner grants manager and cleaner access by email. Every read, command, photo and CSV checks the current operator and grant. Revocation takes effect on the next request, and mutation transactions check authority again before committing. The separate versioned reservation API uses a bearer credential scoped to one home. [Reservation API guide](/docs/reservation-api)
 
 `GET /api/cabin/state` returns the current state. `POST /api/cabin/command` accepts `{"name":"command.name","input":{}}` and returns `{"result":...}`. Human POSTs require the exact installation `Origin`; cross-site fetches are refused. This Origin check also protects plain HTML forms and multipart uploads from CSRF. Errors return `{"error":"..."}` with HTTP 400, 401, 403, 404 or 409. Domain money is always an integer number of cents.
 
@@ -9,6 +9,8 @@ The equivalent HTML routes are `/app`, `/app/calendar`, `/app/readiness`, `/app/
 | `property.save` | `name, ownerName, ownerEmail, commissionBps`; edits add `id, revision` | Owner. Returns the property and its integer revision. Commission is 0–10,000 basis points. |
 | `member.save` | `name, email, role, active`; edits add `id, revision` | Owner. Role is `manager` or `cleaner`; `active` is an explicit boolean. Returns the grant. |
 | `member.invite` | `id` | Owner. Sends a native invitation for an active grant. Never returns an invitation token. Development mail uses Base’s silent suppression. |
+| `reservationApi.issue` | `memberId, propertyId, label` | Owner. Issues a 30-day bearer credential for an active manager or reservation team member and one explicitly granted home. Returns `{id, token, expiresAt}` once. |
+| `reservationApi.revoke` | `id` | Owner. Revokes the reservation API credential immediately. |
 | `calendar.prepare` | `propertyId, channel, calendar` | Owner, manager or agent. Returns the immutable calendar review described below. |
 | `calendar.approve` | `id, revision` | Owner or manager. Approves exactly the reviewed revision and records the human’s identity and time. |
 | `channel.connect` | `propertyId, channel, url`, optional `intervalMinutes` (15–60, default 15); `channel: "ical"` also requires `name` | Owner or manager. Saves the channel's https iCal link for that home and syncs it at once. Returns `{connection, changes}`. Refused with 409 on RER Managed hosting, which cannot reach channels yet. |

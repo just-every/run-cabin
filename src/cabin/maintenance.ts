@@ -3,6 +3,8 @@ import { workOrderCommand } from './work-orders/commands'
 import { type Context, type Task, need, text, newId, manager, property, exact } from './model'
 import { photoList, storePhotos } from './photos'
 import { homeSettings } from './homes'
+import { canRepairLock, isLockRepair } from './locks/backup'
+import { maintenanceSettings, readTaskCategory } from './customization'
 // Broken things become tasks with photos: a cleaner reports one from their
 // turnover, or a manager adds one by hand. It goes to the home's maintenance
 // person (or whoever the manager picks), who is emailed (dispatch.ts); an open
@@ -35,7 +37,9 @@ export async function taskCommand(c: Context, name: string, p: Record<string, un
   manager(c.actor); const row = c.data.tasks.find(t => t.id === text(p.id, 'task ID')); need(row, 'Task not found', 404); exact(row, p.revision)
   need(!row.work?.accepted,'Accepted work cannot be reassigned. Open a new corrective order.',409);
   need(row.status === 'open', 'This task is closed', 409); row.assigneeId = assignee(c, p.assigneeId); need(row.assigneeId, 'Choose who fixes it')
-  row.blocking = flag(p.blocking)
+  const lockRepair = isLockRepair(c.data,row)
+  if(lockRepair)need(c.data.members.some(m=>m.id===row.assigneeId&&canRepairLock(m,row.propertyId)), 'Choose an active maintenance assignee with access to this home')
+  row.blocking = lockRepair || flag(p.blocking)
   row.revision = newId(); c.entityId = row.id; return row
  }
  if (name === 'task.close') {
@@ -47,8 +51,11 @@ export async function taskCommand(c: Context, name: string, p: Record<string, un
 /** Caller supplies the authorized property/stay; all report content remains untrusted. */
 export async function createMaintenanceTask(c:Context,propertyId:string,turnoverId:string|null,p:Record<string,unknown>,reporter:string,assigned:string|null=null){
  const title=text(p.title,'what is wrong',120),id=newId()
+ const category=readTaskCategory(p.category)
  const row:Task={id,revision:newId(),propertyId,turnoverId,title,note:optional(p.note,'note',1000),blocking:flag(p.blocking),assigneeId:assigned,status:'open',photos:await storePhotos(c,id,photoList(p,0,6),title),raisedBy:c.actor.id,raisedByName:reporter,raisedAt:c.now,closedBy:null,closedAt:null,closeNote:'',closePhotos:[],notified:null}
  row.work=initialWork(c.data,row)
+ if(category)row.work.category=category
+ if(row.blocking&&maintenanceSettings.inspectBlockingByDefault)Object.assign(row.work,{requiresInspection:true,inspectorId:'installation-owner'})
  row.assigneeId??=homeSettings(c,propertyId).maintenanceId
  if(row.assigneeId&&!c.data.members.some(m=>m.id===row.assigneeId&&m.active))row.assigneeId=null
  c.data.tasks.push(row);c.entityId=id;return row

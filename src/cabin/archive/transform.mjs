@@ -1,9 +1,12 @@
+import { publicPriceSource } from '../pricing/source.ts'
+
 // Portable business history has no live installation or guest capabilities.
 const pause = 'Restored history: review and reconnect before creating new work. Old effects are never replayed.'
-const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
+const privateLink = /https?:\/\/[^\s<>"']*\/(?:stay\/|stay-feedback\/|offers\/|ical\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/g
 function text(value) {
  return value.replace(privateLink, '[private link removed on export]')
   .replace(/\/stay\/[a-f0-9]{48}\b/g, '[private link removed on export]')
+  .replace(/\/stay-feedback\/[a-f0-9-]{36}\/[a-f0-9]{64}\b/gi, '[private link removed on export]')
   .replace(/((?:door|guest|cleaner|entry|access)\s*code\s*[:#]?\s*)\d{4}\b/gi, '$1[removed on export]')
 }
 function redact(value) {
@@ -67,8 +70,10 @@ export function exportRow(table, row) {
   return {...row,plan:JSON.stringify(plan),inventory:inventory?JSON.stringify(inventory):null}
  }
  if (table !== 'cb_records') return row
- const kind = row.kind, stripped = scrub(JSON.parse(row.data)), data = ['messages','notices','scheduled','threadCases'].includes(kind) ? redact(stripped) : stripped
+ const kind = row.kind, stripped = scrub(JSON.parse(row.data))
+ const data = ['messages','notices','scheduled','threadCases','hostReviews','hostReviewPolicies'].includes(kind) || kind === 'recoveries' && stripped.issue?.source === 'feedback' ? redact(stripped) : stripped
  if (['messages','notices'].includes(kind) && typeof data.text === 'string') data.text = text(data.text)
+ if (kind === 'messages') delete data.feedbackLinkIssued
  if(kind==='messages'&&data.control)delete data.control.baseline
  if(kind==='inquiries')data.restorePaused=true
  if(kind==='messages'&&data.providerId?.startsWith('channel-read:inquiry:')){data.status='discarded';data.detail=pause}
@@ -79,7 +84,7 @@ export function exportRow(table, row) {
  if (kind === 'statementSchedules') { data.enabled=false; data.error=pause; data.actor={...data.actor,operatorVersion:-1} }
  if (kind === 'bookings') { data.restorePaused = true; if(data.quoteId){data.status='cancelled';data.cancelled=true} }
  if (kind === 'collectionPlans') { if(!data.restored)data.history=[...(data.history??[]),{at:data.createdAt,detail:pause}]; data.restored=true; data.status='paused'; delete data.setup; delete data.consent }
- if (kind === 'connections') { data.url = ''; data.restorePaused = true; data.status = 'stale'; data.error = 'Reconnect this calendar with a fresh link after reviewing the restore.' }
+ if (kind === 'connections') { delete data.syncClaim; data.url = ''; data.restorePaused = true; data.status = 'stale'; data.error = 'Reconnect this calendar with a fresh link after reviewing the restore.' }
  if (kind === 'channelAgentAccounts') { data.status='revoked'; data.generation='restored:'+data.id }
  if (kind === 'channelAgentProfiles') { delete data.stateSealed; delete data.grantedAt; delete data.grantedBy; delete data.challenge; data.status='disconnected' }
  if (kind === 'channelAgentKeys') { delete data.hash; data.expiresAt='1970-01-01T00:00:00.000Z' }
@@ -90,10 +95,15 @@ export function exportRow(table, row) {
  }
  if (kind === 'exports') data.token = ''
  if (kind === 'codes') { data.code = ''; data.link = null; data.status = 'revoked'; data.reason = pause; data.lock = {state:'manual',providerId:null,error:null,at:null} }
+ if (kind === 'lockFailures' && data.approval) {
+  delete data.approval.bodySealed
+  data.approval.retired = true
+ }
  if (kind === 'inbox') data.ai = null
  if (kind === 'promotionOffers') { data.restorePaused=true; data.tokenHash=null; delete data.tokenSealed; delete data.checkoutUrl }
- if (kind === 'promotionPolicies') data.enabled=false
+ if (kind === 'promotionPolicies' || kind === 'hostReviewPolicies') data.enabled=false
  if (kind === 'staffQuotes') { if(data.status==='issued')data.status='expired'; data.tokenHash=null; delete data.tokenSealed }
+ if (kind === 'rateObservations') data.sourceUrl = publicPriceSource(data.sourceUrl)
  if (kind === 'guestOffers') { data.status = 'revoked'; data.tokenHash = 'restored:'+data.id }
  if (kind === 'recoveries') { data.restorePaused = true; data.offerUrl = undefined; data.proposal = undefined }
  if (kind === 'scheduled' && typeof data.content === 'string') data.content = text(data.content)

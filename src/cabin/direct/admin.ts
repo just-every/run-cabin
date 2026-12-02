@@ -1,4 +1,7 @@
+import { plannerCommand } from '../pricing/planner-commands'
+import { chargebackCommand } from './chargebacks'
 import { configurePricing,pricingChannel } from '../pricing/calculate'
+import { assignRate,observeRate } from '../pricing/comparison'
 import { quote as priceQuote } from './rules'
 import { localDay } from '../clock'
 import { manualReceipt } from './manual-receipts'
@@ -26,6 +29,8 @@ export async function directState(env:Bindings,actor:Actor) {
 }
 export async function directCommand(env:Bindings,actor:Actor,name:string,input:Record<string,unknown>) {
  manager(actor);await assertLive(env.DB,actor)
+ if(name.startsWith('direct.planner.'))return plannerCommand(env.DB,actor,name,input)
+ if(name.startsWith('direct.chargeback.'))return chargebackCommand(env.DB,actor,name,input)
  const receipt=await manualReceipt(env,actor,name,input);if(receipt!==undefined)return receipt
  const collection=await collectionCommand(env,actor,name,input);if(collection!==undefined)return collection
  const website=await websiteCommand(env,actor,name,input);if(website!==undefined)return website
@@ -33,6 +38,8 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
  const verification=await verificationCommand(env,actor,name,input);if(verification!==undefined)return verification
  if(name.startsWith('direct.agreement.'))return agreementCommand(env,actor,name,input)
  if(name.startsWith('direct.stripe.'))return providerCommand(env,actor,name,input)
+ if(name==='direct.pricing.observe')return mutate(env.DB,actor,name,c=>observeRate(c,input))
+ if(name==='direct.pricing.assign')return mutate(env.DB,actor,name,c=>assignRate(c,input))
  if(name==='direct.pricing.save'||name==='direct.pricing.preview')return mutate(env.DB,actor,name,async c=>{
   const propertyId=text(input.propertyId,'property ID'),row=(await homes(env.DB)).find(h=>h.propertyId===propertyId);need(row,'Save this home’s booking settings first',404);need(row.revision===input.revision,'This home changed. Reload before saving.',409)
   if(name==='direct.pricing.preview'){
@@ -51,7 +58,7 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
  if(name==='direct.configure')return mutate(env.DB,actor,name,async c=>{
   const propertyId=text(input.propertyId,'property ID');need(c.data.properties.some(p=>p.id===propertyId),'Property not found',404)
   const old=(await homes(env.DB)).find(h=>h.propertyId===propertyId);need(!old||old.revision===input.revision,'This home changed. Reload before saving.',409)
-  const row=configure(input,propertyId);row.rates=old?.rates??[];row.pricing=old?.pricing;const policy=configureVerification(input,env.AUTH_ORIGIN);if(policy){await validateReviewer(c,policy);row.verificationPolicy=policy;row.requireIdentity=policy.mode!=='none'}else if(old?.verificationPolicy)row.verificationPolicy=old.verificationPolicy
+  const row=configure(input,propertyId,old);row.rates=old?.rates??[];row.pricing=old?.pricing;row.ratePlanner=old?.ratePlanner;const policy=configureVerification(input,env.AUTH_ORIGIN);if(policy){await validateReviewer(c,policy);row.verificationPolicy=policy;row.requireIdentity=policy.mode!=='none'}else if(old?.verificationPolicy)row.verificationPolicy=old.verificationPolicy
   publishTemplate(c,{...input,propertyId,agreement:row.agreement,agreementRequired:input.agreementRequired??c.data.rentalTemplates.find(t=>t.propertyId===propertyId)?.required??false},env.AUTH_ORIGIN);need(!(await homes(env.DB)).some(h=>h.slug===row.slug&&h.propertyId!==row.propertyId),'Another home uses this booking address',409);saveHome(c,row);await synchronizeVerification(c,row);return row
  })
  const id=text(input.id,'stay ID');await stay(env.DB,id)
@@ -60,6 +67,6 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
  if(name==='direct.deposit.reconcile')return reconcileDepositAction(env,actor,id,input)
  if(name==='direct.deposit.release')return settleDeposit(env,actor,id,'release')
  if(name==='direct.deposit.capture')return settleDeposit(env,actor,id,'capture',integer('amountDollars' in input?decimalUnits(input.amountDollars,'damage amount'):Number(input.amountCents),'Capture amount',1),text(input.reason,'damage reason',1000),text(input.evidence,'evidence reference',2000))
- if(name==='direct.tax.filed')return mutate(env.DB,actor,name,async c=>{const row=await stay(env.DB,id),jurisdiction=text(input.jurisdiction,'jurisdiction');need(row.paymentId,'Tax has not been collected for this stay',409);need(row.quote.taxes.some(t=>t.jurisdiction===jurisdiction),'This stay has no tax in that jurisdiction');row.taxFilings??=[];need(!row.taxFilings.some(f=>f.jurisdiction===jurisdiction),'Filing evidence is already recorded',409);row.taxFilings.push({jurisdiction,reference:text(input.reference,'filing confirmation reference',1000),actorId:actor.id,at:c.now});saveStay(c,row);return row})
+ if(name==='direct.tax.filed')return mutate(env.DB,actor,name,async c=>{const row=await stay(env.DB,id),jurisdiction=text(input.jurisdiction,'jurisdiction');need(row.paymentId&&!row.demoPayment,'Tax has not been collected for this stay',409);need(row.quote.taxes.some(t=>t.jurisdiction===jurisdiction),'This stay has no tax in that jurisdiction');row.taxFilings??=[];need(!row.taxFilings.some(f=>f.jurisdiction===jurisdiction),'Filing evidence is already recorded',409);row.taxFilings.push({jurisdiction,reference:text(input.reference,'filing confirmation reference',1000),actorId:actor.id,at:c.now});saveStay(c,row);return row})
  need(false,'Unknown direct booking command',404)
 }

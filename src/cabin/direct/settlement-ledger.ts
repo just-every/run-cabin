@@ -12,7 +12,7 @@ export async function directJournal(c:Context,s:DirectStay,key:string,sourceType
 }
 /** Processor funds are an asset, not a bank receipt. The payout later transfers them into trust cash. */
 export async function paymentLedger(c:Context,s:DirectStay){
- if(!s.paymentId||!c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId))return
+ if(!s.paymentId||s.demoPayment||!c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId))return
  const journals=await contextJournals(c),key='direct-payment:'+s.paymentId;if(journals.some(j=>j.sourceKey===key))return
  const tax=s.quote.taxes.reduce((n,t)=>n+t.amountCents,0),taxSource=(await taxData(c.db)).sources.some(r=>r.bookingId===s.bookingId&&r.reference==='stripe:'+s.paymentId)
  const paidOut=c.data.payouts.filter(p=>p.bookingId===s.bookingId&&p.source==='stripe').some(p=>journals.some(j=>j.sourceKey==='payout:'+p.id))

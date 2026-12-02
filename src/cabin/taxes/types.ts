@@ -7,6 +7,9 @@ export interface TaxLine { id:string; propertyId:string; bookingId:string; sourc
 export interface Obligation { jurisdiction:Jurisdiction; lines:TaxLine[]; taxCents:number; channelCents:number; hostCents:number }
 export interface TaxPeriod { kind:'month'|'quarter'; key:string; start:string; end:string }
 export interface TaxReport { period?:TaxPeriod; jurisdictionId?:string; id:string; propertyId:string; month:string; revision:string; status:'draft'|'approved'; baseline:string; obligations:Obligation[]; sources:TaxSource[]; rules:Rule[]; preparedAt:string; preparedBy:string; approvedAt?:string; approvedBy?:string; priorReportIds:string[]; workItems:string[] }
-export interface TaxDelivery { id:string; reportId:string; jurisdictionId:string; email:string; partner:string; status:'pending'|'sending'|'sent'|'suppressed'|'unavailable'|'failed'; at:string; sentAt?:string; detail:string|null; digest:string }
-export interface TaxEvidence { id:string; reportId:string; jurisdictionId:string; kind:'acknowledgement'|'rejection'|'payment'; reference:string; document:string; date:string; amountCents:number; by:string; at:string; ledgerIds:string[] }
+interface TaxPacketRecord { id:string; reportId:string; jurisdictionId:string; at:string; digest:string }
+export interface TaxEmailDelivery extends TaxPacketRecord { email:string; partner:string; status:'pending'|'sending'|'sent'|'suppressed'|'unavailable'|'failed'; sentAt?:string; detail:string|null }
+export interface TaxManualHandoff extends TaxPacketRecord { status:'handed-off'; propertyId:string; destination:string; method:string; date:string; reference:string; by:string }
+export type TaxDelivery = TaxEmailDelivery|TaxManualHandoff
+export interface TaxEvidence { id:string; reportId:string; jurisdictionId:string; kind:'acknowledgement'|'rejection'|'payment'; reference:string; document:string; date:string; amountCents:number; by:string; at:string; sequence?:number; ledgerIds:string[] }
 export interface TaxData { config:Config[]; sources:TaxSource[]; lines:TaxLine[]; reports:TaxReport[]; deliveries:TaxDelivery[]; evidence:TaxEvidence[] }

@@ -1,11 +1,90 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {harness} from './harness.mjs'
 import {homeDay} from './home-calendar.mjs'
 import {erase} from './privacy-flow.mjs'
+import {attestArrival} from './readiness-helpers.mjs'
 
 const zone='America/New_York',day=n=>homeDay(n,zone)
 const direct={enabled:true,slug:'pine-ridge',description:'A quiet cabin',nightlyCents:18000,cleaningCents:7500,extraGuestCents:2000,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:0,depositCents:0,releaseHours:0,taxLabel:'Lodging tax',taxBps:900,countyTaxLabel:'County',countyTaxBps:100,agreement:'Quiet hours after 10 pm',requireIdentity:false,policyName:'Flexible',retainedBps:0,noShowBps:10000}
+
+test('OPS-008: verified guest checkout keeps the first local departure on the day board and the turnover needs its own evidence',async()=>{
+ const selected='2026-11-15', actual='2026-11-15T00:37:25.000Z'
+ const h=await harness({now:'2026-11-12T20:00:00Z'})
+ try{
+  const home=await h.cmd('property.save',{name:'Island Cottage',ownerName:'Karen',ownerEmail:'karen@stay.example',commissionBps:2000})
+  const cleaner=await h.person('Dale'), manager=await h.person('Mira','manager')
+  await h.cmd('home.settings',{propertyId:home.id,address:'24 Test Lane',timeZone:'Pacific/Honolulu',checkOutTime:'10:00',checkInTime:'16:00',cleanerId:cleaner.id,checklist:['Clean'],photosRequired:1})
+  await h.cmd('readiness.plan',{propertyId:home.id,revision:'',supplies:['Linens'],inspectorId:manager.id})
+  await h.cmd('portal.guide',{propertyId:home.id,version:0,arrival:'Follow the steps from the driveway.',guidebook:'Island Cottage guest guide.'})
+  const guide=await h.cmd('portal.guide.file.add',{propertyId:home.id,version:1,guideFile:{name:'arrival.txt',mimeType:'text/plain',base64:Buffer.from('Arrival instructions').toString('base64')}})
+  const book=async(guestName,guestEmail,start,end)=>h.cmd('reservation.request',{propertyId:home.id,channel:'airbnb',guestName,guestEmail,start,end})
+  const departure=await book('Alex Rivera','alex@stay.example','2026-11-13',selected)
+  const arrival=await book('Sam Okafor','sam@stay.example',selected,'2026-11-17')
+  const stay=await h.accessState()
+  const pathFor=id=>'/stay/'+stay.guestPortalLinks.find(link=>link.bookingId===id).token
+  const path=pathFor(departure.bookingId), checkoutPath=path+'/checkout'
+  const guidePath=path+'/files/'+guide.files[0].id
+  const guest=await h.verifyGuest(path), other=await h.verifyGuest(pathFor(arrival.bookingId))
+  const booking=stay.bookings.find(b=>b.id===departure.bookingId)
+  const checkout=async(action,body,cookie=guest)=>h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie,'content-type':'application/x-www-form-urlencoded'},body,redirect:'manual'})
+  const board=async()=>(await h.send('/app/readiness?from='+selected,undefined,manager.cookie)).text
+
+  assert.doesNotMatch((await h.send(path,undefined,guest)).text,/Confirm checkout/)
+  assert.equal((await checkout(checkoutPath,new URLSearchParams({revision:booking.revision}))).status,409)
+  await h.restart({now:actual})
+  assert.equal((await h.send(checkoutPath,{revision:booking.revision})).status,401)
+  assert.equal((await h.send(checkoutPath,{revision:booking.revision},other)).status,401)
+  assert.equal((await h.send(checkoutPath,{revision:booking.revision},guest,{origin:'https://unrelated.example'})).status,403)
+  assert.equal((await h.send(checkoutPath,{revision:'stale'},guest)).status,409)
+  assert.match(await board(),/Unknown · no current check-out recorded/)
+
+  const draft=await h.cmd('calendar.prepare',{propertyId:home.id,channel:'booking.com',calendar:'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n'},manager.cookie)
+  const page=await h.send(path,undefined,guest)
+  assert.match(page.text,/Your door code/)
+  assert.match(page.text,/Follow the steps from the driveway/)
+  assert.equal((await h.send(guidePath,undefined,guest)).status,200)
+  const form=page.text.match(/<form method="post" action="([^"]+)"><input type="hidden" name="revision" value="([^"]+)"><button type="submit">Confirm checkout<\/button>/)
+  assert.ok(form,'the verified stay page has a checkout form')
+  assert.equal(form[1],checkoutPath)
+  const fields=new URLSearchParams({revision:form[2]})
+  const submitted=await checkout(form[1],fields)
+  assert.equal(submitted.status,303)
+  assert.equal(submitted.headers.get('location'),path)
+  const receipt=await h.send(path,undefined,guest)
+  assert.match(receipt.text,/Your stay has ended/)
+  assert.match(receipt.text,/Checked out <time[^>]+>[^<]*2:37 pm HST<\/time>/)
+  assert.doesNotMatch(receipt.text,/Confirm checkout|class="code-card"|Follow the steps from the driveway/)
+  const {access,guide:guestGuide}=(await h.send(path+'/api',undefined,guest,{accept:'application/json'})).value
+  assert.equal(access,null)
+  assert.equal(guestGuide,null)
+  assert.equal((await h.send(guidePath,undefined,guest)).status,404)
+  await h.cmd('calendar.approve',{id:draft.id,revision:draft.revision},manager.cookie)
+
+  await h.restart({now:'2026-11-16T00:45:00Z'})
+  assert.equal((await checkout(form[1],fields)).status,303)
+  const recorded=await board()
+  assert.ok(recorded.includes(`datetime="${selected}T10:00"`),'scheduled time stays distinct')
+  assert.ok(recorded.includes(`Checked out · <time datetime="${actual}">`),'the retry keeps the first server timestamp')
+  assert.match(recorded,/2:37 pm HST<\/time><\/dd><dt>Source<\/dt><dd>Guest portal<\/dd>/)
+  assert.match(recorded,/home-ready not-ready/)
+  assert.match(recorded,/Cleaning not done yet \(Dale\)/)
+
+  const turnover=(await h.state()).turnovers.find(t=>t.bookingId===departure.bookingId)
+  const job={id:turnover.id,revision:turnover.revision,caption:'Cleaned cottage'}
+  const photo={photo:(await readFile('tests/fixtures/checklist.png')).toString('base64'),mimeType:'image/png'}
+  await h.cmd('turnover.complete',{...job,checks:['Clean']},cleaner.cookie,400)
+  await h.cmd('turnover.complete',{...job,checks:['Other'],photos:[photo]},cleaner.cookie,400)
+  await h.cmd('turnover.complete',{...job,checks:['Clean'],photos:[photo]},cleaner.cookie)
+  assert.match(await board(),/home-ready not-ready/)
+  await attestArrival(h,arrival.bookingId,manager.cookie)
+  const ready=await board()
+  assert.match(ready,/home-ready ready/)
+  assert.ok(ready.includes(`Checked out · <time datetime="${actual}">`),'cleaning completion preserves the guest departure')
+  assert.match(ready,/<dt>Source<\/dt><dd>Guest portal<\/dd>/)
+ }finally{await h.close()}
+})
 
 test('GUEST-002: the stay page lists the guest’s tasks, shows the versioned guide and timed code to the holder only, and withdraws access on cancellation, checkout, expiry or replacement',async()=>{
  const h=await harness()
@@ -118,6 +197,128 @@ async function portalHome(h,n=1){
  return home
 }
 const portalLink=async(h,id)=>(await h.accessState()).guestPortalLinks.find(l=>l.bookingId===id)
+
+test('OPS-005: Readiness assigns one failed-lock repair and shares approved backup entry only with the eligible guest',async()=>{
+ const h=await harness()
+ try{
+  const home=await portalHome(h),other=await portalHome(h,2),repair=await h.person('LockRepair')
+  const actions=['operations:read','readiness.lock.report','readiness.lock.approve']
+  const manager=await h.cmd('member.save',{name:'Lock Manager',email:'lock-manager@stay.example',pmsRole:'manager',propertyIds:[home.id],actions,active:true})
+  const ineligible=await h.cmd('member.save',{name:'Read-only vendor',email:'read-only-vendor@stay.example',pmsRole:'maintenance',propertyIds:[home.id],actions:['operations:read','work.complete'],active:true})
+  await h.cmd('member.invite',{id:manager.id})
+  const staff=await h.signIn(manager.email)
+  await h.cmd('direct.configure',{...direct,propertyId:home.id,identityMode:'all',identityReviewerId:manager.id,identityBlockAccess:true,identityBeforeConfirmation:false,identityRetentionDays:30})
+  await h.cmd('direct.agreement.template',{propertyId:home.id,agreementTitle:'Backup entry test terms',agreementState:'ME',agreement:'Test rental terms.',agreementRequired:true,agreementBlockAccess:true})
+  const stay=await h.cmd('reservation.create',{propertyId:home.id,method:'channel',channel:'airbnb',sourceId:'backup-entry-test',guestName:'Backup Guest',guestEmail:'backup-guest@stay.example',start:day(3),end:day(6),rentCents:50000,policyName:'Flexible',retainedBps:0,noShowBps:0})
+  const otherStay=await h.cmd('reservation.request',{propertyId:other.id,channel:'airbnb',start:day(3),end:day(6),guestName:'Other Guest',guestEmail:'other-lock-guest@stay.example'})
+  const path='/stay/'+(await portalLink(h,stay.id)).token,otherPath='/stay/'+(await portalLink(h,otherStay.bookingId)).token
+  const guest=await h.verifyGuest(path),otherGuest=await h.verifyGuest(otherPath)
+  const boardPath='/app/readiness?from='+day(3)
+  const board=async()=>(await h.send(boardPath,undefined,staff)).text
+  const decode=value=>value.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')
+  async function readinessForm(name){
+   const found=[...(await board()).matchAll(/<form method="post" action="([^"]+)"[^>]*>([\s\S]*?)<\/form>/g)]
+    .find(match=>decode(match[1]).startsWith('/app/action?name='+name+'&'))
+   assert.ok(found,'Readiness renders '+name)
+   const fields=Object.fromEntries([...found[2].matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map(([,key,value])=>[key,decode(value)]))
+   return {action:decode(found[1]),fields,html:found[2]}
+  }
+  async function submit(action,fields){
+   const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:staff,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields),redirect:'manual'})
+   assert.equal(response.status,200)
+   return response.text()
+  }
+  const reportName='readiness.lock.report',approveName='readiness.lock.approve',report=await readinessForm(reportName)
+  assert.ok(report.html.includes(`value="${repair.id}">LockRepair</option>`))
+  assert.ok(!report.html.includes(ineligible.id),'the picker omits a member without permission to accept the repair')
+  const observation={...report.fields,assigneeId:repair.id,note:'Test keypad does not respond to a physical check'}
+  await h.cmd(reportName,observation,repair.cookie,403)
+  await h.cmd(reportName,{...observation,assigneeId:ineligible.id},staff,400)
+  const otherBooking=(await h.state()).bookings.find(b=>b.id===otherStay.bookingId)
+  await h.cmd(reportName,{...observation,bookingId:otherBooking.id,revision:otherBooking.revision},staff,404)
+  const reported=await submit(report.action,observation)
+  assert.match(reported,/Entry lock reported failed/)
+  assert.match(reported,/Repair failed entry lock[\s\S]*?Assigned to LockRepair/)
+  const replay=await h.cmd(reportName,observation,staff)
+  const state=await h.state()
+  const repairs=state.tasks.filter(t=>t.title==='Repair failed entry lock')
+  assert.equal(repairs.length,1)
+  assert.equal(repairs[0].id,replay.taskId)
+  assert.equal(repairs[0].blocking,true)
+  assert.equal(repairs[0].status,'open')
+  assert.equal(repairs[0].assigneeId,repair.id)
+  assert.equal(state.notices.filter(n=>n.recordId===replay.taskId).length,1)
+  await h.cmd('task.assign',{id:replay.taskId,revision:repairs[0].revision,assigneeId:ineligible.id,blocking:false},h.owner,400)
+  const reassigned=await h.cmd('task.assign',{id:replay.taskId,revision:repairs[0].revision,assigneeId:repair.id,blocking:false})
+  assert.equal(reassigned.blocking,true)
+  assert.equal((await h.send(path+'/api',undefined,guest)).value.backupEntry,null)
+
+  const approval=await readinessForm(approveName),instructions='Use the <blue> side entrance. Your host will meet you there.'
+  const approved=await submit(approval.action,{...approval.fields,instructions})
+  assert.match(approved,/Backup entry approved/)
+  assert.ok(!approved.includes('blue'))
+  await h.cmd(approveName,{...approval.fields,instructions:'Stale replacement'},staff,409)
+  const verifyHidden=async()=>{
+   const page=await h.send(path,undefined,guest),api=await h.send(path+'/api',undefined,guest)
+   assert.doesNotMatch(page.text,/blue.*side entrance/)
+   assert.equal(api.value.backupEntry,null)
+  }
+  await verifyHidden()
+
+  const agreement=(await h.accessState()).rentalAgreements.find(a=>a.bookingId===stay.id),document=agreement.documents.at(-1)
+  assert.equal((await h.send(path+'/agreement',{version:document.id,sha256:document.sha256,name:stay.guestName,email:'backup-guest@stay.example',consent:'yes'},guest)).status,303)
+  await verifyHidden()
+  assert.equal((await h.mf.dispatchFetch(h.origin+path+'/verification/manual',{method:'POST',headers:{origin:h.origin,cookie:guest,'content-type':'application/x-www-form-urlencoded'},body:'consent=yes',redirect:'manual'})).status,200)
+  const review=(await h.accessState()).verifications.find(v=>v.bookingId===stay.id)
+  await h.cmd('direct.verification.decide',{id:review.id,revision:review.revision,outcome:'approved',method:'Test human check',reference:'backup-entry-test',reason:'Guest matched the booking identity'})
+  await verifyHidden()
+  await h.cmd('payout.import',{source:'airbnb',propertyId:home.id,csv:'Type,Confirmation code,Date,Currency,Gross earnings,Host service fee,Amount\nReservation,backup-entry-test,'+day(4)+',USD,500.00,15.00,485.00\n'})
+
+  const page=await h.send(path,undefined,guest),api=await h.send(path+'/api',undefined,guest)
+  assert.match(page.text,/<h2>Backup entry<\/h2>[\s\S]*?Use the &lt;blue&gt; side entrance\./)
+  assert.doesNotMatch(page.text,/class="code"/)
+  assert.equal(api.value.access,null)
+  assert.deepEqual(api.value.backupEntry,{instructions,validFrom:day(3)+'T16:00',validUntil:day(6)+'T10:00'})
+  assert.equal(api.headers.get('cache-control'),'no-store')
+  assert.doesNotMatch((await h.send(path)).text,/blue.*side entrance/)
+  assert.equal((await h.send(path+'/api',undefined,otherGuest)).status,401)
+  assert.equal((await h.send(otherPath+'/api',undefined,otherGuest)).value.backupEntry,null)
+  assert.doesNotMatch((await h.send('/api/cabin/state',undefined,staff)).text,/blue.*side entrance|bodySealed/)
+  assert.doesNotMatch((await h.send('/api/cabin/activity.jsonl',undefined,h.owner)).text,/blue.*side entrance/)
+
+  const accepted=await h.cmd('work.accept',{id:replay.taskId,revision:reassigned.revision},repair.cookie)
+  const photo=(await readFile('tests/fixtures/checklist.png')).toString('base64')
+  const closed=await h.cmd('work.complete',{id:accepted.id,revision:accepted.revision,checks:accepted.work.checklist,note:'Keypad replaced and tested',photo,mimeType:'image/png'},repair.cookie)
+  assert.equal(closed.status,'closed')
+  await verifyHidden()
+  assert.ok((await h.send(path+'/api',undefined,guest)).value.access,'the repaired lock returns to ordinary access')
+  assert.equal((await h.cmd(reportName,observation,staff)).taskId,closed.id,'a stale report cannot create a new repair after closure')
+
+  const next=await readinessForm(reportName)
+  assert.equal(next.fields.previousTaskId,closed.id)
+  const nextReport={...next.fields,assigneeId:repair.id,note:'The replacement keypad failed again'}
+  const repeated=await h.cmd(reportName,nextReport,staff)
+  assert.notEqual(repeated.taskId,closed.id)
+  assert.equal((await h.cmd(reportName,nextReport,staff)).taskId,repeated.taskId)
+  assert.equal((await h.state()).tasks.filter(t=>t.title==='Repair failed entry lock'&&t.status==='open').length,1)
+  await verifyHidden()
+  const renewed=await readinessForm(approveName)
+  await submit(renewed.action,{...renewed.fields,instructions})
+  assert.equal((await h.send(path+'/api',undefined,guest)).value.backupEntry.instructions,instructions)
+
+  const booking=(await h.state()).bookings.find(b=>b.id===stay.id)
+  await h.cmd('reservation.cancel',{id:stay.id,revision:booking.revision})
+  for(const door of [path,path+'/api']){
+   const withdrawn=await h.send(door,undefined,guest)
+   assert.equal(withdrawn.status,404)
+   assert.doesNotMatch(withdrawn.text,/blue.*side entrance/)
+  }
+  const retired=JSON.parse((await h.db.prepare("SELECT data FROM cb_records WHERE kind='lockFailures' AND id=?").bind(replay.id).first()).data)
+  assert.equal(retired.approval.retired,true)
+  assert.equal(retired.approval.bodySealed,undefined)
+  assert.deepEqual(retired.previousTaskIds,[closed.id])
+ }finally{await h.close()}
+})
 
 test('GUEST-002: browser-bound one-use email proof fences HTML, JSON and writes, rate limits guessing and ends sessions on every reservation authority change',async()=>{
  const h=await harness()

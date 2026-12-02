@@ -1,5 +1,43 @@
 import { exportRow } from './transform.mjs'
 const quote=name=>'"'+name.replaceAll('"','""')+'"'
+async function digest(bytes) {
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function validateMessageAttachments(db, records, attachmentTable) {
+ const hasAttachments = `SELECT 1 FROM ${records} m JOIN json_each(m.data,'$.attachments') part`
+ const incoming = "m.kind='messages' AND json_extract(m.data,'$.direction')='in'"
+ if (!attachmentTable) {
+  if (await db.prepare(`${hasAttachments} WHERE ${incoming} LIMIT 1`).first()) {
+   throw Error('Archive is missing inbox attachment bytes.')
+  }
+  return // Archives from before the inbox attachment migration have no file table.
+ }
+ const files = quote(attachmentTable)
+ if (await db.prepare(`
+  ${hasAttachments}
+  LEFT JOIN ${files} f ON f.id=json_extract(part.value,'$.id') AND f.message_id=m.id
+  WHERE ${incoming} AND f.id IS NULL LIMIT 1
+ `).first()) throw Error('Archive is missing inbox attachment bytes.')
+ if (await db.prepare(`
+  SELECT 1 FROM ${files} f
+  LEFT JOIN ${records} m ON m.id=f.message_id AND m.kind='messages'
+   AND json_extract(m.data,'$.direction')='in' AND json_extract(m.data,'$.channel')='email'
+  LEFT JOIN ${records} b ON b.id=json_extract(m.data,'$.bookingId') AND b.kind='bookings'
+   AND json_extract(b.data,'$.guestErasedAt') IS NULL
+  LEFT JOIN json_each(m.data,'$.attachments') part ON json_extract(part.value,'$.id')=f.id
+  WHERE b.id IS NULL OR part.value IS NULL OR f.id='' OR typeof(f.bytes)<>'blob' OR length(f.bytes)=0 LIMIT 1
+ `).first()) throw Error('Archive inbox attachment is missing a reservation, message metadata or file data.')
+ let after = ''
+ for (;;) {
+  // Keep each read bounded even when the archive contains many large files.
+  const file = await db.prepare(`SELECT id, bytes, sha256 FROM ${files} WHERE id>? ORDER BY id LIMIT 1`).bind(after).first()
+  if (!file) break
+  if (await digest(Uint8Array.from(file.bytes)) !== file.sha256) throw Error('Archive inbox attachment does not match its evidence.')
+  after = file.id
+ }
+}
+
 /** Validate in bounded reads before publication, including installations with long history. */
 export async function validateStaged({ db, tables }) {
  if (!tables.cb_restore_review) throw Error('Archive needs a restore-review fence. Export again using the current Cabin.')
@@ -21,10 +59,10 @@ export async function validateStaged({ db, tables }) {
  }
  if(await db.prepare(`SELECT 1 FROM ${table('cb_records')} r LEFT JOIN ${table('cb_properties')} p ON json_extract(r.data,'$.propertyId')=p.id WHERE json_type(r.data,'$.propertyId')='text' AND p.id IS NULL LIMIT 1`).first())throw Error('Archive operational record has no property.')
  if(await db.prepare(`SELECT 1 FROM ${table('cb_photos')} p LEFT JOIN ${table('cb_records')} r ON r.id=p.turnover_id WHERE r.id IS NULL LIMIT 1`).first())throw Error('Archive photo has no operational record.')
+ await validateMessageAttachments(db, table('cb_records'), tables.cb_message_attachments)
  for await (const row of rows('cb_records')) if (row.kind==='rentalAgreements') {
   for (const document of JSON.parse(row.data).documents) {
-   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(document.text))),b=>b.toString(16).padStart(2,'0')).join('')
-   if (digest!==document.sha256) throw Error('Archive rental document does not match its signed evidence.')
+   if (await digest(new TextEncoder().encode(document.text))!==document.sha256) throw Error('Archive rental document does not match its signed evidence.')
   }
  }
  return true

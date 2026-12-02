@@ -1,0 +1,6 @@
+Provider,Record type,Listing ID,Listing name,Owner name,Owner email,Commission percent,Balance ID,Opening balance,Currency,As of,Channel,iCal URL
+uplisting,home,000041,"Fern Lodge, ""The Lookout""",Nora Diaz,nora@example.test,18.5,,,,,,
+uplisting,home,000052,Cabaña del Lago,Jae Singh,jae@example.test,20,,,,,,
+uplisting,balance,000041,,,nora@example.test,,owner-41-dec,1250.42,USD,2026-12-05,,
+uplisting,balance,000052,,,jae@example.test,,owner-52-dec,0,USD,2026-12-05,,
+uplisting,link,000041,,,,,,,,,Airbnb,https://calendar.example.com/fern.ics

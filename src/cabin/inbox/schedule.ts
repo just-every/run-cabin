@@ -3,11 +3,11 @@ import { homeSettings } from '../homes'
 import { instant } from '../clock'
 import { RULES } from './settings'
 import { lifecycleHome } from './lifecycle-settings'
-import { lifecycleContent, lifecycleOptout, quietUntil } from './lifecycle-policy'
+import { lifecycleContent, lifecycleOptout, moveInMessagePaused, quietUntil } from './lifecycle-policy'
 import { stays } from '../direct/store'
 import type { DirectStay } from '../direct/types'
 const HOUR = 3_600_000
-export function times(c: Pick<Context, 'data'>, b: Booking) {
+export function times(c: { data: Pick<Context['data'], 'homeSettings'> }, b: Booking) {
  const s = homeSettings(c, b.propertyId)
  return { checkin: instant(`${b.start.slice(0, 10)}T${b.arrivalTime ?? s.checkInTime}`, s.timeZone), checkout: instant(`${b.end.slice(0, 10)}T${b.departureTime ?? s.checkOutTime}`, s.timeZone) }
 }
@@ -21,10 +21,15 @@ function schedule(c: Context, direct: DirectStay[] = []) {
   const checkout = direct.find(s => s.bookingId === b.id), isStay = (b.kind ?? 'stay') === 'stay'
   if (!isStay && !checkout) continue
   const rows = c.data.scheduled.filter(r => r.bookingId === b.id), t = times(c, b)
-  if (b.status !== 'confirmed' || lifecycleOptout(c.data, b)) { for (const r of rows) cancel(r, b.status !== 'confirmed' ? 'The stay was cancelled' : 'The guest opted out of lifecycle messages'); continue }
+  if (b.status !== 'confirmed' || b.moveInMessagingPaused || lifecycleOptout(c.data, b)) {
+   const reason = b.status !== 'confirmed' ? 'The stay was cancelled' : b.moveInMessagingPaused ? 'Automatic messages are paused for move-in' : 'The guest opted out of lifecycle messages'
+   for (const r of rows) cancel(r, reason)
+   continue
+  }
   for (const rule of RULES) {
    if (!isStay && !['payment', 'identity', 'signature'].includes(rule)) continue
    const set = lifecycleHome(c.data, b.propertyId).schedule[rule], row = rows.find(r => r.rule === rule)
+   if (moveInMessagePaused(c.data, b, rule)) { if (row) cancel(row, 'Paused for move-in'); continue }
    if (!set.enabled) { if (row) cancel(row, 'Turned off in inbox settings'); continue }
    const event = ['confirmation', 'payment', 'signature', 'identity'].includes(rule)
    const base = event ? Date.parse(b.approvedAt) : ['review', 'repeat', 'checkout'].includes(rule) ? t.checkout : t.checkin
@@ -47,7 +52,7 @@ export async function synchronizeMessages(c: Context) {
  schedule(c, await stays(c.db))
  for(const row of c.data.scheduled.filter(r=>r.status==='sent'||r.status==='suppressed')){
   const b=c.data.bookings.find(b=>b.id===row.bookingId)
-  if(!b||b.restorePaused||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b))continue
+  if(!b||b.restorePaused||b.moveInMessagingPaused||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b)||moveInMessagePaused(c.data,b,row.rule))continue
   const set=lifecycleHome(c.data,b.propertyId).schedule[row.rule];if(!set.enabled)continue
   const t=times(c,b),event=['confirmation','payment','signature','identity'].includes(row.rule)
   const base=event?Date.parse(b.approvedAt):['review','repeat','checkout'].includes(row.rule)?t.checkout:t.checkin

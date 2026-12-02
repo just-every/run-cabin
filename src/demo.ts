@@ -71,10 +71,9 @@ export async function seedDemo(env: Bindings, { ownerEmail, now: seededAt }: { o
     const row = await run(owner, now - 120 * DAY + i * DAY, peopleCommand, 'member.save', { name: m.name, email: m.email, role: m.role, active: m.active })
     fixed.set(row.id, m.id); c.data.members.push({ ...row, id: m.id })
   }
-  // Each home's address, times and default cleaner, and its direct nightly rate
-  // (the direct booking page is set up but not published).
+  // Each home's address, times, default cleaner and direct nightly rate.
   for (const [i, home] of homes.entries()) await run(owner, now - 110 * DAY + i * HOUR, homeCommand, 'home.settings', { propertyId: home.id, address: home.address, timeZone: 'America/New_York', checkInTime: '16:00', checkOutTime: '10:00', cleanerId: cleanerOf(home).id, checklist: home.checklist, photosRequired: 1 })
-  const direct = homes.map(home => configure({ enabled: false, slug: home.id.replace(/^demo-home-/, ''), description: `${home.name} in ${home.address.split(', ').slice(-2, -1)[0]}, North Carolina.`, nightlyDollars: home.nightly, cleaningDollars: home.cleaning, extraGuestCents: 0, includedGuests: 4, maxGuests: 6, minNights: 2, maxNights: 14, minGapNights: 0, depositCents: 0, releaseHours: 48, taxLabel: 'North Carolina', taxBps: 475, countyTaxLabel: '', countyTaxBps: 0, agreement: `Rental agreement for ${home.name}. Check-in is at 4 pm and check-out at 10 am. Up to 6 guests. No smoking and no parties. Quiet hours are 10 pm to 8 am. The guest is responsible for damage beyond normal wear.` }, home.id))
+  const direct = homes.map(home => configure({ enabled: home.id === 'demo-home-laurel-ridge', slug: home.id.replace(/^demo-home-/, ''), description: `${home.name} in ${home.address.split(', ').slice(-2, -1)[0]}, North Carolina.`, nightlyDollars: home.nightly, cleaningDollars: home.cleaning, extraGuestCents: 0, includedGuests: 4, maxGuests: 6, minNights: 2, maxNights: 14, minGapNights: 0, depositCents: 0, releaseHours: 48, taxLabel: 'North Carolina', taxBps: 475, countyTaxLabel: '', countyTaxBps: 0, agreement: `Rental agreement for ${home.name}. Check-in is at 4 pm and check-out at 10 am. Up to 6 guests. No smoking and no parties. Quiet hours are 10 pm to 8 am. The guest is responsible for damage beyond normal wear.` }, home.id))
   c.queries = []
 
   // Two calendar imports per channel feed: one about four weeks ago, and the latest

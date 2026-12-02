@@ -186,6 +186,127 @@ test('direct booking enforces dated rates, notice, buffers, saved terms and chec
  }finally{await h.close()}
 })
 
+test('RES-004: property weekdays govern guest checkout and staff quotes without changing confirmed stays',async()=>{
+ const {quoteHarness,quoteDay}=await import('./quotes-support.mjs'),h=await quoteHarness({assets:true})
+ try{
+  const manager=await h.person('StayRulesManager','manager'),cleaner=await h.person('StayRulesCleaner')
+  const tuesday=15+(2-new Date(quoteDay(15)).getUTCDay()+7)%7
+  const dates={start:quoteDay(tuesday),end:quoteDay(tuesday+3),guests:3}
+  const blockedArrival={...dates,start:quoteDay(tuesday+1)}
+  const blockedCheckout={...dates,end:quoteDay(tuesday+4)}
+  const listing='/book/'+h.home.slug
+  assert.equal((await h.send(listing+'/quote',blockedArrival)).status,200,'older homes allow any weekday')
+
+  const settingsPage=await h.send('/app/direct',undefined,manager.cookie)
+  assert.match(settingsPage.text,/<legend>Allowed check-in days<\/legend>/)
+  assert.match(settingsPage.text,/<legend>Allowed checkout days<\/legend>/)
+  assert.match(settingsPage.text,/name="checkInWeekdays" value="3" checked/)
+  const config={...h.cfg,revision:h.home.revision}
+  await h.cmd('direct.configure',{...config,checkInWeekdays:[2]},cleaner.cookie,403)
+  await h.cmd('direct.configure',{...config,checkoutWeekdays:[7]},manager.cookie,400)
+  const saveForm=async(checkIn,checkout,body=new URLSearchParams())=>{
+   for(const [key,value] of Object.entries(config))body.append(key,String(value))
+   for(const [key,days] of [['checkInWeekdays',checkIn],['checkoutWeekdays',checkout]]){
+    body.append(key,'')
+    for(const day of days)body.append(key,String(day))
+   }
+   const request=new Request(h.origin+'/app/action?name=direct.configure&returnTo=%2Fapp%2Fdirect',{
+    method:'POST',headers:{origin:h.origin,cookie:manager.cookie},body
+   })
+   return h.mf.dispatchFetch(request.url,{method:'POST',headers:request.headers,body:await request.arrayBuffer()})
+  }
+  const invalid=await (await saveForm([], [5],new FormData())).text()
+  assert.equal(invalid.match(/role="alert">([^<]+)/)?.[1],'Choose one or more allowed check-in weekdays')
+  const saved=await (await saveForm([2,4],[5])).text()
+  assert.match(saved,/Allowed check-in days: Tuesday, Thursday/)
+  assert.match(saved,/Allowed checkout days: Friday/)
+  const active=(await h.state()).direct.homes.find(home=>home.propertyId===h.p.id)
+  assert.deepEqual(active.checkInWeekdays,[2,4])
+  assert.deepEqual(active.checkoutWeekdays,[5])
+  const publicPage=await h.send(listing)
+  assert.match(publicPage.text,/Check-in is available on Tuesday, Thursday/)
+  assert.match(publicPage.text,/Checkout is available on Friday/)
+  const other=await h.cmd('property.save',{name:'Other Cabin',ownerName:'Morgan Owner',ownerEmail:'morgan@stay.example',commissionBps:2000})
+  await h.cmd('direct.configure',{...h.cfg,propertyId:other.id,slug:'other-cabin'})
+  assert.equal((await h.send('/book/other-cabin/quote',blockedArrival)).status,200,'rules are saved per property')
+  const staff=await h.person('StayRulesStaff','manager')
+  await h.cmd('member.save',{id:staff.id,revision:staff.revision,name:staff.name,email:staff.email,pmsRole:'reservation',propertyIds:[h.p.id],actions:['reservations:read','quote.issue','quote.revise'],active:true})
+  const staffCookie=await h.signIn(staff.email)
+  await h.cmd('quote.issue',{...h.input,...dates,propertyId:other.id},staffCookie,404)
+  await h.cmd('direct.configure',{...config,revision:active.revision,checkInWeekdays:[3]},staffCookie,403)
+
+  const signed={homeRevision:active.revision,guestName:h.input.guestName,email:h.input.email,signature:h.input.guestName,consent:'yes'}
+  const arrivalReason=/Check-in is unavailable on Wednesday.*Tuesday, Thursday/
+  const checkoutReason=/Checkout is unavailable on Saturday.*Friday/
+  for(const [input,reason] of [[blockedArrival,arrivalReason],[blockedCheckout,checkoutReason]]){
+   for(const door of ['quote','checkout']){
+    const result=await h.send(listing+'/'+door,{...signed,...input})
+    assert.equal(result.status,400,result.text)
+    assert.match(result.value.error,reason)
+   }
+   const rejected=await h.cmd('quote.issue',{...h.input,...input},staffCookie,400)
+   assert.match(rejected.error,reason)
+  }
+  const refusedPage=await h.mf.dispatchFetch(h.origin+listing+'/quote',{
+   method:'POST',headers:{origin:h.origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(blockedCheckout)
+  })
+  assert.equal(refusedPage.status,400)
+  assert.match(await refusedPage.text(),checkoutReason)
+  const rejectedState=await h.state()
+  assert.equal(rejectedState.bookings.length,0)
+  assert.equal(rejectedState.staffQuotes.length,0)
+  assert.equal(rejectedState.direct.stays.length,0)
+  assert.equal(h.creates,0)
+
+  const staffDates={...h.input,start:quoteDay(tuesday+7),end:quoteDay(tuesday+10)}
+  const issued=await h.cmd('quote.issue',staffDates,staffCookie),link=await h.link(issued)
+  assert.equal((await h.send(link)).status,200)
+  const revised=await h.cmd('quote.revise',{...staffDates,id:issued.id,revision:issued.revision,end:quoteDay(tuesday+11)},staffCookie,400)
+  assert.match(revised.error,checkoutReason)
+  const openQuote=(await h.state()).staffQuotes.find(quote=>quote.id===issued.id)
+  assert.equal(openQuote.revision,issued.revision)
+  assert.equal(openQuote.holdBookingId,issued.holdBookingId)
+
+  const price=await h.send(listing+'/quote',dates)
+  assert.equal(price.status,200,price.text)
+  const booked=await h.send(listing+'/checkout',{...signed,...dates})
+  assert.equal(booked.status,200,booked.text)
+  h.pay()
+  const stayPath=new URL(booked.value.bookingUrl).pathname
+  const confirmed=await h.send(stayPath+'/refresh',{})
+  assert.equal(confirmed.value.stay.phase,'confirmed',confirmed.text)
+  const agreement=(await h.send(stayPath+'/agreement')).text
+  const before=await h.state(),stay=before.direct.stays.find(row=>row.id===booked.value.id)
+  const booking=before.bookings.find(row=>row.id===stay.bookingId)
+
+  const staleDates={...dates,start:quoteDay(tuesday+14),end:quoteDay(tuesday+17)}
+  assert.equal((await h.send(listing+'/quote',staleDates)).status,200)
+  await h.cmd('direct.configure',{...h.cfg,revision:active.revision,checkInWeekdays:[3]},manager.cookie)
+  await h.restart()
+  const after=await h.state()
+  assert.deepEqual(after.direct.homes.find(home=>home.propertyId===h.p.id).checkoutWeekdays,[5],'omitted rules survive a settings edit')
+  assert.deepEqual(after.bookings.find(row=>row.id===booking.id),booking)
+  assert.match((await h.send(stayPath)).text,/Your stay is confirmed/)
+  assert.equal((await h.send(stayPath+'/agreement')).text,agreement)
+  assert.deepEqual((await h.send(stayPath+'/refresh',{})).value.stay.quote,confirmed.value.stay.quote)
+  const newRefusal=await h.send(listing+'/quote',dates)
+  assert.equal(newRefusal.status,400,newRefusal.text)
+  assert.match(newRefusal.value.error,/Check-in is unavailable on Tuesday.*Wednesday/)
+  const staleCheckout=await h.send(listing+'/checkout',{...signed,...staleDates})
+  assert.equal(staleCheckout.status,400)
+  assert.match(staleCheckout.value.error,/Check-in is unavailable on Tuesday.*Wednesday/)
+  const stillAllowed=await h.send(listing+'/checkout',{...signed,...staleDates,start:quoteDay(tuesday+15)})
+  assert.equal(stillAllowed.status,409)
+  assert.match(stillAllowed.value.error,/terms changed/)
+  for(const response of [await h.send(link),await h.accept(issued,link,{...staffDates,homeRevision:active.revision})]){
+   assert.equal(response.status,400)
+   assert.match(response.text,/Check-in is unavailable on Tuesday.*Wednesday/)
+  }
+  assert.equal(h.creates,1,'only the allowed guest checkout contacted Stripe to create a session')
+  assert.equal((await h.state()).direct.stays.length,1)
+ }finally{await h.close()}
+})
+
 test('WEB-004 risk policy assigns failed checks, offers consented manual review and fences access and erased links',async()=>{
  let redacted=false
  const h=await harness({auth:{STRIPE_TEST_SECRET_KEY:'sk_test_fixture'},outbound:async request=>{
@@ -413,4 +534,244 @@ test('scoped financial roles can use their own payment doors and cannot read or 
 
 test('native saved channel pricing, direct length discounts and nightly floors preserve exact signed calculations',{timeout:120000},async()=>{
  const {pricingJourney}=await import('./pricing-support.mjs');await pricingJourney()
+})
+
+test('nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes', { timeout: 120000 }, async () => {
+ const { ratePlannerJourney } = await import('./rate-planner.mjs'); await ratePlannerJourney()
+})
+
+test('PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation',async()=>{
+ const {pricingHome}=await import('./pricing-support.mjs')
+ const h=await harness({now:'2030-01-01T07:00:00Z',outbound:()=>assert.fail('Recording public prices must not contact a provider')})
+ try{
+  const route='/app/direct/rates'
+  assert.equal((await h.send(route)).status,303)
+  assert.match((await h.send(route,undefined,h.owner)).text,/Save a home’s booking settings/)
+  assert.match((await h.send('/app/direct',undefined,h.owner)).text,/href="\/app\/direct\/rates">Compare rates across channels/)
+  const p=await pricingHome(h),{id:propertyId}=p.property
+  await h.cmd('home.settings',{propertyId,address:'14 Lake View Drive',timeZone:'Pacific/Honolulu',checklist:['Linen changed']})
+  const date='2030-02-01',last='2030-04-01'
+  const compare=(id=propertyId,from=date)=>route+'?'+new URLSearchParams({propertyId:id,from})
+  const read=async (cookie=h.owner,path=compare())=>{
+   const response=await h.send(path,undefined,cookie)
+   assert.equal(response.status,200,response.text)
+   return response.text
+  }
+  const row=(html,day)=>html.match(new RegExp(`<tr><th scope="row"><time datetime="${day}">[^\n]+?</tr>`))?.[0]??''
+  assert.ok(row(await read(h.owner,route),'2029-12-31'))
+  let html=await read()
+  assert.equal((html.match(/<th scope="row">/g)??[]).length,60)
+  assert.equal((row(html,date).match(/\$180\.01/g)??[]).length,4)
+  assert.ok(row(html,last))
+  assert.equal(row(html,'2030-04-02'),'')
+  assert.equal((html.match(/Cleaning \$75\.01 per stay/g)??[]).length,4)
+
+  await p.limits('170.00')
+  await p.channel('booking-com','percent','15.00',{includeCleaning:true})
+  await p.channel('vrbo','fixed','20.00',{adjustmentDirection:'markdown'})
+  await h.cmd('direct.rate.save',{propertyId,revision:p.home.revision,start:'2030-02-02',end:'2030-02-03',weekday:'all',nightlyCents:20000})
+  await p.refresh()
+  const other=await h.cmd('property.save',{name:'Other rate home',ownerName:'Other Owner',ownerEmail:'other@stay.example',commissionBps:0})
+  const otherHome=await h.cmd('direct.configure',{...p.input,propertyId:other.id,slug:'other-rate-home',nightlyCents:99900})
+  const scoped=await h.cmd('member.save',{name:'Rate Manager',email:'rates@stay.example',pmsRole:'manager',propertyIds:[propertyId],
+   actions:['finance:read','direct.pricing.observe','direct.pricing.assign'],active:true})
+  await h.cmd('member.invite',{id:scoped.id})
+  const manager=await h.signIn(scoped.email),cleaner=await h.person('RateComparisonCleaner')
+  html=await read(manager)
+  assert.doesNotMatch(html,/Other rate home/)
+  assert.equal((await h.send(compare(other.id),undefined,manager)).status,404)
+  assert.equal((await h.send(compare(),undefined,cleaner.cookie)).status,403)
+  assert.match(html,/Configured 15\.00% markup including cleaning<br>Cleaning \$86\.26 per stay<br>\$20\.01 per extra guest per night/)
+  assert.match(row(html,date),/\$180\.01.*\$180\.01.*\$170\.00.*\$207\.01/)
+  assert.match(row(html,'2030-02-02'),/\$200\.00.*\$200\.00.*\$180\.00.*\$230\.00/)
+
+  const observation={propertyId,homeRevision:p.home.revision,date,channel:'booking-com',sourceUrl:'https://www.booking.example/cabin?currency=USD',
+   nightlyCents:20701,cleaningCents:8626,extraGuestCents:2001}
+  await h.cmd('direct.pricing.observe',observation,cleaner.cookie,403)
+  await h.cmd('direct.pricing.observe',{...observation,propertyId:other.id,homeRevision:otherHome.revision},manager,404)
+  await h.cmd('direct.pricing.observe',{...observation,cleaningCents:null},manager,400)
+  await h.cmd('direct.pricing.observe',{...observation,homeRevision:'stale'},manager,409)
+  await h.cmd('direct.pricing.observe',{...observation,sourceUrl:h.origin+'/book/quote/'+'a'.repeat(72)},manager,400)
+  const expected=await h.cmd('direct.pricing.observe',observation,manager)
+  assert.equal(expected.status,'closed')
+  html=await read(manager)
+  assert.match(row(html,date),/\$207\.01<br><small>Matches expected/)
+  assert.match(html,/No open discrepancies for this home/)
+  assert.doesNotMatch(html,/currency=USD/)
+
+  const drift=await h.cmd('direct.pricing.observe',{...observation,observationRevision:expected.revision,cleaningCents:9200},manager)
+  assert.equal(drift.status,'open')
+  assert.equal(drift.id,expected.id)
+  await h.cmd('direct.pricing.observe',{...observation,observationRevision:expected.revision},manager,409)
+  const otherDrift=await h.cmd('direct.pricing.observe',{...observation,propertyId:other.id,homeRevision:otherHome.revision})
+  assert.equal(otherDrift.status,'open')
+  await h.cmd('direct.pricing.assign',{id:otherDrift.id,revision:otherDrift.revision,assigneeId:scoped.id},manager,404)
+  assert.deepEqual((await h.state(manager)).rateObservations,[])
+  const assign={id:drift.id,revision:drift.revision,assigneeId:scoped.id}
+  await h.cmd('direct.pricing.assign',{...assign,assigneeId:cleaner.id},manager,400)
+  const submit=async (name,input)=>{
+   const action='/app/action?'+new URLSearchParams({name,returnTo:compare()})
+   const response=await h.mf.dispatchFetch(h.origin+action,{method:'POST',headers:{origin:h.origin,cookie:manager,
+    'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(input),redirect:'manual'})
+   assert.equal(response.status,303,await response.text())
+   const destination=response.headers.get('location')
+   assert.equal(destination,compare()+'&done='+name)
+   return read(manager,destination)
+  }
+  assert.match(await submit('direct.pricing.assign',assign),/Assigned to Rate Manager/)
+  await h.cmd('direct.pricing.assign',assign,manager,409)
+  await h.restart({now:'2030-01-02T17:00:00Z'})
+  html=await read(manager)
+  assert.match(row(html,date),/\$207\.01<br><small>Open discrepancy/)
+  assert.match(html,/Assigned to Rate Manager/)
+  assert.match(html,/Observed: \$207\.01 nightly · \$92\.00 cleaning/)
+  assert.match(await read(manager,compare(propertyId,'2030-04-02')),/Assigned to Rate Manager/)
+  assert.doesNotMatch(await read(h.owner,compare(other.id)),/\$92\.00|Rate Manager/)
+
+  // A configuration change alone must not close an observed exception.
+  await p.channel('booking-com','percent','15.00')
+  await h.cmd('direct.configure',{...p.input,revision:p.home.revision,cleaningCents:9200})
+  await p.refresh()
+  html=await read(manager)
+  assert.match(html,/Assigned to Rate Manager/)
+  const revisionField='observationRevision:'+date+'/'+observation.channel
+  const observationRevision=html.match(/name="observationRevision:2030-02-01\/booking-com" value="([^"]+)"/)?.[1]
+  assert.ok(observationRevision)
+  const matching={propertyId,homeRevision:p.home.revision,date,channel:'booking-com',sourceUrl:observation.sourceUrl,
+   nightlyDollars:'207.01',cleaningDollars:'92.00',extraGuestDollars:'20.01',[revisionField]:observationRevision}
+  html=await submit('direct.pricing.observe',matching)
+  assert.match(html,/Public price observation saved/)
+  assert.match(row(html,date),/\$207\.01<br><small>Matches expected/)
+  assert.match(html,/No open discrepancies for this home/)
+  await h.restart()
+  assert.match(await read(manager),/No open discrepancies for this home/)
+ }finally{await h.close()}
+})
+
+test('a chargeback packet needs fresh approval after revision and preserves its evidence and deadline after restart', async () => {
+ const h = await harness({now:'2030-01-05T18:00:00Z', outbound: request => assert.fail('Unexpected provider request: '+new URL(request.url).hostname)})
+ try {
+  const cleaner = await h.person('DisputeCleaner')
+  const home = await h.cmd('property.save',{name:'Dispute Cabin',ownerName:'Fran Example',ownerEmail:'fran@stay.example',commissionBps:2000})
+  const other = await h.cmd('property.save',{name:'Other Cabin',ownerName:'Other Owner',ownerEmail:'other@stay.example',commissionBps:2000})
+  await h.cmd('home.settings',{propertyId:home.id,address:'11 Lake Lane, Portland, ME',cleanerId:cleaner.id,timeZone:'America/New_York',checklist:['Cabin inspected'],photosRequired:1})
+  await h.cmd('direct.agreement.template',{propertyId:home.id,agreementTitle:'Dispute stay agreement',agreementState:'ME',agreement:'Quiet hours begin at 10 pm.',agreementRequired:true})
+  const reserve = (propertyId, guestName, guestEmail) => h.cmd('reservation.request',{propertyId,channel:'direct',start:'2030-01-02',end:'2030-01-04',guestName,guestEmail})
+  const {bookingId} = await reserve(home.id,'Riley Guest','riley@stay.example')
+  await reserve(other.id,'Different Guest','different@stay.example')
+
+  const agreement = (await h.accessState()).rentalAgreements.find(row => row.bookingId === bookingId)
+  const version = agreement.documents.at(-1)
+  const link = '/book/stay/agreement/' + agreement.token
+  assert.equal((await h.send(link,{version:version.id,sha256:version.sha256,name:'Riley Guest',email:'riley@stay.example',consent:'yes'})).status,303)
+  const signed = (await h.send(link+'/document/'+version.id)).text
+  const photo = (await readFile('tests/fixtures/checklist.png')).toString('base64')
+  let turnover = await h.cmd('turnover.prepare',{bookingId,cleanerId:cleaner.id,checklist:['Cabin inspected']})
+  await h.cmd('turnover.approve',{id:turnover.id,revision:turnover.revision})
+  turnover = (await h.state()).turnovers.find(row => row.id === turnover.id)
+  await h.cmd('turnover.complete',{id:turnover.id,revision:turnover.revision,checks:['Cabin inspected'],caption:'Inspected the cabin at checkout.',photo,mimeType:'image/png'},cleaner.cookie)
+
+  await h.cmd('inbox.address',{address:'guests@stay.example',revision:''})
+  const incoming = (from, id, content) => h.cmd('inbox.try',{source:[
+   'From: '+from,'To: guests@stay.example','Subject: About the stay','Message-ID: <'+id+'@stay.example>','',content
+  ].join('\n')})
+  const first = (await incoming('riley@stay.example','original','I checked out yesterday.')).message
+  await incoming('different@stay.example','other','Private evidence from another reservation.')
+  const payPage = '/app/direct?reservation=' + bookingId
+  const reservation = await h.send('/app/calendar?reservation='+bookingId,undefined,h.owner)
+  assert.ok(reservation.text.includes(payPage))
+  const at = '2030-01-10T17:45:00.000Z'
+  const facts = {bookingId,reference:'DISPUTE-110',reason:'Guest disputed the stay charge.',dueAt:at}
+  const formPost = (name, input) => h.mf.dispatchFetch(h.origin+'/app/action?'+new URLSearchParams({name,returnTo:payPage}),{
+   method:'POST',headers:{origin:h.origin,cookie:h.owner,'content-type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams(input)
+  })
+  await h.cmd('direct.chargeback.open',{...facts,dueAt:'2030-02-30T10:30'},h.owner,400)
+  const rejected = await formPost('direct.chargeback.open',{...facts,dueAt:''})
+  assert.equal(rejected.status,400)
+  const rejectedPage = await rejected.text()
+  assert.match(rejectedPage,/<details open><summary>Open a chargeback case/)
+  assert.match(rejectedPage,/Enter response deadline in UTC/)
+  assert.match(rejectedPage,/name="reference" type="text" value="DISPUTE-110"/)
+  assert.match(rejectedPage,/>Guest disputed the stay charge\.<\/textarea>/)
+  const formOpen = await formPost('direct.chargeback.open',{...facts,dueAt:'2030-01-10T17:45'})
+  assert.equal(formOpen.status,200)
+  assert.match(await formOpen.text(),/Case opened/)
+  const draft = await h.cmd('direct.chargeback.open', facts)
+  assert.equal(draft.dueAt, at)
+  assert.equal(draft.status,'draft')
+  const approval = row => ({id:row.id,revision:row.revision,confirm:'yes'})
+  const download = row => '/api/cabin/direct/chargebacks/'+row.id+'/'+row.revision+'/packet.json'
+  assert.equal((await h.send(download(draft),undefined,h.owner)).status,409)
+  const draftPage = await h.send(payPage,undefined,h.owner)
+  assert.match(draftPage.text,/Review exact evidence/)
+  assert.match(draftPage.text,/Signed electronically by: Riley Guest/)
+  assert.match(draftPage.text,/I checked out yesterday/)
+  assert.match(draftPage.text,/Inspected the cabin at checkout/)
+  assert.doesNotMatch(draftPage.text,/Private evidence from another reservation|Download approved packet/)
+
+  const approved = await h.cmd('direct.chargeback.approve',approval(draft))
+  const original = await h.send(download(approved),undefined,h.owner)
+  assert.equal(original.status,200)
+  assert.equal(original.value.packet.agreements[0].document,signed.replace(/^Browser at signing: .*\n/m, ''))
+  const unchanged = await h.cmd('direct.chargeback.revise',{...approval(approved),reason:facts.reason,dueAt:at})
+  assert.equal(unchanged.revision,approved.revision)
+  assert.equal(unchanged.status,'approved')
+  assert.equal((await h.send(download(approved),undefined,h.owner)).text,original.text)
+
+  const second = (await incoming('riley@stay.example','update','I used the cabin for both nights.')).message
+  const updatedDueAt = '2030-01-09T18:30:00.500Z'
+  const revised = await h.cmd('direct.chargeback.revise',{...approval(approved),reason:facts.reason,dueAt:'2030-01-09T18:30:00.5'})
+  assert.equal(revised.status,'draft')
+  assert.notEqual(revised.revision,approved.revision)
+  await h.cmd('direct.chargeback.approve',approval(approved),h.owner,409)
+  assert.equal((await h.send(download(approved),undefined,h.owner)).status,409)
+  assert.equal((await h.send(download(revised),undefined,h.owner)).status,409)
+  const staleForm = await formPost('direct.chargeback.revise',{...approval(approved),reason:'Keep this explanation for review.',dueAt:'2030-01-09T19:15'})
+  assert.equal(staleForm.status,409)
+  const stalePage = await staleForm.text()
+  assert.match(stalePage,/<details open><summary>Update deadline or refresh evidence/)
+  assert.match(stalePage,/>Keep this explanation for review\.<\/textarea>/)
+  assert.match(stalePage,/value="2030-01-09T19:15"/)
+  const updated = await formPost('direct.chargeback.approve',approval(revised))
+  assert.equal(updated.status,200)
+  assert.match(await updated.text(),/Download approved packet/)
+  const file = await h.send(download(revised),undefined,h.owner)
+  assert.equal(file.status,200)
+  assert.match(file.headers.get('content-disposition'),/^attachment; /)
+  assert.equal(file.value.dueAt,updatedDueAt)
+  assert.equal(file.value.approval.revision,revised.revision)
+  assert.deepEqual(file.value.packet.messages.filter(m => m.direction === 'in').map(m => [m.id,m.text]),[[first.id,'I checked out yesterday.'],[second.id,'I used the cabin for both nights.']])
+  assert.ok(file.value.packet.messages.some(m => m.direction === 'out' && m.text.includes('[private link]')))
+  assert.ok(!file.text.includes(agreement.token))
+  const photoPath = download(revised).replace('packet.json','photos/'+file.value.packet.turnovers[0].photos[0].id)
+  const photoResponse = await h.mf.dispatchFetch(h.origin+photoPath,{headers:{cookie:h.owner}})
+  assert.equal(photoResponse.status,200)
+  assert.equal(Buffer.from(await photoResponse.arrayBuffer()).toString('base64'),photo)
+  assert.equal(file.value.packet.turnovers[0].caption,'Inspected the cabin at checkout.')
+  assert.equal(file.value.packet.turnovers[0].photos[0].base64,photo)
+
+  const scopedManager = async (label, propertyId) => {
+   const staff = await h.cmd('member.save',{name:label,email:label.toLowerCase()+'@stay.example',pmsRole:'manager',propertyIds:[propertyId],actions:['finance:read','identity:read','inbox:read','operations:read','direct.chargeback.open','direct.chargeback.revise','direct.chargeback.approve'],active:true})
+   await h.cmd('member.invite',{id:staff.id})
+   return h.signIn(staff.email)
+  }
+  const allowed = await scopedManager('AllowedDispute',home.id)
+  const outside = await scopedManager('OutsideDispute',other.id)
+  assert.equal((await h.send(download(revised),undefined,allowed)).text,file.text)
+  assert.equal((await h.send(download(revised),undefined,'')).status,401)
+  assert.equal((await h.send(download(revised),undefined,cleaner.cookie)).status,403)
+  assert.equal((await h.send(download(revised),undefined,outside)).status,404)
+  assert.equal((await h.send(photoPath,undefined,outside)).status,404)
+  assert.doesNotMatch((await h.send(payPage,undefined,outside)).text,/DISPUTE-110/)
+  await h.cmd('direct.chargeback.revise',{...approval(revised),reason:facts.reason,dueAt:at},outside,404)
+
+  await incoming('riley@stay.example','later','A message received after approval.')
+  await h.restart({now:'2030-01-10T19:00:00Z'})
+  assert.match((await h.send(payPage,undefined,h.owner)).text,/Deadline passed/)
+  assert.equal((await h.send(download(revised),undefined,h.owner)).text,file.text)
+  const booking = (await h.state()).bookings.find(row => row.id === bookingId)
+  await erase(h,{entity:'guest',id:bookingId,revision:booking.revision})
+  assert.equal((await h.send(download(revised),undefined,h.owner)).status,404)
+ } finally { await h.close() }
 })

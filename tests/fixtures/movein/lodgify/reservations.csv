@@ -1,0 +1,4 @@
+Id,Type,Source,SourceText,Name,DateArrival,DateDeparture,Nights,HouseName,House_Id,Status,Email,Phone,Contact email
+00041,Booking,Manual,Airbnb,Parker Finch,08/11/2026,11/11/2026,3,"Juniper, Lake House",009,Booked,old@guest.example,+1 555 0100,parker@guest.example
+00042,Booking,Manual,,Avery Moss,09/11/2026,12/11/2026,3,"Juniper, Lake House",009,Cancelled,avery@guest.example,,avery@guest.example
+00043,Booking,Booking.com,,Quinn Rowan,10/09/2026,12/09/2026,2,"Juniper, Lake House",009,Booked,quinn@guest.example,,quinn@guest.example

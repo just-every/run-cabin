@@ -7,8 +7,10 @@ import { event, record } from './audit/write'
 import type { Bindings } from '../auth.server'
 import { mutate, SYSTEM } from './storage'
 import { need, query } from './model'
+import { homeSettings } from './homes'
 import { authorizeGuestWrite, atomic, findPortal, guestSession, sessionCookie, cookie, type PortalContext } from './portal/auth'
 import { sendGuestCode, verifyGuestCode } from './portal/challenge'
+import { checkoutAvailable, guestCheckoutAt } from './portal/checkout'
 import { verificationGate, wantsJson } from './portal/gate'
 import { portalHeaders, portalShell } from './portal/shell'
 import { portalAccess, stayJson, stayPage } from './portal/stay'
@@ -46,6 +48,20 @@ export async function guestStayResponse(request:Request,env:Bindings){
    await atomic(env.DB,[query('DELETE FROM cb_guest_sessions WHERE token_hash=?',sessionHash),event(actor,'guest.portal.session.end',new Date().toISOString(),{kind:'guestPortalLinks',id:p.link.id,bookingId:p.booking.id,propertyId:p.booking.propertyId,result:'guest_ended',facts:{guestRecipient:recipientHint(savedEmail(p.booking.guestEmail))}})])
    return new Response(null,{status:303,headers:{...portalHeaders,location:path,'set-cookie':cookie(sessionCookie,'',0)}})
   }
+  if(tail==='checkout'&&request.method==='POST'){
+   const context=p,value=await input(request)
+   need(value.revision===p.booking.revision,'Stay changed. Reopen your stay before confirming checkout.',409)
+   if(!guestCheckoutAt(p.booking))await mutate(env.DB,actor,'guest.portal.checkout',c=>{
+    const booking=authorizeGuestWrite(c,context,sessionHash)
+    need(booking.revision===value.revision,'Stay changed. Reopen your stay before confirming checkout.',409)
+    if(guestCheckoutAt(booking))return false
+    need(checkoutAvailable(booking,homeSettings(c,booking.propertyId),Date.parse(c.now)),'Checkout is available after your stay starts',409)
+    booking.guestCheckout={at:c.now,bookingRevision:booking.revision}
+    c.entityId=booking.id
+    return true
+   },changed=>changed)
+   return new Response(null,{status:303,headers:{...portalHeaders,location:path}})
+  }
   if(tail.startsWith('files/')){need(request.method==='GET'&&portalAccess(p).live,'Guide file not available',404);return await guestGuideFile(env,p,tail.slice(6))}
   const bridge=await portalBridge(request,env,p,sessionHash,tail);if(bridge)return bridge
   need(!tail||tail==='api','Not found',404)
@@ -67,7 +83,7 @@ export async function guestStayResponse(request:Request,env:Bindings){
    p=await findPortal(env,match[1]);reported=true
   }
   const access=portalAccess(p)
-  if(access.live&&access.code)await record(env.DB,actor,'guest.access.release',{kind:'codes',id:access.code.id,propertyId:p.booking.propertyId,bookingId:p.booking.id,revision:access.code.revision,result:'released'})
+  if(access.live&&access.code&&!access.failedLock)await record(env.DB,actor,'guest.access.release',{kind:'codes',id:access.code.id,propertyId:p.booking.propertyId,bookingId:p.booking.id,revision:access.code.revision,result:'released'})
   return wantsJson(request)?await stayJson(env,p):await stayPage(request,env,p,reported)
  }catch(error){
   const status=Number((error as {status?:number}).status)||500,message=status<500?(error as Error).message:'Could not open this stay. Reload and try again.'

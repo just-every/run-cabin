@@ -10,6 +10,7 @@ const qbo=qboEdge()
 test('channel payouts match stays, freeze expenses, email the owner, isolate their portal and post once to Pantry',()=>run(async h=>{
  const p=await h.cmd('property.save',{name:'Pine Ridge Cabin',ownerName:'Alex Carter',ownerEmail:'alex@stay.example',commissionBps:2000})
  const other=await h.cmd('property.save',{name:'Sandy Shores',ownerName:'Sam Lee',ownerEmail:'sam@stay.example',commissionBps:1500})
+ await h.cmd('ledger.configure',{propertyId:p.id,legalEntity:'Pine Ridge Rentals LLC'})
  const calendar=(uid,start,end)=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:${uid}\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${end}\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
  for(const [home,uid,channel,start,end] of [[p,'HM123ABC','Airbnb','20261001','20261005'],[p,'VR123456','Vrbo','20261007','20261010'],[other,'OTHER123','Airbnb','20261001','20261005']]){
   const d=await h.cmd('calendar.prepare',{propertyId:home.id,channel,calendar:calendar(uid,start,end)});await h.cmd('calendar.approve',{id:d.id,revision:d.revision})
@@ -18,6 +19,10 @@ test('channel payouts match stays, freeze expenses, email the owner, isolate the
  await h.cmd('payout.import',{propertyId:p.id,source:'airbnb',csv:csv.replace('970.00','960.00')},h.owner,400)
  const first=await h.cmd('payout.import',{propertyId:p.id,source:'airbnb',csv});assert.equal(first.matched,1)
  const repeat=await h.cmd('payout.import',{propertyId:p.id,source:'airbnb',csv});assert.equal(repeat.imported.length,0);assert.equal(repeat.duplicates.length,1)
+ const journals=(await h.state()).ledger.journals
+ assert.equal(journals.length,1);assert.equal(journals[0].sourceId,first.imported[0].id)
+ assert.equal(journals[0].lines.filter(l=>l.account==='cash').reduce((n,l)=>n+l.debitCents-l.creditCents,0),97000)
+ assert.equal(journals[0].lines.filter(l=>l.account==='ownerLiability').reduce((n,l)=>n+l.creditCents-l.debitCents,0),97000)
  await h.cmd('payout.import',{propertyId:p.id,source:'vrbo',csv:'Date,Type,Reservation ID,Check-in,Check-out,Currency,Gross booking amount,Commission,Processing fee,Net amount,Payout ID\n10/11/2026,Reservation,VR123456,10/07/2026,10/10/2026,USD,500.00,25.00,15.00,460.00,VR-PAYOUT-1\n'})
  const draft=await h.cmd('statement.prepare',{propertyId:p.id,month:'2026-10',expenses:[{description:'Replacement linens paid from owner funds',amountCents:5000}]})
  assert.equal(draft.grossCents,150000);assert.equal(draft.channelFeeCents,7000);assert.equal(draft.managementFeeCents,30000);assert.equal(draft.expenseCents,5000);assert.equal(draft.netCents,108000)

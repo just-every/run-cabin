@@ -1,10 +1,11 @@
 import { type Actor, type Context, owner, need, text, newId, sha, query, guard } from '../model'
 import { assertLive, mutate } from '../storage'
 import { canonicalJson } from '../../modules/import-kit/src/d1/index.ts'
-import { providerPlan, listingId } from './provider-plan'
+import { providerPlan } from './provider-plan'
+import { listingId } from './provider-ids'
 import { installRecords, removeRecords, type Inventory } from './provider-records'
 import { comparison, plannedTotals, importedTotals } from './reconcile'
-import type { Normalized } from './providers'
+import { lodgifyColumns, type Normalized } from './providers'
 interface Saved {id:string;actor_id:string;provider:string;fingerprint:string;plan:string;status:string;created_at:string;imported_at:string|null;signed_off_at:string|null;explanations:string|null;inventory:string|null}
 async function saved(db:D1Database,actor:Actor,id:string){
  const row=await db.prepare('SELECT * FROM cb_provider_moveins WHERE id=? AND actor_id=?').bind(id,actor.id).first<Saved>()
@@ -23,6 +24,9 @@ export async function providerJobs(db:D1Database,actor:Actor){
 /** Owner session and cb_meta fences cover preview, approval, sign-off and reversal alike. */
 export async function providerCommand(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>){
  owner(actor);await assertLive(db,actor)
+ if(name==='import.provider.columns'){
+  try{return lodgifyColumns(input.files)}catch(error){need(false,(error as Error).message,422)}
+ }
  if(name==='import.provider.preview'){
   const plan=await providerPlan(db,input),id=newId(),fingerprint=await sha(canonicalJson(plan))
   await mutate(db,actor,name,c=>{c.entityId=id;c.queries.push(query('INSERT INTO cb_provider_moveins(id,actor_id,provider,fingerprint,plan,status,created_at) VALUES(?,?,?,?,?,?,?)',id,actor.id,plan.provider,fingerprint,JSON.stringify(plan),'review',c.now))})
@@ -35,6 +39,7 @@ export async function providerCommand(db:D1Database,actor:Actor,name:string,inpu
   need(input.fingerprint===row.fingerprint,'Approve the exact preview fingerprint',409)
   need(row.status==='review','This move-in has already been imported or undone',409)
   need(plan.homes.length>0,'Correct the refused listing rows and preview again before importing',409)
+  need(plan.provider!=='lodgify'||plan.lodgifyMapped||plan.stays.length>0,'Supply a Lodgify Reservations report with at least one accepted booking and preview again',409)
   await mutate(db,actor,name,async c=>{
    fence(c,row);c.entityId=id
    for(const home of plan.homes){

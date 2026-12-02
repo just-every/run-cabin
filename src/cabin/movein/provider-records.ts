@@ -6,13 +6,16 @@ import { type Context, type Booking, type Connection, kinds, query, need, newId 
 import { dispatch } from '../dispatch'
 import { scheduleMessages } from '../inbox/schedule'
 import type { Normalized } from './providers'
-import { listingId } from './provider-plan'
+import { importedReservationIds } from './provider-plan'
+import { importRecordId, isLodgifyListing, listingId } from './provider-ids'
 export interface Inventory { properties:unknown[]; records:{kind:string;id:string;data:string}[]; guests:{id:string;source_id:string;data:string}[]; balances:{id:string;property_id:string;source_id:string;owner_email:string;amount_cents:number;as_of:string}[] }
 export function capture(c:Context,ids:Set<string>):Inventory{
  const bookings=new Set(c.data.bookings.filter(b=>ids.has(b.propertyId)).map(b=>b.id)),guests=new Set(c.data.guests.filter(g=>bookings.has(g.bookingId)).map(g=>g.id))
  return {properties:c.data.properties.filter(p=>ids.has(p.id)),records:kinds.flatMap(kind=>c.data[kind].filter(r=>'propertyId' in r&&ids.has(String(r.propertyId))||kind==='guests'&&'bookingId' in r&&bookings.has(String(r.bookingId))||kind==='guestMerges'&&'fromId' in r&&'intoId' in r&&(guests.has(String(r.fromId))||guests.has(String(r.intoId)))).map(r=>({kind,id:r.id,data:JSON.stringify(r)}))),guests:[],balances:[]}
 }
 export async function installRecords(c:Context,id:string,plan:Normalized):Promise<Inventory>{
+ const importedIds=await importedReservationIds(c.db,plan.provider,c.data.bookings)
+ need(!plan.stays.some(stay=>importedIds.has(stay.externalId)),'A provider reservation now exists. Preview the exports again.',409)
  const ids=new Set<string>()
  for(const home of plan.homes){
   const propertyId=listingId(plan.provider,home.externalId);ids.add(propertyId)
@@ -27,8 +30,19 @@ export async function installRecords(c:Context,id:string,plan:Normalized):Promis
   c.data.exports.push({id:newId(),revision:newId(),propertyId,token:Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join(''),createdAt:c.now,createdBy:c.actor.id})
  }
  for(const stay of plan.stays){
-  const guest=plan.guests.find(g=>g.externalId===stay.guestId)!
-  const booking:Booking={id:`${id}:stay:${stay.externalId}`,revision:newId(),uid:stay.icalUid??`${plan.provider}:${stay.externalId}`,propertyId:listingId(plan.provider,stay.listingId),channel:stay.channel,start:stay.start,end:stay.end,summary:guest.name,kind:'stay',status:stay.status,cancelled:stay.status==='cancelled',approvedAt:c.now,source:'migration',guestName:guest.name,...(guest.email?{guestEmail:guest.email}:{}),...(guest.phone?{guestPhone:guest.phone}:{}),channelRef:stay.channelRef??stay.externalId}
+  const bookingId=importRecordId(plan.provider,id,'stay',stay.externalId)
+  need(!c.data.bookings.some(b=>b.id===bookingId),'A provider reservation now exists. Preview the exports again.',409)
+  const guest=stay.guestContact??plan.guests.find(g=>g.externalId===stay.guestId)!
+  const channelRef=stay.channelRef??(plan.provider==='uplisting'?undefined:stay.externalId)
+  const booking:Booking={
+   id:bookingId,revision:newId(),uid:stay.icalUid??`${plan.provider}:${stay.externalId}`,
+   propertyId:listingId(plan.provider,stay.listingId),channel:stay.channel,start:stay.start,end:stay.end,
+   summary:guest.name,kind:'stay',status:stay.status,cancelled:stay.status==='cancelled',approvedAt:c.now,
+   source:'migration',guestName:guest.name,...(guest.email?{guestEmail:guest.email}:{}),...(guest.phone?{guestPhone:guest.phone}:{}),
+   ...(channelRef?{channelRef}:{}),...(stay.arrivalTime?{arrivalTime:stay.arrivalTime}:{}),...(stay.departureTime?{departureTime:stay.departureTime}:{}),
+   ...(plan.provider==='uplisting'?{moveInMessagingPaused:true}:{}),
+  }
+  if(plan.provider==='lodgify')booking.moveInAt=c.now
   c.data.bookings.push(booking)
  }
  // Include the same automatic operations as a reservation created through any other public door.
@@ -39,7 +53,7 @@ export async function installRecords(c:Context,id:string,plan:Normalized):Promis
   inventory.guests.push(row);c.queries.push(query('INSERT INTO cb_movein_guests(id,movein_id,source_id,data) VALUES(?,?,?,?)',row.id,id,row.source_id,row.data))
  }
  for(const balance of plan.balances){
-  const row={id:`${id}:balance:${balance.externalId}`,property_id:listingId(plan.provider,balance.listingId),source_id:balance.externalId,owner_email:balance.ownerEmail,amount_cents:balance.amountCents,as_of:balance.asOf}
+  const row={id:importRecordId(plan.provider,id,'balance',balance.externalId),property_id:listingId(plan.provider,balance.listingId),source_id:balance.externalId,owner_email:balance.ownerEmail,amount_cents:balance.amountCents,as_of:balance.asOf}
   inventory.balances.push(row);c.queries.push(query('INSERT INTO cb_opening_balances(id,movein_id,property_id,source_id,owner_email,amount_cents,as_of) VALUES(?,?,?,?,?,?,?)',row.id,id,row.property_id,row.source_id,row.owner_email,row.amount_cents,row.as_of))
  }
  return inventory
@@ -48,6 +62,7 @@ const stable=(rows:unknown[])=>JSON.stringify([...rows].sort((a:any,b:any)=>Stri
 export async function removeRecords(c:Context,id:string,inventory:Inventory){
  const ids=new Set((inventory.properties as {id:string}[]).map(p=>p.id)),current=capture(c,ids)
  need(stable(current.properties)===stable(inventory.properties)&&stable(current.records)===stable(inventory.records),'Imported listings or dependent records changed. Undo is blocked to preserve your work.',409)
+ need(!c.data.inbox.some(inbox=>inbox.lifecycle?.homes.some(home=>ids.has(home.propertyId)&&isLodgifyListing(home.propertyId))),'An imported Lodgify listing now has its own message schedule. Undo is blocked to preserve your work.',409)
  const guests=(await c.db.prepare('SELECT id,source_id,data FROM cb_movein_guests WHERE movein_id=?').bind(id).all()).results
  const balances=(await c.db.prepare('SELECT id,property_id,source_id,owner_email,amount_cents,as_of FROM cb_opening_balances WHERE movein_id=?').bind(id).all()).results
  need(stable(guests)===stable(inventory.guests)&&stable(balances)===stable(inventory.balances),'Imported guests or owner balances changed. Undo is blocked to preserve your work.',409)

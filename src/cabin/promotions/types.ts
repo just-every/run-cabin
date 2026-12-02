@@ -13,6 +13,7 @@ export interface PromotionPolicy {
 export interface PromotionBooking extends Booking { departureTime?:string; promotionIds?:string[] }
 export interface PromotionOffer {
  restorePaused?:boolean;
+ gapRecommendationRevision?:string;
  id:string; revision:string; propertyId:string; bookingId:string; bookingRevision:string; policyRevision:string;
  kind:PromotionKind; title:string; status:'draft'|'sent'|'checkout'|'applied'|'expired'|'cancelled'|'refund_due'|'refunded';
  createdAt:string; createdBy:string; expiresAt:string; tokenHash:string; tokenSealed:string; email:string;
@@ -27,4 +28,11 @@ export interface PromotionOffer {
  appliedAt?:string; appliedBookingRevision?:string; revertedAt?:string; error?:string;
  refund?:{amountCents:number;retainedCents:number;reason:string;requestedAt?:string;providerId?:string;
  status:'due'|'requested'|'uncertain'|'pending'|'succeeded'|'failed';completedAt?:string};
+}
+export type PreparedPromotion = Omit<PromotionOffer,'tokenHash'|'tokenSealed'>
+export const approveGapAction = 'promotion.recommendation.approve'
+export interface GapRecommendation {
+ bookingId:string; propertyId:string; night:string; end:string
+ estimate?:{amountCents:number; costCents:number; providerFeeReserveCents:number; netCents:number}
+ revision?:string; reason?:string
 }

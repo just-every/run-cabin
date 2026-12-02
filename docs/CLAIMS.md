@@ -103,9 +103,9 @@ FIN-007 is done (26 October): owner-consented Accounting OAuth and reviewed prop
 <!-- contract-status:FIN-008:start -->
 FIN-008 · US occupancy, lodging and sales-tax obligations · partial.
 
-Evidence: `src/cabin/taxes/`; `migrations/core/0029_taxes.sql`; `tests/taxes.test.mjs` — monthly lodging tax and quarterly jurisdiction reviews conserve monthly levies across boundaries, overlap, late refunds and restart; `tests/tax-periods-browser.mjs` — native quarterly preparation, approval and exact export with phone review use; `docs/taxes.md`; `src/cabin/direct/`; `tests/direct.test.mjs`.
+Evidence: `src/cabin/taxes/`; `migrations/core/0029_taxes.sql`; `tests/taxes.test.mjs` — monthly lodging tax and quarterly jurisdiction reviews conserve monthly levies across boundaries, overlap, late refunds and restart, plus mail-disabled packet download, manual handoff, acknowledgement-gated filing, a single state payment and outstanding county liability; `tests/tax-periods-browser.mjs` — native quarterly review, frozen download and mail-disabled handoff, acknowledgement and payment forms, plus separate county phone review; `tests/archive.test.mjs` — frozen packet bytes, handoff fields, authority decision order and payment evidence survive installation restore; `docs/taxes.md`; `src/cabin/direct/`; `tests/direct.test.mjs`.
 
-Remaining: Source-backed monthly and calendar-quarter reviews preserve separate state, county and city levies, documented channel collection, host liability and original ledger postings. Jurisdiction selection, stale and overlapping approval refusal, linked late-refund supplements, immutable monthly reviews and exact exports are implemented. Quarterly approval is an accountant review, never statutory filing or remittance. Remaining: selected authorized statutory partner filing and remittance plus actual direct and OTA stays in two jurisdictions with mixed collection, exemption and refund, separate accepted levies, statutory acknowledgments, payment and remaining-liability reconciliation; required partner and OTA accounts are not held. Other nonmonthly periods, differing taxable bases and automatic jurisdiction and rate lookup remain open. Existing direct checkout and source-backed monthly accountant-packet evidence remain; no real statutory receipt is claimed.
+Remaining: Source-backed monthly and calendar-quarter reviews preserve separate state, county and city levies, documented channel collection, host liability and original ledger postings. Jurisdiction selection, stale and overlapping approval refusal, linked late-refund supplements, immutable monthly reviews and exact exports are implemented. Staff can download a frozen jurisdiction packet and record a manual handoff, authority acknowledgement and payment evidence with mail disabled. Filing status and unpaid balances are tracked per jurisdiction. Live authorized partner filing and remittance still require proof from actual direct and OTA stays in two jurisdictions with mixed collection, exemption and refund, separate accepted levies, statutory acknowledgments, payment and remaining-liability reconciliation. Other nonmonthly periods, differing taxable bases and automatic jurisdiction and rate lookup remain open.
 <!-- contract-status:FIN-008:end -->
 
 <!-- contract-status:PRICE-002:start -->
@@ -255,9 +255,9 @@ Remaining: Source-linked native cases and manually obtained provider records now
 <!-- contract-status:FIN-002:start -->
 FIN-002 · Payout reconciliation per reservation · partial.
 
-Evidence: `src/cabin/finance/`; `tests/finance.test.mjs`; `tests/direct.test.mjs`.
+Evidence: `src/cabin/finance/`; `tests/finance.test.mjs`; `tests/direct.test.mjs`; `tests/ledger.test.mjs` — “FIN-002: one bank deposit clears two stays and a refund in a reviewed provider payout batch”.
 
-Remaining: Airbnb/Vrbo USD payout CSVs match stays with actual imported fees and unmatched review. Stripe test automatic USD payouts match direct payment intents; live USD acceptance still needs an eligible automatic USD payout (fleet test account settles AUD). Partner APIs, FX, bank receipt and full exception closure remain later.
+Remaining: Airbnb/Vrbo USD payout CSVs match stays with actual imported fees and unmatched review. In the trust ledger, accountants can preview the signed total of an imported provider batch, compare it to one bank deposit and approve a zero-difference match of the existing reservation journals for the designated account’s home and legal entity. The synthetic receipt test covers two stays and a refund, refusal of a one-cent difference and journal reuse, scope isolation, and reconciliation with no duplicate cash posting. A later receipt leaves earlier outstanding items intact. Browser and archive journeys exercise approval and preservation of the matched source records. Stripe test automatic USD payouts match direct payment intents; live USD acceptance still needs an eligible automatic USD payout (fleet test account settles AUD). Partner APIs, FX, live bank receipt acceptance and full exception closure remain later.
 <!-- contract-status:FIN-002:end -->
 
 <!-- contract-status:FIN-003:start -->
@@ -267,3 +267,179 @@ Evidence: `src/cabin/properties/terms.ts`; `src/cabin/finance/allocation-command
 
 Assessment: Effective-dated frozen models select commission bases, fixed/percentage fees, cleaning, pass-through/tax responsibility, reserves and owner interests. Exact source-backed revenue and shared-invoice approval retains accountant-reviewed mappings and evidence, posts balanced owner/manager liabilities and feeds frozen statement totals. Desktop and phone product forms exercised.
 <!-- contract-status:FIN-003:end -->
+
+<!-- contract-status:CABIN-11:start -->
+CABIN-11 · Move-in with preview, reconciliation and undo · done.
+
+Evidence: `src/cabin/movein/`; `tests/movein.test.mjs`; `tests/movein-register.test.mjs`.
+
+Assessment: The property register retains native edits on undo. Supported provider reports require explained reconciliation differences before sign-off.
+<!-- contract-status:CABIN-11:end -->
+
+<!-- contract-status:MIGRATE-001:start -->
+MIGRATE-001 · Reviewed property-register move-in · done.
+
+Evidence: `src/cabin/movein/csv.ts`; `src/cabin/movein/index.ts`; `src/cabin/movein/targets.ts`; `src/cabin/ui/movein.ts`; `tests/movein-register.test.mjs`; `tests/archive.test.mjs`; `docs/move-in.md`.
+
+Assessment: Exact original CSV bytes and source fingerprint accompany normalized accepted rows and persisted per-row refusals. Owner-only immutable-plan approval publishes homes without users, inventory or funds. Commit-time collision/authority guards, resumable batches and durable journals support safe undo that preserves edits and dependent owner/tax/ledger/operational work. Erasure retires retained source and withdrawn previews. Product forms, reload, approval, native edit and retained undo dispositions exercised locally at 1440 and 390.
+<!-- contract-status:MIGRATE-001:end -->
+
+<!-- contract-status:MIGRATE-005:start -->
+MIGRATE-005 · Migration from reservation source D · partial.
+
+Evidence: `src/cabin/movein/providers/lodgify-native.ts`; `src/cabin/movein/providers/lodgify.ts`; `tests/movein.test.mjs`; `tests/movein-browser.mjs`; `docs/move-in-formats.md`.
+
+Remaining: The documented Lodgify booking CSV imports past and future stays and guest contacts by stable booking and rental IDs, with supplemental owner terms, opening balances and feeds. A separate column-mapping form accepts listing and reconciled USD balance CSVs and preserves the chosen date order for review. The preview lists the handling of every CSV column and identifies missing artifacts. Imported stays require a home-specific schedule for automatic reminders and suppress historical messages. Refusals, reconciliation, replay protection, new Cabin guest links and installation isolation are tested with synthetic data. Property content and media, rates, messages, agreements, payment and refund history, tasks, website redirects and original guest links remain open.
+<!-- contract-status:MIGRATE-005:end -->
+
+<!-- contract-status:MIGRATE-006:start -->
+MIGRATE-006 · Switching from automation and field-operations sources · partial.
+
+Evidence: `src/cabin/movein/providers/hospitable.ts`; `tests/hospitable-movein.test.mjs`; `docs/move-in-formats.md`.
+
+Remaining: Hospitable’s Full Reservation Details CSV imports homes, historical and future stays, and guest contacts with supplementary owner terms, opening USD balances and retained iCal links. Preview shows source-row refusals and named excluded columns. Automatic guest messaging for imported homes starts disabled pending explicit home configuration. Full acceptance still requires a permissioned account export and live cutover, Hospitable guest-message, automation, pricing, lock and statement history, Breezeway field-operations import, and the single-workflow and readiness journey.
+<!-- contract-status:MIGRATE-006:end -->
+
+<!-- contract-status:MIGRATE-007:start -->
+MIGRATE-007 · CSV history, cutover rehearsal and accountable go-live · partial.
+
+Evidence: `src/cabin/movein/reconcile.ts`; `src/cabin/movein/provider-import.ts`; `src/cabin/ui/movein.ts`; `tests/movein.test.mjs`; `tests/movein-uplisting.mjs`; `docs/move-in-formats.md`.
+
+Remaining: Source versus saved reservation counts, future nights and opening owner balances; owner sign-off requires every difference and refused row accounted for. Stable listing IDs retain iCal links and imported holds; undo preserves edited/dependent data by refusing reversal. Uplisting Bookings Report imports local arrival and departure times, lists excluded source columns and pauses automatic messages until owner review. Full vendor history, live cutover and channel partner account reconnection remain open.
+<!-- contract-status:MIGRATE-007:end -->
+
+<!-- contract-status:PRICE-001:start -->
+PRICE-001 · Revenue planner and dynamic pricing connections · partial.
+
+Evidence: `src/cabin/pricing/`; `tests/direct.test.mjs` — “nightly rate CSV drafts need approval, flag limits and preserve signed direct quotes” through `tests/rate-planner.mjs` (property-scoped access, CSV source and field validation, floor and ceiling conflicts, exact audited approval, and unchanged signed prices); `tests/quotes-browser.test.mjs` (file upload, phone and desktop calendar layout, and publication); `tests/quotes-archive.test.mjs` (draft and published plan survive restore); `docs/native-pricing.md`.
+
+Remaining: Live PriceLabs, Wheelhouse and Beyond adapters, stay restriction imports, stale feed alerts and acknowledged OTA publication remain open.
+<!-- contract-status:PRICE-001:end -->
+
+<!-- contract-status:OPS-008:start -->
+OPS-008 · A day board of departures, arrivals and readiness · partial.
+
+Evidence: `src/cabin/guest.ts`; `src/cabin/portal/stay.ts`; `src/cabin/ui/departures.ts`; `tests/guest-portal.test.mjs`; `src/cabin/ui/requests.ts`; `src/cabin/ui/readiness.ts`; `src/cabin/readiness.ts`; `src/cabin/ui/turnovers.ts`; `src/cabin/ui/calendar.ts`; `tests/readiness.test.mjs`; `tests/readiness-browser.test.mjs`; `tests/turnovers.test.mjs`; `tests/cabin.test.mjs`; `docs/day-board.md`.
+
+Remaining: The chosen property-local day now lists all confirmed stay departures, scheduled checkout from the reservation/home, actual checkout time and source from guest confirmation or current cleaner and staff evidence, explicit unknowns and source links even without another arrival or turnover. Existing readiness cards show the next arrival, cleaner/window, locally generated code state and photos with the readiness summary. Multiple Eastern/Hawaii homes, unrecorded departures, cancellations, role limits and source links are asserted; desktop/phone day selection and navigation exercised at 1440/390. Selected-day declined non-direct stay requests now retain their historical reasons and exact request/overlap source links, including records older than the recent-request window. These are Cabin decisions. Verified guests can confirm checkout from their stay page once the stay has started. The board shows the first confirmation in the home's time zone with Guest portal as the source. Checkout hides door codes, arrival instructions and guide downloads from the guest portal. Tests cover retries after restart, refusal of another stay's session, the requirement to complete cleaning, photo and readiness checks, continued approval of unaffected calendar drafts, and retention of the checkout evidence after archive restore. Lock-event checkout, provider-confirmed access, channel-side declined or expired outcomes and the full five-home integrated acceptance journey remain open. Whole-clause acceptance needs real OTA accounts for externally acknowledged decisions and a connected lock provider for access confirmation. See `docs/lock-sandbox.md`.
+<!-- contract-status:OPS-008:end -->
+
+<!-- contract-status:AGENT-004:start -->
+AGENT-004 · Optimize profitable occupancy without breaking readiness · partial.
+
+Evidence: `src/cabin/direct/rules.ts`; `src/cabin/promotions/recommendations.ts`; `docs/promotions.md`; `tests/promotions.test.mjs` — Direct bookings shows forecast net and current inventory, cleaning and contribution blockers. Property-scoped approval rejects stale prices and saves one unsent draft across concurrent requests and restart. Sending and guest acceptance recheck current stay rules.
+
+Remaining: Booking-pace and external pricing feeds, approved live channel rate publication, and end-to-end proof that a purchased recommendation updates operations and access and realizes owner net against its forecast.
+<!-- contract-status:AGENT-004:end -->
+
+<!-- contract-status:RES-004:start -->
+RES-004 · Stay rules, fees and cancellation policies · partial.
+
+Evidence: `tests/direct.test.mjs` — “direct booking enforces dated rates, notice, buffers, saved terms and checkout refusals” (effective date boundaries, weekday matching and fallback, exact nightly breakdown and total, advance notice, booking window, preparation buffers including linked physical rooms, stale terms, signed checkout and retained cancellation policy after restart); “a signed direct checkout receives Stripe test payment, verifies identity, holds a deposit and closes every channel export” (paid total and fees); “PAY-003 settles approved claims, rent refunds, saved cancellations and changes once with receipts and balanced tax and owner books” (saved cancellation settlement); `tests/quotes-browser.test.mjs` — “dated native rates and preparation settings govern the guest breakdown and refusal on desktop and phone” through `tests/direct-rules-browser.mjs` (native settings, priced breakdown and refusal at 1440 and 390); `tests/direct.test.mjs` — “RES-004: property weekdays govern guest checkout and staff quotes without changing confirmed stays” (manager form, property-scoped staff authorization, weekday refusals including stale guest checkout, valid guest checkout, pending quote revalidation and confirmed stay retention after restart); `tests/direct-rules-browser.mjs` (weekday settings and guest refusal at 1440 and 390, with refusal before Stripe setup); `tests/quotes-archive.test.mjs` (weekday settings and quoted terms survive restore); `docs/direct-bookings.md`.
+
+Remaining: Native quotes and direct checkout support dated seasonal and weekday rates, notice, booking windows, preparation buffers and per-property check-in and checkout weekdays alongside the existing stay limits, gaps, occupancy, cleaning and extra-guest fees. Saved cancellation terms already exist and remain frozen. Still open: pet fees, effective-dated cancellation policy selection, inclusive fee and tax options, and consistent OTA rate and restriction publication with named unsupported restrictions and actual accepted channel readback. Authorized Airbnb, Vrbo and Booking.com host listings and sessions remain an external dependency; synthetic edges do not prove live publication. Per-channel adjustments and length discounts belong to PRICE-002.
+<!-- contract-status:RES-004:end -->
+
+<!-- contract-status:PRICE-003:start -->
+PRICE-003 · One rate sent to every channel · partial.
+
+Evidence: `tests/direct.test.mjs` — “PRICE-003 compares 60 nights, keeps assigned drift across reloads, and clears it on a matching public observation” (native schedule parity, dated rates and floors, deliberate markup and fees, scoped entry, durable assignment and fresh matching clearance); `tests/quotes-browser.test.mjs` — “the rate comparison fits desktop and phone and accepts a public price through the staff form” (including stale form refusal); `tests/archive.test.mjs` (observation and assignment round trip); `docs/native-pricing.md`..
+
+Remaining: Live publication of rates, fees and restrictions to authorized channel listings, accepted price readback, automatic drift detection and one-step republish remain open.
+<!-- contract-status:PRICE-003:end -->
+
+<!-- contract-status:API-001:start -->
+API-001 · Documented API, webhooks and Zapier automation · partial.
+
+Evidence: `docs/reservation-api.md`; `src/cabin/http.ts`; `src/cabin/permissions/reservation-api.ts`; `src/cabin/reservations/commands.ts`; `tests/reservations.test.mjs` covers v1 manual direct reservations, concurrent retries, pagination, cross-home isolation, AUTH-002 property/action grants, revocation and offboarding; `tests/archive.test.mjs` covers reservation and retry receipt restore with fresh credentials.
+
+Remaining: Other domain APIs, signed webhook delivery and replay, and live Zapier consumption remain open.
+<!-- contract-status:API-001:end -->
+
+<!-- contract-status:SYNC-006:start -->
+SYNC-006 · Inventory holds, measured closure latency and double-booking prevention · partial.
+
+Evidence: `src/cabin/inventory.ts`; `src/cabin/storage.ts`; `src/cabin/ical-export.ts`; `src/cabin/channel-agent/`; `src/cabin/ui/channels.ts`; `src/cabin/direct/stop-sell.ts`; `tests/cabin.test.mjs`; `tests/channel-agent.test.mjs` (SYNC-006 fake-clock browser receipts and direct checkout)..
+
+Remaining: Version-guarded unit/night allocation, iCal exports and browser closure jobs are implemented. Channels measures inventory commit to browser confirmation for each tracked closure, assigns missing receipts after two minutes to the installation owner, and offers a durable per-home pause for new direct checkout. The synthetic browser test covers all three channels, a delayed confirmation across restart and a saved stay during stop-sell. Remaining: live API submission and confirmation timing, live channel evidence, public-door direct/OTA allocation race and assigned late-collision recovery.
+<!-- contract-status:SYNC-006:end -->
+
+<!-- contract-status:MESSAGE-001:start -->
+MESSAGE-001 · Unified channel, SMS, email and WhatsApp inbox · partial.
+
+Evidence: `src/cabin/inbox/threads.ts`; `src/cabin/inbox/inbound.ts`; `src/cabin/inbox/deliver.ts`; `src/cabin/inbox/adapters/twilio.ts`; `src/cabin/inbox/adapters/booking.ts`; `src/cabin/ui/inbox.ts`; `src/cabin/http.ts`; `tests/inbox.test.mjs` — “MESSAGE-001: reservation email attachments download once with exact bytes and obey property grants and erasure”.
+
+Remaining: One thread per guest, keyed by the email (else phone) on their stays, joins every stay from any channel or direct, guest email routed to the install's address (Reply-To honored, quoted history left out, other addresses refused unread), the host's replies by email threaded under the guest's message, and submitted, sent, suppressed, unavailable and failed states. Twilio texts and Booking.com messages run through adapters tested only against documented-shape fixtures: texting waits on the owner's US A2P registration and Booking.com on a connectivity partner account, and the page says so. Reservation-matched guest email retains photos and PDFs for download by staff with inbox access to the message’s property. Multipart replay retains one copy of each file, and reviewed guest erasure removes the files and their download links. Remaining: full Airbnb and Vrbo messaging, WhatsApp, attachments from other channels, and inquiry and alteration actions.
+<!-- contract-status:MESSAGE-001:end -->
+
+<!-- contract-status:PAY-004:start -->
+PAY-004 · Protection partners and chargeback casework · partial.
+
+Evidence: `src/cabin/direct/chargebacks.ts`; `src/cabin/direct/chargeback-ui.ts`; `tests/direct.test.mjs` — synthetic dispute opened from reservation payments; review covers the UTC response deadline, signed agreements, guest correspondence and completed turnover evidence. Revising evidence or the deadline requires fresh approval. The approved JSON packet preserves evidence, photo bytes and the deadline across restart for manual submission; `tests/archive.test.mjs` verifies the same download after a public CLI export and import while reservation service stays paused.
+
+Remaining: Partner enrollment, provider outcomes and reservation or owner adjustments remain open.
+<!-- contract-status:PAY-004:end -->
+
+<!-- contract-status:GUEST-003:start -->
+GUEST-003 · Reviews and consented repeat-guest marketing · partial.
+
+Evidence: `src/cabin/inbox/deliver.ts`; `src/cabin/guests/feedback.ts`; `src/cabin/issues/records.ts`; `tests/lifecycle.test.mjs` proves one post-checkout request, 14-day expiry, private rating and comment, and one Stay Recovery case for ratings of 1 or 2 with scoped host assignment and recorded resolution; `tests/archive.test.mjs` covers portable feedback and inactive links; `docs/lifecycle-messages.md`.
+
+Remaining: Public channel review tracking and approved scheduled replies, consented Mailchimp sync and opt-out propagation, campaign attribution, and separately scheduled thank-you messages remain.
+<!-- contract-status:GUEST-003:end -->
+
+<!-- contract-status:SYNC-005:start -->
+SYNC-005 · Listing content and distribution · partial.
+
+Evidence: `src/cabin/listings/review.ts`; `src/cabin/ui/channels.ts`; `tests/listing-reviews.test.mjs`; `tests/archive.test.mjs`.
+
+Remaining: Managers review property and booking-site content, preserve channel description overrides, and approve current revisions for per-channel JSON downloads using only selected gallery photos. The archive round trip retains the approved update and original photo bytes, and property erasure removes its listing review records. Live OTA publishing, supported fee mapping, provider acceptance and rejections, and approved Google Vacation Rentals connectivity and referrals remain open.
+<!-- contract-status:SYNC-005:end -->
+
+<!-- contract-status:FIN-009:start -->
+FIN-009 · US owner and contractor tax reporting · partial.
+
+Evidence: `src/cabin/taxes/workpapers.ts`; `src/cabin/taxes/workpapers-ui.ts`; `migrations/core/0070_1099_workpapers.sql`; `tests/taxes.test.mjs`; `tests/tax-periods-browser.mjs`. Explicit whole-portfolio grants guard the year-end review and accountant CSV. Paid evidence reconciles to export totals, unpaid invoices stay outside the workpaper, same-year reversals must match the original review, and frozen CSVs retain their exact bytes. The synthetic journey exercises desktop and phone, rejects cleaner and property-limited access, and checks isolation between installations. `docs/portable-records.md` documents workpaper data omitted from ordinary archives.
+
+Remaining: Restricted W-9 and tax ID custody, authorized partner submission, acceptance and rejection, filing corrections, and recipient delivery remain open.
+<!-- contract-status:FIN-009:end -->
+
+<!-- contract-status:SYNC-007:start -->
+SYNC-007 · Inspectable sync failures and safe recovery · partial.
+
+Evidence: `tests/calendars-sync.test.mjs` exercises retained holds across restart, HTTP-date and fallback retries, a ten-attempt history, and a single confirmed recovery when a manual sync overlaps the due poll. Failed iCal reads retain existing holds and keep the assigned exception open until a successful read. `tests/archive.test.mjs` round-trips retry history and verifies explicit reconnection. See `src/cabin/channels.ts`, `src/cabin/ui/channels.ts`, `tests/cabin.test.mjs`, `src/cabin/channel-agent/`, `scripts/channel-agent/` and `tests/channel-agent.test.mjs`..
+
+Remaining: Provider event ordering, push throttling, uncertain-write reconciliation and live channel proof remain pending.
+<!-- contract-status:SYNC-007:end -->
+
+<!-- contract-status:OPS-005:start -->
+OPS-005 · Stay-bound smart-lock automation · partial.
+
+Evidence: `src/cabin/codes.ts`; `src/cabin/dispatch.ts`; `src/cabin/locks.ts`; `src/cabin/guest.ts`; `tests/turnovers.test.mjs` (line 15); `src/cabin/locks/backup.ts`; `src/cabin/readiness/backup.ts`; `src/cabin/portal/stay.ts`; `tests/guest-portal.test.mjs` (OPS-005); `tests/archive.test.mjs` (DATA-001); `docs/backup.md`.
+
+Remaining: Every confirmed stay gets a guest code valid check-in to check-out and each assigned turnover a cleaner code for its window, without staff action; windows move with the stay and codes are revoked on cancellation or reassignment; the guest sees theirs on a secret stay page. Codes are pushed through a Seam adapter tested only against Seam-shaped fixtures: the owner's lock account is not connected, so codes are set by hand and the page says so (unavailable on RER Managed until its provider relay). A human may approve early arrival from the inbox only after verified readiness, moving the guest and preceding cleaner windows with one confirmation (`src/cabin/inbox/arrival.ts`, `tests/replies.test.mjs`). Readiness lets a manager report an observed lock failure, assign one blocking repair per stay and home, and approve time-bound backup instructions in the verified guest portal. Repeated submissions reuse the open repair. A fresh report after closure creates a new blocking repair and requires fresh approval. Tests cover scoped assignment, release after agreement, identity and payment checks, and withdrawal on repair closure or cancellation. Portable archives retain the repair history and retired approval metadata. Private instructions require fresh approval after restore. Automatic battery/offline alerts and complete device verification are still open. Held-key read-only discovery on 23 October confirms one sandbox Schlage Encode; the provider list has no RemoteLock entry, so the required eight-family journey needs an authorized RemoteLock-capable connection outside this held route. Metadata is not provisioning proof; `docs/lock-sandbox.md`.
+<!-- contract-status:OPS-005:end -->
+
+<!-- contract-status:RES-005:start -->
+RES-005 · Linked rooms and whole-property inventory · partial.
+
+Evidence: `tests/cabin.test.mjs` — “linked physical rooms preserve independent capacity through source cancellation and whole-home sale” (explicit room assignment, independent room B, room and whole-home refusal, source cancellation, surviving holds, both room exports, exclusive checkout, blocks and retained source conflicts); `tests/quotes-browser.test.mjs` — “RES-006: staff issue and revise a quote, then a mobile or desktop guest signs and completes one checkout” (saved assignment, quote and checkout refusal before payment, source cancellation, signed whole-home checkout and both room exports; property, calendar, refusal, quote and confirmation screens at 1440 and 390); `tests/channel-agent.test.mjs` — “channel agent connects isolated profiles, closes other channels from an iCal booking, and safely reopens its own closures” (separate listing profiles on the same channel, duplicate listing refusal, both rooms closed on all three channels, acknowledged synthetic browser outcomes, isolated disconnect and reconnect, restart and refusal to reopen while another room holds capacity; native connection forms and outcomes at 1440 and 390 through `tests/linked-channel-browser.mjs`); `tests/quotes-archive.test.mjs` — “RES-006 / DATA-001: public archive restore retains quoted terms without reviving links, inventory holds or email” (physical assignments survive archive); `tests/reservations.test.mjs` — “RES-005: staff assign one free physical room for the entire stay” (staff forms, saved physical assignment after restart, room and whole-home blocks, exclusive checkout, property grants and competing bookings for the last room); `docs/shared-inventory.md`..
+
+Remaining: Native physical-unit inventory and automatic room assignment for staff bookings are built. Still requires an authorized actual OTA room sale and cancellation, whole-home sale, accepted room closures and reconciled acknowledgments from every connected channel. Synthetic source calendars, browser edges and exports do not prove those receipts.
+<!-- contract-status:RES-005:end -->
+
+<!-- contract-status:SITE-002:start -->
+SITE-002 · Hosted vacation-rental demo · partial.
+
+Evidence: `src/demo.ts`; `src/cabin/demo/`; `src/modules/demo/`; `deploy-demo.json`; `.github/workflows/run-demo.yml`; `src/site/shell/links.ts`; `tests/demo.test.mjs`; `tests/demo-booking-browser.test.mjs`.
+
+Remaining: Fictional rental data, demo effect suppression, a hosted-demo workflow and a direct homepage demo URL exist. In the local demo Worker, desktop and phone visitors can open Laurel Ridge Cabin from Calendar, sign its rental agreement and simulate payment. The booked nights close in that sandbox alone, with zero Stripe requests from the browser or Worker. Repeating confirmation retains one booking and receipt. Simulated receipts are ineligible for processor journals, provider refunds and tax filing evidence. Public host availability, scheduled sandbox expiry with storage/log/backup erasure and the full hosted visitor journey remain unverified.
+<!-- contract-status:SITE-002:end -->
+
+<!-- contract-status:GUEST-004:start -->
+GUEST-004 · Automated host reviews of Airbnb guests · partial.
+
+Evidence: `src/cabin/reservations/host-reviews.ts`; `src/cabin/reservations/host-reviews-ui.ts`; `tests/reservations.test.mjs` (frozen-clock Cron, Reservations forms, scoped home transfer and erasure); `tests/archive.test.mjs` (read-only restored history).
+
+Remaining: Staff see Airbnb review deadlines and can pause preparation, edit and copy a draft, or record a review they submitted on Airbnb. Cabin prepares one draft per eligible reservation using its home's approved template, configured delay, star ratings and optional private note. A home transfer retires the previous home's draft. Remaining work includes a template pool, detecting reviews directly from Airbnb, authorized posting and acknowledgment, and assigning refused posts before the deadline.
+<!-- contract-status:GUEST-004:end -->

@@ -1,3 +1,4 @@
+:root{--rer-accent:#0f3d2e;--rer-accent-text:#ffffff}
 /* The owner portal (src/cabin/owners/ui.ts) in the app's look: the badge, Inter,
    white cards with soft shadows on the cool white ground. Tokens: rer-theme.css. */
 *{box-sizing:border-box}
@@ -20,12 +21,12 @@ a{color:var(--rer-link)}
 .section{padding:20px 22px}.section form{display:grid;gap:14px;margin-top:16px}.section [role=status]{margin-top:12px;color:#146c43}.section .error{color:#9a1c1c}
 label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#33414c}
 input{width:100%;min-height:42px;padding:8px 12px;border:1px solid #d2d9df;border-radius:10px;font:14px var(--rer-font-body);color:var(--rer-text)}
-input:focus{outline:none;border-color:var(--rer-accent);box-shadow:0 0 0 3px rgba(15,61,46,.16)}
-button,.download{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid var(--rer-accent);border-radius:10px;background:var(--rer-accent);color:var(--rer-accent-text);font:600 14px/1 var(--rer-font-body);text-decoration:none;cursor:pointer}
-.top-actions button,.top-actions a{background:var(--rer-surface);color:var(--rer-accent);border:1px solid #d2d9df;min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;font:600 13px var(--rer-font-body);text-decoration:none}
+input:focus{outline:none;border-color:var(--rer-focus);box-shadow:0 0 0 3px rgba(15,61,46,.16)}
+button,.download{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid var(--rer-link);border-radius:10px;background:var(--rer-brand-accent,#0f3d2e);color:var(--rer-brand-accent-text,#fff);font:600 14px/1 var(--rer-font-body);text-decoration:none;cursor:pointer}
+.top-actions button,.top-actions a{background:var(--rer-surface);color:var(--rer-link);border:1px solid #d2d9df;min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;font:600 13px var(--rer-font-body);text-decoration:none}
 .property{padding:18px 22px}
 .property-title{display:flex;align-items:center;gap:12px;margin-bottom:4px}
-.icon-circle{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e8f2ed;color:var(--rer-accent);font-size:18px;flex:none}
+.icon-circle{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e8f2ed;color:var(--rer-link);font-size:18px;flex:none}
 /* A statement: its title and CSV on one line, then every figure in a row of its own, each whole. */
 .statement{padding:18px 22px}
 .statement-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}
@@ -35,8 +36,8 @@ button,.download{display:inline-flex;align-items:center;justify-content:center;g
 .metric{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;padding:12px 14px;border:1px solid #eef1f4;border-radius:12px;background:#fbfcfd}
 .metric .label{display:block;font-size:12px;line-height:1.35;color:var(--rer-muted)}
 .metric strong{display:block;font:700 19px/1.2 var(--rer-font-heading);color:var(--rer-text);white-space:nowrap}
-.metric.total{background:#eef6f1;border-color:#d5e8dc}.metric.total .label{color:#1f5a3a;font-weight:600}.metric.total strong{color:var(--rer-accent)}
-details summary{cursor:pointer;color:var(--rer-accent);font-weight:600;font-size:13.5px;margin-top:12px}
+.metric.total{background:#eef6f1;border-color:#d5e8dc}.metric.total .label{color:#1f5a3a;font-weight:600}.metric.total strong{color:var(--rer-link)}
+details summary{cursor:pointer;color:var(--rer-link);font-weight:600;font-size:13.5px;margin-top:12px}
 .section-head{display:flex;justify-content:space-between;gap:12px}.section-head p{font-size:13px;margin-top:3px}
 table{width:100%;border-collapse:collapse;font-size:13.5px;text-align:left;margin-top:14px}
 th{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--rer-muted);padding:8px 10px 8px 0;border-bottom:1px solid #e4e9ed}

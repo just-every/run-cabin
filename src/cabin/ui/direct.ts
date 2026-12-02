@@ -1,11 +1,14 @@
+import { nightlyRatePlanner } from '../pricing/planner-ui'
 import { pricingSettings,pricingPreview,priceDetails } from '../pricing/ui'
+import { chargebackLink,chargebackPanel,type ChargebackForm } from '../direct/chargeback-ui'
+import { canReadChargebacks,disputeStay,type ChargebackCase } from '../direct/chargebacks'
 import { collectionPanel,manualReceiptPanel } from '../direct/collection-ui'
-import { promotionPanel } from '../promotions/ui'
+import { gapRecommendationPanel,promotionPanel } from '../promotions/ui'
 import { websiteEditor } from '../website/ui'
 import { verificationPolicyFields,verificationQueue } from '../verification/ui'
 import { agreementPanel } from '../agreements/ui'
 import { settlementPanel } from '../direct/settlement-ui'
-import { dateLabel,timeLabel,identityLabel,depositLabel,activeDeposit,arrival } from '../direct/presentation'
+import { dateLabel,timeLabel,identityLabel,depositLabel,activeDeposit,arrival,weekdayList,weekdayNames } from '../direct/presentation'
 import { homeSettings as homeSettingsOf } from '../homes'
 import { h, heading, panel, form, field, area, hidden, empty, badge, manager, money, propertyName } from './shared'
 
@@ -17,6 +20,11 @@ const optional = (name: string, label: string, value: unknown) => `<label>${h(la
 const rate = (bps: number) => `${(bps / 100).toFixed(2)}%`
 const line = (label: string, value: string) => `<li>${h(label)}: ${h(value)}</li>`
 
+function weekdayFields(name:string,label:string,allowed?:number[]){
+  const boxes=weekdayNames.map((day,i)=>`<label class="check"><input type="checkbox" name="${name}" value="${i}"${!allowed||allowed.includes(i)?' checked':''}>${day}</label>`)
+  return `<fieldset><legend>${label}</legend>${hidden(name,'')}${boxes.join('')}</fieldset>`
+}
+
 function savedRules(home: any) {
   return `<details><summary>Saved pricing and booking rules</summary><ul>${[
     line('Nightly rate', money(home.nightlyCents)),
@@ -27,6 +35,8 @@ function savedRules(home: any) {
     line('Minimum gap', `${home.minGapNights} nights`),
     line('Booking window', `${home.advanceNoticeDays??0} to ${home.bookingWindowDays??730} days ahead`),
     line('Preparation buffer', `${home.preparationNights??0} nights before and after a stay`),
+    line('Allowed check-in days', weekdayList(home.checkInWeekdays)),
+    line('Allowed checkout days', weekdayList(home.checkoutWeekdays)),
     line('State tax', `${home.taxLabel || 'No label'} · ${rate(home.taxBps)}`),
     line('County tax', `${home.countyTaxLabel || 'No label'} · ${rate(home.countyTaxBps)}`),
     line('Damage deposit authorization', `${money(home.depositCents)} · release ${home.releaseHours} hours after checkout`),
@@ -35,11 +45,11 @@ function savedRules(home: any) {
 }
 
 function datedRates(home:any){
- const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],reference=hidden('propertyId',home.propertyId)+hidden('revision',home.revision)
+ const days=weekdayNames,reference=hidden('propertyId',home.propertyId)+hidden('revision',home.revision)
  return `<details><summary>Seasonal and weekday rates</summary><p>Each rate starts on its first date and ends before its end date. Nights outside these rules use the normal nightly rate. Overlapping rules for the same weekday are refused. Rates affect new quotes; existing stays retain their agreed price.</p>${(home.rates??[]).map((r:any)=>`<article><p>${h(r.start)} to ${h(r.end)} (end excluded) · ${h(r.weekday===null?'Every day':days[r.weekday])} · ${h(money(r.nightlyCents))} per night</p>${form('direct.rate.remove','direct',reference+hidden('rateId',r.id),'Remove dated rate','class="quiet"')}</article>`).join('')}${form('direct.rate.save','direct',reference+`<div class="pair">${field('start','Rate start','date')}${field('end','Rate end (excluded)','date')}</div><label>Rate weekday<select name="weekday" aria-label="Rate weekday"><option value="all">Every day</option>${days.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>`+dollars('nightlyCents','Dated nightly rate','',1),'Add dated rate')}<p>OTA rate and restriction publication is not available. These rules govern native quotes and direct checkout.</p></details>`
 }
 
-function homeSettings(state: any, property: any) {
+function homeSettings(state: any, property: any, plannerSaved: boolean) {
   const saved = state.direct.homes.find((home: any) => home.propertyId === property.id)
   const home = saved ?? {
     enabled: false, slug: '', description: '', nightlyCents: '', cleaningCents: 0,
@@ -61,6 +71,8 @@ function homeSettings(state: any, property: any) {
     + integer('minGapNights', 'Minimum gap between stays (nights)', home.minGapNights)
     + `<div class="pair">${integer('advanceNoticeDays','Advance notice (days)',home.advanceNoticeDays??0)}${integer('bookingWindowDays','Booking window (days)',home.bookingWindowDays??730,1)}</div>`
     + integer('preparationNights','Preparation nights before and after a stay',home.preparationNights??0)
+    + '<p class="muted">Select at least one day in each group. These rules apply to new guest bookings and staff quotes.</p>'
+    + `<div class="pair">${weekdayFields('checkInWeekdays','Allowed check-in days',home.checkInWeekdays)}${weekdayFields('checkoutWeekdays','Allowed checkout days',home.checkoutWeekdays)}</div>`
     + '<h3>Cancellation policy</h3><p class="muted">Saved with every new quote and signed agreement. Existing stays retain their original terms.</p>'
     + field('policyName','Cancellation policy description','text',home.cancellationPolicy?.name??'No cancellation or no-show charge. Refunds are reviewed by the host.','maxlength="300"')
     + `<div class="pair">${percent('retainedBps','Cancellation charge',home.cancellationPolicy?.retainedBps??0)}${percent('noShowBps','No-show charge',home.cancellationPolicy?.noShowBps??0)}</div>`
@@ -71,7 +83,7 @@ function homeSettings(state: any, property: any) {
     + `<div class="pair">${optional('countyTaxLabel', 'County tax label', home.countyTaxLabel)}${percent('countyTaxBps', 'County tax rate', home.countyTaxBps)}</div>`
     + '<h3>Guest agreement and identity</h3>' + area('agreement', 'Agreement guests must sign', home.agreement, 'maxlength="20000"')
     + verificationPolicyFields(state,home)
-  return `<article class="record"><div class="record-title"><h3>${h(property.name)}</h3>${badge(saved?.enabled ? 'Published' : 'Unpublished')}</div>${publicUrl ? `<p>Public booking URL: <a href="${h(publicUrl)}">${h(publicUrl)}</a>${saved.enabled ? '' : ' · currently unpublished'}</p>` : '<p class="muted">Save an address to create this home’s public booking URL.</p>'}${saved ? `<p class="home-line">${h(money(saved.nightlyCents).replace(/\.00$/, ''))} a night · ${h(saved.minNights)}-night minimum · up to ${h(saved.maxGuests)} guests${saved.depositCents ? ` · ${h(money(saved.depositCents))} deposit` : ''}</p>${savedRules(saved)}${datedRates(saved)}${pricingSettings(saved)}` : ''}<details><summary>${saved ? 'Edit booking settings' : 'Set up direct bookings'}</summary>${form('direct.configure', 'direct', fields, 'Save booking settings')}</details></article>`
+  return `<article class="record"><div class="record-title"><h3>${h(property.name)}</h3>${badge(saved?.enabled ? 'Published' : 'Unpublished')}</div>${publicUrl ? `<p>Public booking URL: <a href="${h(publicUrl)}">${h(publicUrl)}</a>${saved.enabled ? '' : ' · currently unpublished'}</p>` : '<p class="muted">Save an address to create this home’s public booking URL.</p>'}${saved ? `<p class="home-line">${h(money(saved.nightlyCents).replace(/\.00$/, ''))} a night · ${h(saved.minNights)}-night minimum · up to ${h(saved.maxGuests)} guests${saved.depositCents ? ` · ${h(money(saved.depositCents))} deposit` : ''}</p>${savedRules(saved)}${datedRates(saved)}${nightlyRatePlanner(saved,state.actor,plannerSaved)}${pricingSettings(saved)}` : ''}<details><summary>${saved ? 'Edit booking settings' : 'Set up direct bookings'}</summary>${form('direct.configure', 'direct', fields, 'Save booking settings')}</details></article>`
 }
 
 function quote(stay: any) {
@@ -101,6 +113,7 @@ function depositActions(stay: any, managed: boolean) {
 }
 
 function taxForms(stay: any) {
+  if (stay.demoPayment) return ''
   const evidence = stay.taxFilings?.length ? `<h4>Recorded tax filing evidence</h4><ul>${stay.taxFilings.map((filing: any) => `<li>${h(filing.jurisdiction)} · ${h(filing.reference)} · recorded ${h(timeLabel(filing.at,stay.timeZone))}</li>`).join('')}</ul>` : ''
   if (!['paid', 'confirmed'].includes(stay.phase)) return evidence
   return evidence + `<details><summary>Record manual tax filing</summary><p>File and remit through the relevant tax authority first, then record its confirmation reference here. Cabin does not submit a filing or payment.</p>${(['state', 'county'] as const).map(jurisdiction => form('direct.tax.filed', 'direct', hidden('id', stay.id) + hidden('jurisdiction', jurisdiction) + field('reference', `${jurisdiction === 'state' ? 'State' : 'County'} filing confirmation reference`), `Record ${jurisdiction} filing`)).join('')}</details>`
@@ -112,22 +125,34 @@ function checkoutAction(state: any, stay: any) {
   return Date.now() >= checkin ? form('direct.checkout.complete', 'direct', hidden('id', stay.id), 'Mark guest checked out') : `<p class="muted">Check-out can be marked after the guest checks in, ${h(timeLabel(new Date(checkin).toISOString(), home.timeZone))}.</p>`
 }
 
-function stayRecord(state: any, stay: any) {
+function stayRecord(state: any, stay: any, showPaymentsLink = true) {
   const pending = ['held', 'paid'].includes(stay.phase)
   const signature = stay.signature
-  return `<article class="record"><div class="record-title"><h3>${h(stay.guestName)} · ${h(propertyName(state, stay.propertyId))}</h3>${badge(stay.phase)}</div><p>${h(dateLabel(stay.start))} → ${h(dateLabel(stay.end))} (checkout) · ${h(stay.email)}</p><p class="muted">Created ${h(timeLabel(stay.createdAt,stay.timeZone))}</p>${pending || stay.error ? `<p><strong>Manager review</strong> · ${stay.phase === 'held' ? 'Nights held; payment and confirmation are pending.' : stay.phase === 'paid' ? 'Payment recorded; confirmation checks are pending.' : 'Review the recorded issue below.'}</p>` : ''}${stay.error ? `<p class="link-error" role="alert">${h(stay.error)}</p>` : ''}${quote(stay)}${mailStatus(state,stay)}<p>Payment: ${stay.paymentId ? (stay.paymentMode==='live'?'Paid':'Paid in test mode') : 'no payment recorded'}.</p><p>Identity check: ${stay.requireIdentity?badge(identityLabel(stay.identity?.status)):'Not required'}.</p>${signature ? `<p>Agreement signed by ${h(signature.name)} at ${h(timeLabel(signature.at,stay.timeZone))}. <a href="/api/cabin/direct/stays/${encodeURIComponent(stay.id)}/agreement">View signed agreement</a></p><details><summary>Signed agreement text</summary><pre>${h(signature.text)}</pre></details>` : '<p>Agreement: no signature recorded.</p>'}${!state.managed ? form('direct.refresh', 'direct', hidden('id', stay.id), 'Refresh payment and identity status', 'class="quiet"') : ''}${stay.checkedOutAt?`<p>Checked out ${h(timeLabel(stay.checkedOutAt,stay.timeZone))}</p>`:stay.phase==='confirmed'?checkoutAction(state,stay):''}${depositActions(stay, state.managed)}${settlementPanel(stay,state)}${taxForms(stay)}</article>`
+  const booking = showPaymentsLink && state.bookings.find((b: any) => b.id === stay.bookingId)
+  const payments = booking && chargebackLink(state.actor, booking)
+  return `<article class="record"><div class="record-title"><h3>${h(stay.guestName)} · ${h(propertyName(state, stay.propertyId))}</h3>${badge(stay.phase)}</div><p>${h(dateLabel(stay.start))} → ${h(dateLabel(stay.end))} (checkout) · ${h(stay.email)}</p><p class="muted">Created ${h(timeLabel(stay.createdAt,stay.timeZone))}</p>${pending || stay.error ? `<p><strong>Manager review</strong> · ${stay.phase === 'held' ? 'Nights held; payment and confirmation are pending.' : stay.phase === 'paid' ? 'Payment recorded; confirmation checks are pending.' : 'Review the recorded issue below.'}</p>` : ''}${stay.error ? `<p class="link-error" role="alert">${h(stay.error)}</p>` : ''}${quote(stay)}${mailStatus(state,stay)}<p>Payment: ${stay.paymentId ? (stay.demoPayment?'Simulated payment confirmed':stay.paymentMode==='live'?'Paid':'Paid in test mode') : 'no payment recorded'}.</p><p>Identity check: ${stay.requireIdentity?badge(identityLabel(stay.identity?.status)):'Not required'}.</p>${signature ? `<p>Agreement signed by ${h(signature.name)} at ${h(timeLabel(signature.at,stay.timeZone))}. <a href="/api/cabin/direct/stays/${encodeURIComponent(stay.id)}/agreement">View signed agreement</a></p><details><summary>Signed agreement text</summary><pre>${h(signature.text)}</pre></details>` : '<p>Agreement: no signature recorded.</p>'}${!state.managed ? form('direct.refresh', 'direct', hidden('id', stay.id), 'Refresh payment and identity status', 'class="quiet"') : ''}${stay.checkedOutAt?`<p>Checked out ${h(timeLabel(stay.checkedOutAt,stay.timeZone))}</p>`:stay.phase==='confirmed'?checkoutAction(state,stay):''}${depositActions(stay, state.managed)}${settlementPanel(stay,state)}${taxForms(stay)}${payments ? '<p>' + payments + '</p>' : ''}</article>`
 }
 
-export function direct(state: any,result?:any) {
+export function direct(state: any,result?:any,reservation?:string|null,chargebacks:ChargebackCase[]=[],failed?:ChargebackForm) {
   if (!manager(state)) return '<h1>Page unavailable</h1><p>Your role cannot access this page.</p>'
   const stays = [...state.direct.stays].sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))
+  if (reservation) {
+    const booking = state.bookings.find((b: any) => b.id === reservation)
+    if (!canReadChargebacks(state.actor) || !disputeStay(booking)) return heading('Payments', 'Reservation unavailable', 'Open a guest stay from the calendar to view its payments.')
+    const stay = stays.find(s => s.bookingId === reservation)
+    return '<div class="page-heading"><h1>Reservation payments</h1></div>'
+      + chargebackPanel(state, booking, chargebacks, failed)
+      + (stay ? panel('Direct payment details', stayRecord(state, stay, false)) : '')
+  }
   return heading('Direct bookings', 'Your homes, booked directly', 'Publish booking rules, review guest agreements and payment status, and manage damage deposits and tax filing evidence.')
+    + '<p><a href="/app/direct/rates">Compare rates across channels</a></p>'
     + websiteEditor(state.direct.site??null,state)
+    + gapRecommendationPanel(state)
     + promotionPanel(state)
     + stripeSetup(state)
     + collectionPanel(state)
     + manualReceiptPanel(state)
-    + panel('Home booking settings', state.properties.map((property: any) => homeSettings(state, property)).join('') || empty('Add a property in Properties & people before setting up direct bookings.'))
+    + panel('Home booking settings', state.properties.map((property: any) => homeSettings(state, property, result?.ratePlanner && result.propertyId===property.id)).join('') || empty('Add a property in Properties & people before setting up direct bookings.'))
     + pricingPreview(state,result)
     + agreementPanel(state)
     + verificationQueue(state)
@@ -136,6 +161,7 @@ export function direct(state: any,result?:any) {
 
 function mailStatus(state:any,stay:any){return [stay.paymentMessageId,stay.confirmationMessageId,...(stay.depositReceipts??[]).map((r:any)=>r.messageId)].filter(Boolean).map(id=>{const m=state.messages?.find((m:any)=>m.id===id);if(!m)return '';const label=({pending:'Queued',sending:'Sending',sent:'Sent',suppressed:'Suppressed in development',failed:'Failed',unavailable:'Unavailable'} as Record<string,string>)[m.status]??'Needs review';return `<p>${h(m.subject)}: ${h(label)}${m.detail?' · '+h(m.detail.replace(/\.$/,'')):''}. <a href="/app/inbox">Open guest inbox</a></p>`}).join('')}
 function stripeSetup(state:any){
+ if(state.demo)return panel('Demo payments','<p>Try the sample checkout to see a simulated payment and confirmation.</p><a href="/book">Book a sample stay</a>')
  if(state.managed)return panel('Stripe payments','<p>Payments, damage deposits and Identity are not available yet on RER Managed hosting. Managed has no outbound Stripe connection or provider relay. Entering a key cannot enable payments here.</p>')
  const p=state.direct.provider??{},mode=p.mode??'test'
  const status=p.configured?`Connected in ${mode==='live'?'live mode — new bookings charge real money':'test mode — no real money moves'}`:'Stripe is not connected'

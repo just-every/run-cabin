@@ -7,7 +7,10 @@ export async function fenceContacts(c:Context,s:ErasureScope){
 }
 /** Call at the final mail/SMS network boundary, including manually retried jobs.
  * A fresh read prevents retained accounting or later imports reusing a contact. */
-export async function assertContactsAllowed(db:D1Database,values:(string|null|undefined)[]){
+export async function contactWasErased(db:D1Database,values:(string|null|undefined)[]){
  const hashes=await Promise.all(values.filter((v):v is string=>typeof v==='string'&&!!v).map(v=>sha(contactKey(v))))
- need(!await db.prepare("SELECT 1 FROM cb_erasure_fences WHERE entity='contact' AND id_hash IN (SELECT value FROM json_each(?))").bind(JSON.stringify(hashes)).first(),'Recipient contact was erased. Automatic and queued delivery is blocked.',409)
+ return !!await db.prepare("SELECT 1 FROM cb_erasure_fences WHERE entity='contact' AND id_hash IN (SELECT value FROM json_each(?))").bind(JSON.stringify(hashes)).first()
+}
+export async function assertContactsAllowed(db:D1Database,values:(string|null|undefined)[]){
+ need(!await contactWasErased(db,values),'Recipient contact was erased. Automatic and queued delivery is blocked.',409)
 }

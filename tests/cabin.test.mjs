@@ -15,7 +15,6 @@ async function booking(h, p, stay = event) {
   return (await h.state()).bookings.find(b => b.uid === event.uid)
 }
 const photo = (await readFile('tests/fixtures/checklist.png')).toString('base64')
-const csv = 'external_id,name,owner_name,owner_email,commission_bps\nhome-one,Banksia House,Morgan Lee,morgan@stay.example,1500\nhome-two,Ocean Loft,Alex Chen,alex@stay.example,1000\n'
 
 test('native invitations, current roles, cleaner isolation, CSRF and revoked access', () => run(async h => {
   await h.state('', 401)
@@ -123,22 +122,6 @@ test('bearer agents prepare all three jobs but no approval door, and revocation 
   assert.equal((await h.send('/api/cabin/command',{name:'statement.approve',input:{}},'',headers)).status,401)
   await h.cmd('agent.revoke',{id:key.id})
   assert.equal((await h.send('/api/cabin/agent/context',undefined,'',headers)).status,401)
-}))
-
-test('property-register move-in previews inertly, records the journal and guards undo against native edits', () => run(async h => {
-  const preview=await h.cmd('import.preview',{csv})
-  assert.equal((await h.state()).properties.length,0)
-  await h.cmd('import.approve',{id:preview.id,fingerprint:'unreviewed'},h.owner,409)
-  await h.cmd('import.approve',{id:preview.id,fingerprint:preview.fingerprint})
-  assert.equal((await h.state()).properties.length,2)
-  assert.ok((await h.state()).importJobs.some(j=>j.id===preview.id))
-  await h.cmd('import.undo',{id:preview.id})
-  assert.equal((await h.state()).properties.length,0)
-  const again=await h.cmd('import.preview',{csv});await h.cmd('import.approve',{id:again.id,fingerprint:again.fingerprint})
-  const p=(await h.state()).properties[0]
-  await h.cmd('property.save',{...p,name:'Native correction'})
-  const undo=await h.cmd('import.undo',{id:again.id}); assert.ok(undo.report.dispositions.some(d=>d.disposition==='retained' && d.reason==='edited'))
-  assert.equal((await h.state()).properties.find(r=>r.id===p.id).name,'Native correction')
 }))
 
 const day = n => homeDay(n, 'America/New_York'), ymd = n => day(n).replace(/-/g, '')

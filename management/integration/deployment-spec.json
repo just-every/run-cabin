@@ -273,9 +273,33 @@
     },
     {
       "binding": "DB",
+      "name": "0070_1099_workpapers.sql",
+      "sha256": "1a8bed585dbde37a18ecdf4464e9b56d3fdb3d7e85ff0f5b5207a6646fa2394e",
+      "sql": "CREATE TABLE cb_1099_payments (\n id TEXT PRIMARY KEY, paid_on TEXT NOT NULL, evidence_key TEXT NOT NULL UNIQUE,\n data TEXT NOT NULL CHECK(json_valid(data))\n);\nCREATE INDEX cb_1099_payments_by_date ON cb_1099_payments(paid_on,id);\n\nCREATE TABLE cb_1099_reviews (\n source_id TEXT PRIMARY KEY, tax_year TEXT NOT NULL, data TEXT NOT NULL CHECK(json_valid(data))\n);\nCREATE INDEX cb_1099_reviews_by_year ON cb_1099_reviews(tax_year);\n\nCREATE TABLE cb_1099_exports (\n id TEXT PRIMARY KEY, tax_year TEXT NOT NULL, digest TEXT NOT NULL, frozen_at TEXT NOT NULL,\n frozen_by TEXT NOT NULL, csv TEXT NOT NULL, UNIQUE(tax_year,digest)\n);\nCREATE TRIGGER cb_1099_export_no_update BEFORE UPDATE ON cb_1099_exports\n BEGIN SELECT RAISE(ABORT,'Frozen accountant CSVs are immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0070_agent_door_relay_privacy.sql",
       "sha256": "fb9e276013234f2f3afbd10dc654e93edc361b2165fd4cb2c0273ce44ab70a7a",
       "sql": "-- Old relay triggers can assign an old Business's approval execution to a new\n-- Business. Any seed that applied 0040 and re-paired with a pending approval can\n-- already contain these rows. Remove only provable cross-Business memberships;\n-- retain every audit and do not infer missing historical membership.\n-- Count affected memberships before applying:\n-- SELECT COUNT(*) FROM agent_door_relay r JOIN agent_door_audit a ON a.id=r.decision_id\n-- WHERE EXISTS(SELECT 1 FROM agent_door_relay parent\n--   WHERE parent.decision_id=json_extract(a.row,'$.decision_id') AND parent.business<>r.business);\nDELETE FROM agent_door_relay\nWHERE sequence IN (\n  SELECT r.sequence FROM agent_door_relay r JOIN agent_door_audit a ON a.id=r.decision_id\n  WHERE EXISTS(SELECT 1 FROM agent_door_relay parent\n    WHERE parent.decision_id=json_extract(a.row,'$.decision_id') AND parent.business<>r.business)\n);\n\n-- Recreate even on databases where the shipped triggers already exist.\nDROP TRIGGER IF EXISTS agent_door_relay_audit_insert;\nDROP TRIGGER IF EXISTS agent_door_relay_audit_update;\n-- Executions inherit only their decision's membership, including no membership.\n-- Erasure drops the link, door and consent; preserve its existing membership.\n-- Plain INSERT then DELETE: an outer UPSERT's conflict policy overrides a trigger's.\nCREATE TRIGGER IF NOT EXISTS agent_door_relay_audit_insert AFTER INSERT ON agent_door_audit\nWHEN json_extract(NEW.row,'$.door')='mcp' AND json_extract(NEW.row,'$.consent') IS NOT NULL\nBEGIN\n  INSERT INTO agent_door_relay(decision_id,business)\n    SELECT NEW.id,business FROM (SELECT CASE WHEN json_extract(NEW.row,'$.decision_id') IS NOT NULL THEN\n      (SELECT business FROM agent_door_relay WHERE decision_id=json_extract(NEW.row,'$.decision_id') ORDER BY sequence DESC LIMIT 1)\n    ELSE COALESCE((SELECT business FROM agent_door_relay WHERE decision_id=NEW.id ORDER BY sequence DESC LIMIT 1),\n      (SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1)) END AS business)\n    WHERE business IS NOT NULL;\n  DELETE FROM agent_door_relay WHERE decision_id=NEW.id AND (\n    sequence<(SELECT MAX(sequence) FROM agent_door_relay WHERE decision_id=NEW.id)\n    OR (json_extract(NEW.row,'$.decision_id') IS NOT NULL AND NOT EXISTS(\n      SELECT 1 FROM agent_door_relay WHERE decision_id=json_extract(NEW.row,'$.decision_id'))));\nEND;\nCREATE TRIGGER IF NOT EXISTS agent_door_relay_audit_update AFTER UPDATE ON agent_door_audit\nWHEN EXISTS(SELECT 1 FROM agent_door_relay WHERE decision_id=NEW.id)\n  OR (json_extract(NEW.row,'$.door')='mcp' AND json_extract(NEW.row,'$.consent') IS NOT NULL)\nBEGIN\n  INSERT INTO agent_door_relay(decision_id,business)\n    SELECT NEW.id,business FROM (SELECT CASE WHEN json_extract(NEW.row,'$.decision_id') IS NOT NULL THEN\n      (SELECT business FROM agent_door_relay WHERE decision_id=json_extract(NEW.row,'$.decision_id') ORDER BY sequence DESC LIMIT 1)\n    ELSE COALESCE((SELECT business FROM agent_door_relay WHERE decision_id=NEW.id ORDER BY sequence DESC LIMIT 1),\n      (SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1)) END AS business)\n    WHERE business IS NOT NULL;\n  DELETE FROM agent_door_relay WHERE decision_id=NEW.id AND (\n    sequence<(SELECT MAX(sequence) FROM agent_door_relay WHERE decision_id=NEW.id)\n    OR (json_extract(NEW.row,'$.decision_id') IS NOT NULL AND NOT EXISTS(\n      SELECT 1 FROM agent_door_relay WHERE decision_id=json_extract(NEW.row,'$.decision_id'))));\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0070_inbox_attachments.sql",
+      "sha256": "996d6b64700e64afd601e7e45f8c374c494ff40045153436a7a2deea24525024",
+      "sql": "CREATE TABLE cb_message_attachments (\n id TEXT PRIMARY KEY,\n message_id TEXT NOT NULL REFERENCES cb_records(id) ON DELETE CASCADE,\n sha256 TEXT NOT NULL,\n bytes BLOB NOT NULL\n);\nCREATE INDEX cb_message_attachments_message ON cb_message_attachments(message_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0070_property_register_reference.sql",
+      "sha256": "b6ff91722ed7b3a09e62a9b5d1f823898773748531b322b63d87943c218f31be",
+      "sql": "ALTER TABLE cb_properties ADD COLUMN register_reference TEXT\n  CHECK (register_reference IS NULL OR length(register_reference) BETWEEN 1 AND 80);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0070_reservation_api.sql",
+      "sha256": "6212f7444f9fcedde79031e58ad59db5dd70c72be315ba7e7759fb3f490f61b7",
+      "sql": "CREATE TABLE cb_reservation_api_credentials (\n  id TEXT PRIMARY KEY,\n  operator_id TEXT NOT NULL,\n  operator_version INTEGER NOT NULL,\n  member_id TEXT NOT NULL REFERENCES cb_members(id) ON DELETE CASCADE,\n  member_version INTEGER NOT NULL,\n  property_id TEXT NOT NULL REFERENCES cb_properties(id) ON DELETE CASCADE,\n  label TEXT NOT NULL,\n  token_hash TEXT NOT NULL UNIQUE,\n  created_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  revoked_at INTEGER\n);\n"
     },
     {
       "binding": "DB",
@@ -319,7 +343,8 @@
     "BOOKING_MESSAGING_PASSWORD"
   ],
   "schedules": [
-    "*/5 * * * *"
+    "*/5 * * * *",
+    "* * * * *"
   ],
   "queueConsumers": [],
   "healthPath": "/health",

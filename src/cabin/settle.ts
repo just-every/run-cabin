@@ -1,4 +1,5 @@
 import { runReportSchedules } from './reports/sharing'
+import { prepareHostReviews } from './reservations/host-reviews'
 import { sweepQuotes } from './reservations/quotes'
 import { generateStatements } from './finance/close-schedule'
 import { advanceIssueChecks } from './issues/due'
@@ -18,8 +19,10 @@ export async function settle(env: Bindings) {
  if(await restorationPaused(env.DB))return
  await sweepQuotes(env)
  await runReportSchedules(env)
+ const data = await load(env.DB)
+ try { await prepareHostReviews(env.DB, data) } catch { console.error('Cabin host review preparation failed') }
  // The five-minute Cron also advances unanswered offers and pre-arrival deadlines when no booking changed.
- if ((await load(env.DB)).homeSettings.some(s => s.dispatch)) await mutate(env.DB, SYSTEM, 'turnover.deadlines', () => undefined, () => false)
+ if (data.homeSettings.some(s => s.dispatch)) await mutate(env.DB, SYSTEM, 'turnover.deadlines', () => undefined, () => false)
  try { await advanceIssueChecks(env) } catch { console.error('Cabin issue follow-up failed') }
  try { await deliverNotices(env) } catch (error) { console.error('Cabin notices', (error as Error).message) }
  try { await deliverTaxes(env) } catch { console.error('Cabin tax packet delivery failed') }
