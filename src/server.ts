@@ -18,6 +18,9 @@ import { settle } from './cabin/settle'
 import { emailHandler, pollChannels } from './cabin/inbox/inbound'
 import { seedDemo } from './demo'
 import { cabinAgentResponse, cabinBusinessSettings } from './cabin/agent-door/index.ts'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import { applyFirstRun } from './cabin/first-run'
+import firstRun from './first-run.json'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -31,7 +34,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindings, ExportedHandler<Bindings>>({
   async fetch(request, env, execution) {
     const business = await cabinBusinessSettings(env).handle(request)
     if (business) return business
@@ -68,4 +71,4 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async email(message, env) {
     await emailHandler(message, runtimeBindings(env))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>, { content: Reflect.get(firstRun, 'content'), apply: (env, content) => applyFirstRun(runtimeBindings(env), content) }), { seed: seedDemo })

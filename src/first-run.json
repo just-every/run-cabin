@@ -1,0 +1,23 @@
+{
+  "opens": "the direct booking page at /book with the company's listings and house rules",
+  "takes": {
+    "about": {
+      "label": "site introduction",
+      "optional": true
+    },
+    "offers": {
+      "label": "listings",
+      "default": [
+        {
+          "name": "Main house",
+          "price": 175,
+          "description": "Book directly with your host for live dates and total pricing."
+        }
+      ]
+    },
+    "houseRules": {
+      "label": "house rules",
+      "default": "Check-in at 4:00 pm, check-out at 10:00 am. No smoking and no parties. Quiet hours are 10:00 pm to 8:00 am."
+    }
+  }
+}

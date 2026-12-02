@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-12-03
+
+- **First-run listings and house rules from `rer setup --answers`.** `rer setup --answers FILE` with a `company` object (`name`, `timeZone`, `address`, `about`, `offers`, `houseRules`) writes `src/first-run.json` and opens `/book` with the company's listings, nightly rates, amenities and house rules once as the installer, never over properties, direct homes or website settings the owner already created, and never in demo mode. `rer_first_run` is excluded from portable archives so backups restore cleanly.
+- **Pin rer 0.2.179 and refresh deployment health.** Pinned `@runeditrun/rer` moves from `0.2.177` to `0.2.179`, and `src/base/deployment-health.ts` is refreshed so `/health` reports the deployed version.
+- **Lobby product credit.** The installed Lobby continues to credit Cabin when a company rebrands `src/branding.json`.
+
 ## 0.1.3 — 2026-12-02
 
 rer 0.2.177: restore holds restored staff until admitted

@@ -157,6 +157,8 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.equal(completedRepair.status,'open')
     const key=await h.cmd('agent.create',{label:'Excluded secret'},adaptedOwner)
     const agentHash=(await h.db.prepare('SELECT token_hash FROM cb_agent_keys').first()).token_hash
+    await h.db.prepare('CREATE TABLE IF NOT EXISTS rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)').run()
+    await h.db.prepare("INSERT OR IGNORE INTO rer_first_run(hash, applied_at) VALUES('archive-first-run', '2026-12-03T00:00:00.000Z')").run()
     await h.close();h=null
     const old=join(temporary,'before.rer'),later=join(temporary,'later.rer'),again=join(temporary,'again.rer')
     await command(source,['export','--output',old])
@@ -164,7 +166,7 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
     assert.ok(!bytes.includes(apiKey.token)&&!bytes.includes(apiHash)&&!bytes.includes('Archive credential excluded'),'reservation credentials are excluded')
     assert.doesNotMatch(bytes,/Private workpaper contractor|PRIVATE-WORKPAPER-VENDOR|PRIVATE-WORKPAPER-EVIDENCE/)
     const manifest=JSON.parse(bytes.split('\n',1)[0])
-    for(const table of ['cb_1099_payments','cb_1099_reviews','cb_1099_exports'])assert.ok(manifest.excludedTables.includes(table),table)
+    for(const table of ['rer_first_run','cb_1099_payments','cb_1099_reviews','cb_1099_exports'])assert.ok(manifest.excludedTables.includes(table),table)
     assert.ok(!bytes.includes(backup.instructions)&&!bytes.includes(backup.bodySealed),'backup instructions stay installation-local')
     async function checkRestoredInstallation() {
       await command(restored,['import','--input',old,'--yes'])

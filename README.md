@@ -29,6 +29,8 @@ processes, see [first-launch recovery](RUN-LOCALLY.md#first-launch-recovery).
 
 For a lasting installation with your own mailbox, in place of the one line use `npx -y @runeditrun/rer setup just-every/run-cabin` (enter your email when prompted), then `rer dev` in the `run-cabin` folder. Development mail is silently suppressed. Use the local personas below to try manager and cleaner roles. Hosted installations use email invitations. No provider account or purchased domain is needed locally.
 
+To open Cabin with a company's listings and house rules on day one, pass a `company` object (`name`, `timeZone`, `address`, `about`, `offers`, `houseRules`) in `rer setup --answers FILE --non-interactive` before `rer dev` or `rer deploy`. Setup prints what it applied and assumed; on first start Cabin publishes those listings and house rules to `/book` once as the installer, never over what the owner already set.
+
 ## Adapt Cabin
 
 Use the [adaptation guide](docs/adapting.md) to set your branding, add a

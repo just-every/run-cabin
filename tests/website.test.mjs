@@ -40,6 +40,41 @@ test('WEB-001: host website publishes only chosen media, searches current invent
   site=await h.cmd('direct.site.save',{...input,revision:site.revision,origin:'',listings:[]});assert.equal((await h.mf.dispatchFetch('https://stays.example.com/book')).status,403);assert.equal((await h.send('/book/photos/'+photo)).status,404)
   assert.match((await h.send('/book/sitemap.xml')).text,/pine-ridge/)
  }finally{await h.close()}
+
+ // First-run hook: opens /book with the company's listings and house rules once, never overwrites owner data, skips demo, and surfaces errors.
+ const firstRun=await harness({entry:'tests/first-run-worker.ts',unclaimed:true})
+ try{
+  const dir=await firstRun.send('/book')
+  assert.equal(dir.status,200,dir.text);assert.match(dir.text,/Birchwood Stays/);assert.match(dir.text,/Elk Horn Cabin/);assert.match(dir.text,/\$240\.00 per night/)
+  const listing=await firstRun.send('/book/elk-horn-cabin')
+  assert.equal(listing.status,200,listing.text);assert.match(listing.text,/Quiet hours 10:00 pm to 8:00 am/);assert.match(listing.text,/Hot tub/)
+  const rulesPage=await firstRun.send('/book/pages/house-rules')
+  assert.equal(rulesPage.status,200,rulesPage.text);assert.match(rulesPage.text,/No smoking/)
+  const quoted=await firstRun.send('/book/elk-horn-cabin/quote',{start:day(14),end:day(16),guests:2})
+  assert.equal(quoted.status,200,quoted.text);assert.equal(quoted.value.quote.totalCents,60000)
+  assert.equal((await firstRun.db.prepare('SELECT count(*) AS n FROM rer_first_run').first()).n,1)
+  assert.equal((await firstRun.db.prepare("SELECT count(*) AS n FROM cb_events WHERE actor_id='installer' AND action='first_run.applied'").first()).n,1)
+  await firstRun.restart()
+  assert.match((await firstRun.send('/book')).text,/Elk Horn Cabin/)
+  assert.equal((await firstRun.db.prepare('SELECT count(*) AS n FROM cb_properties').first()).n,1)
+  assert.equal((await firstRun.db.prepare("SELECT count(*) AS n FROM cb_events WHERE action='first_run.applied'").first()).n,1)
+ }finally{await firstRun.close()}
+
+ const demoSkipped=await harness({entry:'tests/first-run-worker.ts',auth:{RER_DEMO:'1'}})
+ try{
+  assert.match((await demoSkipped.send('/book')).text,/0 homes/)
+  await demoSkipped.cmd('property.save',{name:'Owner Existing Home',ownerName:'Owner',ownerEmail:'owner@stay.example',commissionBps:1500})
+  await demoSkipped.restart({auth:{RER_DEMO:'0'}})
+  assert.match((await demoSkipped.send('/book')).text,/0 homes/)
+  assert.deepEqual((await demoSkipped.state()).properties.map(p=>p.name),['Owner Existing Home'])
+ }finally{await demoSkipped.close()}
+
+ const invalidFirstRun=await harness({entry:'tests/first-run-worker.ts',unclaimed:true,auth:{CABIN_FIRST_RUN_CASE:'emptyOffers'}})
+ try{
+  assert.equal((await invalidFirstRun.send('/book')).status,500)
+  assert.equal((await invalidFirstRun.db.prepare('SELECT count(*) AS n FROM cb_properties').first()).n,0)
+  assert.equal((await invalidFirstRun.db.prepare('SELECT count(*) AS n FROM rer_first_run').first()).n,0)
+ }finally{await invalidFirstRun.close()}
 })
 
 test('WEB-002: authorized embed shares inventory and exact checkout, rejects unapproved origins and private reads, and revokes its return link',async()=>{
