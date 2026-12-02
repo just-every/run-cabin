@@ -25,6 +25,7 @@ test('a host moves native provider exports into reconciled listings, guests and 
    let state=await h.accessState(),job=state.importJobs.find(j=>j.provider===provider)
    assert.ok(job,`${provider} preview saved: ${(await response.text()).match(/role="alert"[^>]*>([^<]+)/)?.[1]}`);assert.equal(state.properties.length,0)
    assert.equal(job.plan.refusals.length,0,JSON.stringify(job.plan.refusals))
+   if(provider==='guesty')assert.equal(job.receipt.omissions.filter(field=>field.field==='Title').length,2)
    assert.ok(job.plan.homes.length>0);assert.ok(job.plan.stays.length>0);assert.ok(job.plan.guests.length>0);assert.ok(job.plan.balances.length>0)
    assert.deepEqual(job.reconciliation.source,{reservations:3,futureNights:7,ownerBalanceCents:175042})
    assert.ok(job.reconciliation.matched,JSON.stringify(job.reconciliation))

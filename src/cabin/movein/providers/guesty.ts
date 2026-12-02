@@ -6,12 +6,28 @@ const propertyFields = ['Listing ID', 'Nickname', "Listing's nickname", 'Title',
 const stayFields = ['Reservation ID', 'Confirmation code', 'Listing ID', "Listing's nickname", "Listing's title", "Guest's name", "Guest's email", "Guest's phone", 'Check-in', 'Check-in date', 'Check-out', 'Check-out date', 'Source', 'Channel', 'Integration', 'Status']
 const memberFields = ['First name', 'Last name', 'Name', 'Full name', 'Email', 'Email address', 'Role', 'Roles', 'Status']
 
+const propertyAliases = [['Nickname', "Listing's nickname", 'Title', "Listing's title"], ['Address', "Listing's address"], ['Time zone', 'Timezone'], ['Listing status', 'Status', 'Active']]
+const reservationAliases = [["Listing's nickname", "Listing's title"], ['Check-in', 'Check-in date'], ['Check-out', 'Check-out date'], ['Source', 'Channel', 'Integration']]
+const memberAliases = [['Name', 'Full name'], ['Email', 'Email address'], ['Role', 'Roles']]
+
 export function reportFields(plan: Normalized, table: Table, row: Row, kind: string, externalId: string) {
   const fields = kind === 'home' ? propertyFields : kind === 'reservation' ? stayFields : memberFields
+  const aliases = kind === 'home' ? propertyAliases : kind === 'reservation' ? reservationAliases : memberAliases
   const supported = new Set(fields.map(key))
+  const ignored = new Map<string, string>()
+  for (const group of aliases) {
+    const chosen = group.find(name => Object.hasOwn(row.values, key(name)))
+    if (!chosen) continue
+    for (const name of group) {
+      if (name !== chosen && value(row.values, name) !== value(row.values, chosen)) ignored.set(key(name), chosen)
+    }
+  }
   for (const column of table.columns) {
-    if (!supported.has(key(column)) && value(row.values, column)) {
-      plan.omissions?.push({ ...row.location, kind, externalId, field: column, reason: 'This Guesty export column has no move-in mapping.' })
+    const used = ignored.get(key(column))
+    if (value(row.values, column) && (used || !supported.has(key(column)))) {
+      plan.omissions?.push({ ...row.location, kind, externalId, field: column, reason: used ?
+        `Cabin uses the ${used} column for this field. This additional source value was excluded.` :
+        'This Guesty export column has no move-in mapping.' })
     }
   }
 }
