@@ -2,7 +2,7 @@
 
 ## 0.1.6 — 2026-12-04
 
-- Deployment smoke uses the shared owner-mail proof to check sender acceptance. Explicitly disabled mail is reported as unrun.
+- Cabin pins rer 0.2.191. Deployment smoke uses the shared owner-mail proof to check sender acceptance. Explicitly disabled mail is reported as unrun.
 - The inherited [agent instructions](AGENTS.md) include local setup, update, backup and restore commands. There are no migrations.
 
 ## 0.1.5 — 2026-12-04

@@ -1,10 +1,10 @@
 {
   "version": "0.1.6",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Cabin uses the shared owner-mail proof during rer smoke. Explicitly disabled mail is reported as unrun. The inherited agent instructions walk through local setup, updates, backups and restore. There are no migrations.",
+  "publicReleaseNotes": "Cabin pins rer 0.2.191 and uses the shared owner-mail proof during rer smoke. Explicitly disabled mail is reported as unrun. The inherited agent instructions walk through local setup, updates, backups and restore. There are no migrations.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update from v0.1.5 using the rer pin recorded in package.json. Preserve installation data, company branding and first-run content. Run rer smoke after an authorized deployment to check the declared job and owner mail. There are no migrations to apply.",
+  "agentUpdateInstructions": "Update from v0.1.5 with the exact @runeditrun/rer 0.2.191 pin. Preserve installation data, company branding and first-run content. Run rer smoke after an authorized deployment to check owner mail and any declared core job. There are no migrations to apply.",
   "previousVersion": "0.1.5"
 }

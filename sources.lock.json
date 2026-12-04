@@ -116,11 +116,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "d35fed47ed7cdf49a0b1404221882a5c61c75ecaec25716984e68f2fc9e53be8",
+      "sha256": "1b1df8a5eaf17499903a81225af207926ff05a914a49fc3e398a019f8dc051c2",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c6df5bcf4139c87d634a494c5849d9b2b61e8a11691203a8336421102b8e4a05",
+      "sha256": "84848d069a4181944bcbf44ae6cd6a3127f838dbc0842867bd72803e2555a6a2",
       "executable": false
     },
     "composition.lock.json": {
@@ -696,7 +696,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "a024ae0bb58333af6ff04b1bbcaaa4f3a04007a226ee16818b6bd88881a470e1",
+      "sha256": "b587c06446fa27536c8433b4964eda3dbe7e37242c866707fac8adf269693fb6",
       "executable": false
     },
     "packaging.json": {
@@ -704,7 +704,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "010f14ca9d0168fe3a13e20e9e948847ae21f43ed3e484fbbab1762178003bba",
+      "sha256": "775a0da42e65b6d05b489126ce4747595a933074f970fdcbe37764f665b3334b",
       "executable": false
     },
     "public/activity.css": {
@@ -1084,7 +1084,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "88d54b433679fa9be3849c45a227f752116045acbdf3e456e1e65e1a2e315cd1",
+      "sha256": "34d048d129a70618d718620a5f86415d17643baa5afbc86dcf9f1fd941f2937f",
       "executable": false
     },
     "rer-project.json": {
