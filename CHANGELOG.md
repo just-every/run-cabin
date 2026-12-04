@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-04
+
+- Cabin uses rer 0.2.190. Company setup answers give the agent a branded workspace and a direct-booking page with the company’s listings and house rules.
+- The refreshed Base MCP door offers scoped rental records and prepares drafts for native review. The [agent catalogue](docs/agents.md) lists the six tools.
+- [Agent instructions](AGENTS.md) inherit Base’s setup, adaptation and update workflow. This release has no migrations.
+
 ## 0.1.4 — 2026-12-03
 
 - **First-run listings and house rules from `rer setup --answers`.** `rer setup --answers FILE` with a `company` object (`name`, `timeZone`, `address`, `about`, `offers`, `houseRules`) writes `src/first-run.json` and opens `/book` with the company's listings, nightly rates, amenities and house rules once as the installer, never over properties, direct homes or website settings the owner already created, and never in demo mode. `rer_first_run` is excluded from portable archives so backups restore cleanly.

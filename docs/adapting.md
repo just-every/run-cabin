@@ -65,7 +65,7 @@ If you add a forward migration, run `rer build`, then
 check the generated deployment specification.
 
 After the final source edit, stage any new files and regenerate and check
-the edition source lock as described in [AGENTS.md](../AGENTS.md#lander-regenerate).
+the edition source lock as described in [AGENTS.md](../AGENTS.md#work-on-cabin).
 
 ## Brightpath facilities workflow
 
@@ -117,4 +117,4 @@ existing D1 JSON records and travel with the installation archive.
 From the unchanged generic checkout, run the [development checks](../README.md#development).
 The work-order suite runs the Brightpath configuration alongside the default
 one. Before committing source or documentation changes, stage new files and
-run the source lock commands in [AGENTS.md](../AGENTS.md#lander-regenerate).
+run the source lock commands in [AGENTS.md](../AGENTS.md#work-on-cabin).

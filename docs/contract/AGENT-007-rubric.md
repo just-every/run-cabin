@@ -1,6 +1,6 @@
 # AGENT-007 frozen future-build rubric
 
-Frozen by ct on 4 November 2026 under [RL-101](../../RULINGS.md#rl-101--deferred-retained-native-event-privacy-split). These are requirements for the next planned Cabin round, not evidence that any outcome passes. AGENT-007 starts missing with empty Evidence; BASE-AGENT-010 is unchanged.
+Frozen by ct on 4 November 2026 under ruling RL-101. These are requirements for the next planned Cabin round, not evidence that any outcome passes. AGENT-007 starts missing with empty Evidence; BASE-AGENT-010 is unchanged.
 
 Use ordinary supported public doors, current native authority and an admitted MCP reader. Company policy determines dispositions; autonomous and approval are the two required policy runs, not product defaults. Apply current event, record and visibility scopes throughout. Reader entitlement to a record alone never permits retention of an erased actor's identity. Cover every supported retained-event read, cursor replay and refresh, including other personal actor metadata covered by the completed erasure.
 

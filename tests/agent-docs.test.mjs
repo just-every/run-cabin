@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { build } from 'esbuild'
+import { catalogueFile, renderCatalogue } from '../scripts/agent-catalogue.mjs'
 import { docsHarness, readDocs, surface } from './agent-docs-support.mjs'
 import { autonomousPolicy, heldPolicy } from '../src/modules/agent-door/conformance/crypto.mjs'
 import { runJourney } from '../src/modules/agent-door/conformance/journey.mjs'
@@ -9,6 +11,11 @@ const method = (...parts) => parts.join('/')
 test('Public agent documentation matches MCP and computed class journeys without disclosing native data', { timeout: 120000 }, async t => {
   const { h, c, privateValues } = await docsHarness()
   try {
+    assert.equal(await readFile(catalogueFile, 'utf8'), renderCatalogue(surface))
+    const challenge = await c.mcp(method('tools', 'list'), {}, { token: null })
+    assert.equal(challenge.status, 401)
+    assert.equal(challenge.headers.get('www-authenticate'), `Bearer resource_metadata="${h.origin}/.well-known/oauth-protected-resource/mcp"`)
+    const declaredNames = surface.tools.map(tool => tool.name).sort()
     const before = await h.state()
     const response = await h.send('/docs/agents?synthetic-cabin-1=untrusted', undefined, '', { authorization: 'Bearer synthetic-cabin-2' })
     assert.equal(response.status, 200)
@@ -31,7 +38,8 @@ test('Public agent documentation matches MCP and computed class journeys without
       const listed = await c.mcp(method('tools', 'list'))
       const templates = await c.mcp(method('resources', 'templates', 'list'))
       const discover = await c.mcp(method('server', 'discover'))
-      assert.equal(listed.status, 200); assert.ok(listed.result.tools.length)
+      assert.equal(listed.status, 200)
+      assert.deepEqual(listed.result.tools.map(tool => tool.name).sort(), declaredNames)
       assert.deepEqual(docs.tools.map(tool => tool.name), listed.result.tools.map(tool => tool.name))
       assert.deepEqual(docs.resources, templates.result.resourceTemplates.map(resource => resource.uriTemplate))
       for (const tool of listed.result.tools) {
@@ -62,6 +70,7 @@ test('Public agent documentation matches MCP and computed class journeys without
         && c.points.some(point => point.ok && point.id === `BASE-AGENT-006.2.${phase}.${step.id}`)))
       assert.equal((await h.send('/docs/agents')).text, response.text, 'Public metadata is independent of policy and private effects')
     }
+    t.diagnostic('MCP discovery: unauthenticated HTTP 401 with the protected-resource challenge; authenticated HTTP 200 with all six declared tools')
     t.diagnostic('PROBE BASE-AGENT-013 1: GET /docs/agents and authenticated MCP listings under autonomous and held policies -> exact tool names, schemas, scopes, templates and capacity; no private values')
     t.diagnostic('PROBE BASE-AGENT-013 2: declared specialist journey under both policies -> every documented class witness matches its actual nonempty native decision')
 
