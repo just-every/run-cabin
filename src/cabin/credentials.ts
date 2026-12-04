@@ -20,9 +20,28 @@ export async function credentialCommand(request:Request,env:Bindings,actor:Actor
  if(name==='member.invite'){
   await sharingAllowed(env.DB, 'mail','message:send')
   const member=await env.DB.prepare('SELECT * FROM cb_members WHERE id=? AND active=1').bind(text(p.id,'member ID')).first<any>();need(member,'Activate a member before inviting them',409)
-  await record(env.DB,actor,'member.invite.requested',{kind:'member',id:member.id,revision:String(member.version),result:'requested'})
-  try{await operatorAuth(env).invite(request,{email:member.email,displayName:member.name,role:'member',returnTo:'/app'})}catch(error){await record(env.DB,actor,'member.invite.result',{kind:'member',id:member.id,revision:String(member.version),result:'failed-or-uncertain'});throw error}
-  await env.DB.batch([guard(a.sql,...a.params),event(actor,name,new Date().toISOString(),{kind:'member',id:member.id,revision:String(member.version),result:'invited'}),guard(a.sql,...a.params),query('DELETE FROM cb_guard')].map(q=>env.DB.prepare(q.sql).bind(...q.params)));await assertLive(env.DB,actor);return {id:member.id,invited:true}
+  const subject={kind:'member',id:member.id,revision:String(member.version)}
+  const unconfirmed={...subject,result:'failed-or-uncertain'}
+  await record(env.DB,actor,'member.invite.requested',{...subject,result:'requested'})
+  let accepted=false, suppressed=false
+  try{
+   // Base .193 also returns 'failed' at runtime. Read only the outcome, keeping the native handoff URL private.
+   const invitation:{delivery?:'failed'|'none'}=await operatorAuth(env,status=>{accepted=status==='accepted'})
+    .invite(request,{email:member.email,displayName:member.name,role:'member',returnTo:'/app'})
+   if(invitation.delivery==='failed')fail('mail_unavailable',503)
+   suppressed=invitation.delivery==='none'
+  }catch(error){
+   await record(env.DB,actor,'member.invite.result',unconfirmed)
+   throw error
+  }
+  const delivery=suppressed?'none':accepted?'accepted':'uncertain'
+  const completedAt=new Date().toISOString()
+  const history=delivery==='uncertain'
+   ? event(actor,'member.invite.result',completedAt,unconfirmed)
+   : event(actor,name,completedAt,{...subject,result:'invited'})
+  await env.DB.batch([guard(a.sql,...a.params),history,guard(a.sql,...a.params),query('DELETE FROM cb_guard')].map(q=>env.DB.prepare(q.sql).bind(...q.params)))
+  await assertLive(env.DB,actor)
+  return {id:member.id,invited:true,...(delivery==='none'?{}:{delivery})}
  }
  const queries=[]
  let result:unknown

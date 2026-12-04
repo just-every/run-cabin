@@ -198,7 +198,11 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='message.compose')return 'Sending. The thread shows when it went out, or why it could not.'
  if(name==='message.discard')return 'Draft discarded. Nothing was sent.'
  if(name==='message.retry')return 'Sending again.'
- if(name==='member.invite')return 'Sign-in invitation sent. Ask your teammate to check their email.'
+ if(name==='member.invite'){
+  if(result.delivery==='accepted')return 'Sign-in invitation sent. Ask your teammate to check their email.'
+  if(result.delivery==='uncertain')return 'Email delivery could not be confirmed.'
+  return 'Sign-in invitation prepared. This environment does not send email.'
+ }
  if(name==='reservationApi.issue')return 'Reservation API credential issued.'
  if(name==='reservationApi.revoke')return 'Reservation API credential revoked.'
  if(name.startsWith('direct.stripe.')&&result.message)return result.message

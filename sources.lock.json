@@ -1940,7 +1940,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "c92cf7165ede0fb5b321ddee8aefe15b33bdbf3cd498eaeb4dc456b1d8790af1",
+      "sha256": "f0d89e006e562634c9835a6b351e39a6742fdaac0eaaf774c624b6ff312583b9",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
@@ -2288,7 +2288,7 @@
       "executable": false
     },
     "src/cabin/credentials.ts": {
-      "sha256": "48b34bc96bb03b6c42cc34db467f8e2a33ac25ac28de58bf98fddf83f2f548d6",
+      "sha256": "da8fe619531cd8d7c50fd281da5a1a9d8181dedf018ffd9bc84749d42538f6a4",
       "executable": false
     },
     "src/cabin/customization.json": {
@@ -2724,7 +2724,7 @@
       "executable": false
     },
     "src/cabin/http.ts": {
-      "sha256": "7456ab746e678d9feb56e7be5b8f47c31b2039d9180291845a0648b17ac6d180",
+      "sha256": "b8a816a410a71964889fea880a7e157f5af04ad8860a4716d0094454da5e8ffc",
       "executable": false
     },
     "src/cabin/ical-export.ts": {
