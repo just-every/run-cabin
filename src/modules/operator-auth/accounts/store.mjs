@@ -33,6 +33,11 @@ export class AuthStore {
       ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END RETURNING count`, [key, window]]));
     return rows.map((r) => r.results[0].count);
   }
+  // A counter from an earlier window is reset on its next use; until then it
+  // only holds storage. A scheduled caller removes them.
+  async expireLimits(now, windowMs) {
+    await this.run('DELETE FROM oa_limits WHERE window<?', [Math.floor(now / windowMs)]);
+  }
   async bootstrap({ id, email, displayName, now, session }) {
     await this.batch([
       [`INSERT INTO oa_bootstrap(singleton,claim_id,claimed_at) SELECT 1,?,? WHERE NOT EXISTS(SELECT 1 FROM oa_operators) ON CONFLICT DO NOTHING`, [id, now]],
@@ -57,7 +62,9 @@ export class AuthStore {
   async token(input, actor) {
     let fence = { sql: '1', args: [] };
     if (actor) fence = this.actorFence(actor, input.now);
-    // Pin the delivery address and owner revision checked before generating a link.
+    // A link's destination was authorized from one read of the operator: bind the
+    // insert to that exact address and version, so a link issued across an email
+    // change (which revokes earlier links) is never created for the old mailbox.
     const destination = input.email === undefined ? { sql: '', args: [] } : { sql: ' AND email=? AND version=?', args: [input.email, input.expectedVersion] };
     const result = await this.first(`INSERT INTO oa_tokens(id,token_hash,kind,operator_id,operator_version,return_to,created_at,expires_at)
       SELECT ?,?,?,id,version,?,?,? FROM oa_operators WHERE id=? AND status='active'${destination.sql} AND ${fence.sql} RETURNING id`,

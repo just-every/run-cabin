@@ -2,7 +2,7 @@ import type { AuthConfig, AuthHooks, CompletedSession, Session, StepUpAction, St
 import type { NativePerson } from '../../accounts/native.mjs';
 export const STEP_UP_ACTIONS: readonly StepUpAction[];
 export const STEP_UP_SECONDS: number;
-export interface LinkRecord { id: string; hash: string; kind: 'magic'; returnTo: string; expiresAt: number; operatorId: string; email: string; expectedVersion: number; now: number }
+export interface LinkRecord { id: string; hash: string; kind: 'magic'; returnTo: string; expiresAt: number; operatorId: string; expectedVersion: number; now: number }
 export interface NativeLinkPreview { kind: 'magic'; email: string; operatorId: string; version: number; expiresAt: number; returnTo: string; dev?: boolean }
 export interface StepUpChallenge { id: string; hash: string; action: StepUpAction; returnTo: string; now: number; expiresAt: number }
 /** Persistence is the authority boundary. Consumption + current authority check + issuance are one transaction, not separate read/write calls. */
@@ -10,7 +10,7 @@ export interface NativeProofPersistence<R extends string = string> {
   limits(keys: string[], now: number, windowMs: number): Promise<number[]>;
   token(record: LinkRecord): Promise<boolean>;
   preview(digest: string, now: number): Promise<NativeLinkPreview | null>;
-  consumeLink(input: {request: Request; digest: string; person: NativePerson<R>; now: number; returnTo: string}): Promise<CompletedSession<R> | null>;
+  consumeLink(input: {request: Request; digest: string; person: NativePerson<R>; now: number; verifiedOwnerEmail?: string; returnTo: string}): Promise<CompletedSession<R> | null>;
   revokeLink(id: string, now: number): Promise<unknown>;
   stepUpPreview(digest: string, now: number): Promise<{expiresAt: number} | null>;
   stepUpChallenge(record: StepUpChallenge, actor: Session<R>): Promise<boolean>;
@@ -43,6 +43,9 @@ export function createEmailLinkLifecycle<R extends string>(options: {
   config: AuthConfig;
   clock?: () => number; mailSender?: MailSender; clientIp: (request: Request) => string | Promise<string>;
   hash: (purpose: string, token: string) => Promise<string>;
+  deferred?: Omit<import('../../index.mjs').DeferredEmailSignIn, 'consume'> & {
+    consume(digest: string, email: string, now: number): Promise<CompletedSession<R> | null>;
+  };
 } & EmailLinkCompletion<R>): Pick<OperatorAuth<R>, 'requestMagicLink' | 'previewLink' | 'confirmLink' | 'requestStepUp' | 'requireStepUp'> & {
   requireFreshProof(actor: Session<R>): Promise<void>;
 };
