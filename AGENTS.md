@@ -165,6 +165,12 @@ on a hosted backup. A database-only dump leaves object storage behind.
   [company agent access](docs/company-agent-door.md) for scopes and policy.
   Calendar, turnover and statement preparations require native approval before
   they can change live operations. Keep `rer_first_run` out of archives.
+- For recurring updates, monitoring and backups, follow the harness's
+  [manage-on-schedule](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md)
+  guide.
+- For a paired Business, use the harness's [operate](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/operate/SKILL.md)
+  guide to check Cabin's access with `rer business call app.access`. Request
+  only the scopes needed and keep the returned bearer in memory.
 
 For contract status changes, regenerate and check the touched clause IDs with
 `node src/base/contract-docs.mjs write|check --clauses IDS`.
