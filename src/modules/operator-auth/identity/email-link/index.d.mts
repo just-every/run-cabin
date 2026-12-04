@@ -2,7 +2,7 @@ import type { AuthConfig, AuthHooks, CompletedSession, Session, StepUpAction, St
 import type { NativePerson } from '../../accounts/native.mjs';
 export const STEP_UP_ACTIONS: readonly StepUpAction[];
 export const STEP_UP_SECONDS: number;
-export interface LinkRecord { id: string; hash: string; kind: 'magic'; returnTo: string; expiresAt: number; operatorId: string; expectedVersion: number; now: number }
+export interface LinkRecord { id: string; hash: string; kind: 'magic'; returnTo: string; expiresAt: number; operatorId: string; email: string; expectedVersion: number; now: number }
 export interface NativeLinkPreview { kind: 'magic'; email: string; operatorId: string; version: number; expiresAt: number; returnTo: string; dev?: boolean }
 export interface StepUpChallenge { id: string; hash: string; action: StepUpAction; returnTo: string; now: number; expiresAt: number }
 /** Persistence is the authority boundary. Consumption + current authority check + issuance are one transaction, not separate read/write calls. */

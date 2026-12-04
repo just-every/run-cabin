@@ -3,7 +3,8 @@
 ## 0.1.7 — 2026-12-04
 
 - Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. The checks reread policy-bound results before retrying after a blocked operation.
-- There are no migrations from v0.1.6.
+- Mail-enabled owner smoke uses a mailbox verified on this installation through a fresh confirmed sign-in or a verified identity-provider installation claim. Confirm again after restore.
+- Migration `0072_owner_mail_proof.sql` adds installation-local proof. Existing claim history does not establish mailbox proof.
 
 ## 0.1.6 — 2026-12-04
 

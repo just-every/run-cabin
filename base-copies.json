@@ -3945,7 +3945,36 @@
         "modules/operator-auth/tests/vendor/axe-core/axe.min.js",
         "modules/operator-auth/tests/vendor/axe-core/provenance.json",
         "modules/operator-auth/tests/worker.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/accounts/oa.mjs": "0ada1e64389f21687bb9d2d327dd3e5653627076",
+        "src/modules/operator-auth/accounts/store.mjs": "0ada1e64389f21687bb9d2d327dd3e5653627076",
+        "src/modules/operator-auth/identity/email-link/index.mjs": "0ada1e64389f21687bb9d2d327dd3e5653627076",
+        "src/modules/operator-auth/identity/email-link/index.d.mts": "0ada1e64389f21687bb9d2d327dd3e5653627076",
+        "src/modules/operator-auth/service.mjs": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/accounts/oa.mjs": {
+          "sha256": "cbcc7d11ff7233cb26a9d06ffa89291f2e641d5e1b1504075d70b06483a2da6e",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/accounts/store.mjs": {
+          "sha256": "bac0f441e31932574db7cce2d18ceaa2282dd9d59e6cf16d679f08c519a70556",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/identity/email-link/index.mjs": {
+          "sha256": "9fa5c758c603127bc67558c070e8d1f933e002c30f43b4143df502e37f71790d",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/identity/email-link/index.d.mts": {
+          "sha256": "78adbde2ea973e462372f9056410b14686e22a4df00d04e5a0db1e82efa3154d",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/service.mjs": {
+          "sha256": "910265b4c3597e6ee9c96fb5c563c4d6e8a8d6a27dc6e82dae641ca592c3c555",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/owner-claim",
@@ -3997,7 +4026,16 @@
         "modules/owner-claim/transaction.mjs",
         "modules/owner-claim/verify.d.mts",
         "modules/owner-claim/verify.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/owner-claim/transaction.mjs": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "src/modules/owner-claim/transaction.mjs": {
+          "sha256": "61f570e89ec590c1291ebd078ba192ef2515bb6e107b2dcfb6254b14e7b39d5a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/router.tsx",

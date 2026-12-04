@@ -1,10 +1,10 @@
 {
   "version": "0.1.7",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. The checks reread policy-bound results before retrying after a blocked operation. There are no migrations from v0.1.6.",
+  "publicReleaseNotes": "Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. A fresh confirmed owner sign-in or verified identity-provider claim establishes owner-mail proof for this installation. Migration 0072 adds the local proof tables without backfilling authority.",
   "extensionPointChanges": [],
-  "migrations": [],
+  "migrations": ["migrations/core/0072_owner_mail_proof.sql"],
   "breaking": false,
-  "agentUpdateInstructions": "Update from v0.1.6 with the exact @runeditrun/rer 0.2.193 pin. Preserve installation data, company branding and first-run content. Run rer smoke after an authorized deployment. There are no migrations to apply.",
+  "agentUpdateInstructions": "Back up v0.1.6 before updating to the exact @runeditrun/rer 0.2.193 pin. Apply additive migration 0072_owner_mail_proof.sql through normal setup or authorized deployment. For mail-enabled hosting, have the owner request and confirm a fresh sign-in link before rer smoke. After an archive restore, the owner must confirm again. To put back v0.1.6, restore its source and CLI and retain the additive schema.",
   "previousVersion": "0.1.6"
 }
