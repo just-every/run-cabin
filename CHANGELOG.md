@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 — 2026-12-04
+
+- Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. The checks reread policy-bound results before retrying after a blocked operation.
+- There are no migrations from v0.1.6.
+
 ## 0.1.6 — 2026-12-04
 
 - Cabin pins rer 0.2.191. Deployment smoke uses the shared owner-mail proof to check sender acceptance. Explicitly disabled mail is reported as unrun.
