@@ -1,3 +1,4 @@
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { nativeHistory } from './cabin/audit/native'
 import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
@@ -24,6 +25,7 @@ export interface Bindings {
  CABIN_WORKER_NAME?: string
  RER_DEPLOY_SOURCE?: string
  RER_DEPLOY_FINGERPRINT?: string
+ RER_DEPLOY_VERSION?: string
  RER_VERSION?: { id: string }
  IDENTITY_PROVIDER?: string
  AUTH_ORIGIN: string
@@ -70,6 +72,13 @@ export function operatorAuth(env: Bindings) {
  return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender: env.MAIL_PROVIDER === 'none' ? undefined : operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
+const ownerMailProof = createOwnerMailProofHandler((env: Bindings) => ({
+ db: env.DB,
+ config: authConfig(env),
+ mailSender: operatorMail(env),
+ mailProofDeployment: env,
+}))
+
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' }
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 async function html(body: string) {
@@ -96,6 +105,8 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
   })(request)
   if (page) return fontDocumentResponse(page)
  }
+ const proof = await ownerMailProof(request, env)
+ if (proof) return proof
  if (url.pathname.startsWith('/auth/')) {const auth=operatorAuth(env);return fontDocumentResponse(await nativeHistory(request,env,auth,()=>createAuthHandler(auth)(request)))}
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })

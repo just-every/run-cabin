@@ -1,10 +1,10 @@
 {
-  "version": "0.1.5",
+  "version": "0.1.6",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Pins @runeditrun/rer 0.2.190 and refreshes the Base agent door. Company answers populate the first direct-booking page with the company name, listings and house rules. Adds a generated MCP tool catalogue and inherits Base agent instructions for setup, adaptation and later updates. There are no migrations.",
+  "publicReleaseNotes": "Cabin uses the shared owner-mail proof during rer smoke. Explicitly disabled mail is reported as unrun. The inherited agent instructions walk through local setup, updates, backups and restore. There are no migrations.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update Cabin 0.1.4 in place with the exact rer 0.2.190 pin. Preserve installation data, company branding and first-run content. There are no migrations to apply.",
-  "previousVersion": "0.1.4"
+  "agentUpdateInstructions": "Update from v0.1.5 using the rer pin recorded in package.json. Preserve installation data, company branding and first-run content. Run rer smoke after an authorized deployment to check the declared job and owner mail. There are no migrations to apply.",
+  "previousVersion": "0.1.5"
 }
