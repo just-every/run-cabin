@@ -1,0 +1,18 @@
+{
+  "source": {
+    "repository": "https://github.com/runeditrun/base",
+    "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205"
+  },
+  "migrations": [
+    {
+      "path": "migrations/core/0070_agent_door_relay_privacy.sql",
+      "originPath": "default-seed/migrations/core/0043_agent_door_relay_privacy.sql",
+      "sha256": "fb9e276013234f2f3afbd10dc654e93edc361b2165fd4cb2c0273ce44ab70a7a"
+    },
+    {
+      "path": "migrations/core/0071_business_retired.sql",
+      "originPath": "default-seed/migrations/core/0044_business_retired.sql",
+      "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c"
+    }
+  ]
+}

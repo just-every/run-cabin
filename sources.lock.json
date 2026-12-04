@@ -116,7 +116,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "1b1df8a5eaf17499903a81225af207926ff05a914a49fc3e398a019f8dc051c2",
+      "sha256": "d2f6d5c5b4206c231b95cc087d863d541119bfb903ee75a020146c369dac670d",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -417,6 +417,10 @@
     },
     "edition.json": {
       "sha256": "f93ba2ad7814f79f811bd4975cd8f59fef1597030d3eaa460e1fcb160bd35b5e",
+      "executable": false
+    },
+    "evidence/base-migration-provenance.json": {
+      "sha256": "8d61d7d1fc1064fe7f678f1f4402dbcd2b96044f4870cc1d8c66673f020f39a8",
       "executable": false
     },
     "evidence/fin-007-qbo-sandbox-2026-10-26.json": {

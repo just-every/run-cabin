@@ -339,7 +339,16 @@
       },
       "originFiles": [
         "foundation/template/ONBOARDING.md"
-      ]
+      ],
+      "adapted": {
+        "ONBOARDING.md": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "ONBOARDING.md": {
+          "sha256": "1017648c51bc70ecd1a4f49daa78bb9764cc2885b180c2446f68ba752421bf50",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "public/brand/band.svg",
@@ -4013,5 +4022,9 @@
         "foundation/template/src/router.tsx"
       ]
     }
+  ],
+  "ignore": [
+    "migrations/core/0070_agent_door_relay_privacy.sql",
+    "migrations/core/0071_business_retired.sql"
   ]
 }
