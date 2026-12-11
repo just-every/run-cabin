@@ -6572,7 +6572,7 @@
       "executable": false
     },
     "tests/channel-agent.test.mjs": {
-      "sha256": "b1fccf312ddecd93831369d6f068aad3a0d0f9b2000432cad09f7ac8b0c6fc42",
+      "sha256": "6be20c3d463c8741619c7dc3ee63eb5fe190332b714c87ee9cf7dd721f802528",
       "executable": false
     },
     "tests/cleaner-mobile.test.mjs": {

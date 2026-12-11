@@ -252,7 +252,8 @@ test('runner and evidence doors enforce owner authority, reject stale completion
 })
 
 test('SYNC-011 RES-002 MESSAGE-001 FIN-002: browser reads all channels into native stays, one guest thread and matched settlements exactly once',async()=>{
- const h=await harness({assets:true}),edge=await channelEdge(),screens=await channelScreens(h)
+ // Read the October payout fixtures before the December stays trigger scheduled messages.
+ const h=await harness({now:'2026-12-01T12:00:00.000Z',assets:true}),edge=await channelEdge(),screens=await channelScreens(h)
  try{
   const {home,runner}=await provision(h,edge)
   const read=async(channel,kind)=>{
