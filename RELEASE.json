@@ -1,10 +1,12 @@
 {
-  "version": "0.1.7",
-  "date": "2026-12-04",
-  "publicReleaseNotes": "Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. A fresh confirmed owner sign-in or verified identity-provider claim establishes owner-mail proof for this installation. Migration 0072 adds the local proof tables without backfilling authority.",
+  "version": "0.1.8",
+  "date": "2026-12-11",
+  "publicReleaseNotes": "A company's manager can verify its claimed Cabin owner and connect its agent before the owner signs in. Cabin takes Base's owner-claim status route and matching agent door on rer 0.2.223. One additive migration creates the installer-grant table.",
   "extensionPointChanges": [],
-  "migrations": ["migrations/core/0072_owner_mail_proof.sql"],
+  "migrations": [
+    "migrations/core/0073_agent_installer_grants.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up v0.1.6 before updating to the exact @runeditrun/rer 0.2.193 pin. Apply additive migration 0072_owner_mail_proof.sql through normal setup or authorized deployment. For mail-enabled hosting, have the owner request and confirm a fresh sign-in link before rer smoke. After an archive restore, the owner must confirm again. To put back v0.1.6, restore its source and CLI and retain the additive schema.",
-  "previousVersion": "0.1.6"
+  "agentUpdateInstructions": "Back up the installation, merge v0.1.8, run rer install, then run rer deploy --environment <env> --non-interactive --env-file <same file>. Deployment applies 0073_agent_installer_grants.sql. Run app.verify_owner with the existing OWNER_EMAIL and Business trust. To put back v0.1.7, restore its source and pin and retain the additive schema.",
+  "previousVersion": "0.1.7"
 }

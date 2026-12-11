@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 — 2026-12-11
+
+- `app.verify_owner` can verify the claimed Cabin owner through Base's signed `POST /api/rer/owner-claim-status` route. The manager can connect its agent before an owner signs in.
+- Cabin pins rer 0.2.223 and takes its matching Base agent door. Migration `0073_agent_installer_grants.sql` creates the installer-grant table and keeps its entries out of portable archives.
+
 ## 0.1.7 — 2026-12-04
 
 - Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. The checks reread policy-bound results before retrying after a blocked operation.
