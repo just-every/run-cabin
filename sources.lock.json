@@ -768,7 +768,7 @@
       "executable": false
     },
     "public/cabin.css": {
-      "sha256": "26ececc891d20cfb025581a2285c738f022068e62ce96115537dde511a0903eb",
+      "sha256": "a4d664f95c18eb42835e9855f7d14272a7b6cc024981284004339c5a6a9c85f2",
       "executable": false
     },
     "public/cabin.js": {
@@ -776,7 +776,7 @@
       "executable": false
     },
     "public/calendar.css": {
-      "sha256": "b5b0b1056f8907e215ddf77fc28561b5efb160b5adb62a5ee46d63e3c0ed9ce9",
+      "sha256": "5e838458b13057c3b46a0840f22482ca29a0f224aecbc8177061578083bd4cd7",
       "executable": false
     },
     "public/cleaner-draft-store.js": {
@@ -3732,7 +3732,7 @@
       "executable": false
     },
     "src/cabin/ui/calendar.ts": {
-      "sha256": "aa5120c484384b8176b35e0e772f19cc2bc35b1afab1c10e2d0d2bc2895af429",
+      "sha256": "85fbcfa9d466bd024d4da28bb7e376585aec2efd15a4e167101b54fe5085e5cc",
       "executable": false
     },
     "src/cabin/ui/channels.ts": {
@@ -3764,7 +3764,7 @@
       "executable": false
     },
     "src/cabin/ui/index.ts": {
-      "sha256": "2f68c5a7e27fa68cfd7aed175f48bb5f1689576ddc21ade3e3adee1058d0a5aa",
+      "sha256": "5650f12fa3ba8a7af0d8c7baf6e0ce014721170a2d9bde8d0767999edcbca2ec",
       "executable": false
     },
     "src/cabin/ui/ledger.ts": {

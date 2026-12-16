@@ -59,9 +59,9 @@
 .cabin .rail{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;background:var(--rer-surface);border-right:1px solid var(--line);padding:18px 14px 14px}
 .cabin .rail-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 14px}
 .cabin .logo{min-width:0;text-decoration:none;color:var(--pine)}
-.rer-themed .cabin .rer-brand{margin:0;gap:10px;font:750 24px/1.15 var(--rer-font-body);letter-spacing:-.035em;color:var(--pine)}
+.rer-themed .cabin .rer-brand{margin:0;gap:10px;font:750 21px/1.15 var(--rer-font-body);letter-spacing:-.035em;color:var(--pine)}
 .cabin .logo [data-rer-name]{min-width:0;overflow-wrap:anywhere}
-.rer-themed .cabin .rer-brand::before{width:42px;height:42px}
+.rer-themed .cabin .rer-brand::before{width:38px;height:38px}
 .cabin .rail-toggle{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .rer-themed .cabin .rail-menu{display:none}
 .cabin .rail-body{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -72,10 +72,18 @@
 .cabin .switcher summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cabin .switcher-list{position:absolute;z-index:10;left:0;right:0;top:calc(100% + 6px);max-height:60vh;overflow:auto;padding:6px;background:var(--rer-surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-pop)}
 .cabin .switcher-list a{display:block;padding:8px 10px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-size:13.5px}.cabin .switcher-list a:hover{background:var(--wash)}
-.cabin .rail nav{display:grid;gap:8px;align-content:start}
-.cabin .nav-group{display:grid;gap:2px}.cabin .nav-group+.nav-group{border-top:1px solid var(--line-2);padding-top:8px}
-.cabin .rail nav a{display:flex;align-items:center;gap:12px;min-height:38px;padding:0 12px;border-radius:10px;color:var(--ink-2);text-decoration:none;font-weight:500;font-size:14.5px}
-.cabin .rail nav a:hover{background:var(--wash);color:var(--ink)}
+.cabin .rail nav{display:grid;gap:2px;align-content:start;margin-bottom:16px}
+.cabin .nav-group{display:grid;gap:2px}
+.cabin .nav-group+.nav-group,.cabin .nav-group+.nav-section{border-top:1px solid var(--line-2);margin-top:10px;padding-top:10px}
+.cabin .nav-title{margin:2px 12px 4px;color:var(--muted);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.08em}
+.cabin .nav-section>summary{list-style:none;margin:0}
+.cabin .nav-section>summary::-webkit-details-marker{display:none}
+.cabin .nav-section>summary .icon:last-child{margin-left:auto;width:16px;color:var(--muted)}
+.cabin .nav-section[open]>summary .icon:last-child{transform:rotate(90deg)}
+.cabin .rail nav .nav-section a{padding:4px 6px 4px 32px;font-size:13.5px}
+.cabin .rail nav .nav-section a span{white-space:normal;overflow-wrap:anywhere}
+.cabin .rail nav summary,.cabin .rail nav a{display:flex;align-items:center;gap:12px;min-height:38px;padding:0 12px;border-radius:10px;color:var(--ink-2);text-decoration:none;font-weight:500;font-size:14.5px}
+.cabin .rail nav summary:hover,.cabin .rail nav a:hover{background:var(--wash);color:var(--ink)}
 .cabin .rail nav a[aria-current]{background:var(--cabin-accent);color:var(--cabin-accent-text);box-shadow:inset 0 0 0 1px var(--pine),0 4px 12px -6px rgba(15,61,46,.6)}
 .cabin .rail nav a span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cabin .count{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--amber);color:#3b2504;font:700 12px/22px var(--rer-font-body);text-align:center}
@@ -172,13 +180,13 @@
  .cabin .shell{display:block;background:none}
  .cabin .rail{position:sticky;z-index:15;height:auto;max-height:100vh;padding:10px 16px;border-right:0;border-bottom:1px solid var(--line)}
  .cabin .rail-top{margin:0}
- .rer-themed .cabin .rer-brand{font-size:21px}.rer-themed .cabin .rer-brand::before{width:34px;height:34px}
+ .rer-themed .cabin .rer-brand::before{width:34px;height:34px}
  .rer-themed .cabin .rail-menu{display:inline-flex;flex:none;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer}
  .cabin .rail-toggle:focus-visible+.rail-menu{outline:2px solid var(--pine);outline-offset:2px}
  .cabin .rail-body{display:none;padding:14px 0 6px}
  .cabin .rail:has(.rail-toggle:checked) .rail-body{display:flex}
  .cabin .rail:has(.rail-toggle:checked){overflow-y:auto}
- .cabin .rail nav a{min-height:44px}
+ .cabin .rail nav summary,.cabin .rail nav a{min-height:44px}
 }
 @media(max-width:700px){
  .rer-themed .cabin main{padding:20px 16px 32px}

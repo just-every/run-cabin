@@ -43,15 +43,36 @@ export interface Extras { taskCategory?:string|null; workpaperForm?:WorkpaperFor
 // The workspace shell: the left rail (brand, home switcher, the pages this
 // role may open, the signed-in person and calendar sync), then the page.
 // Below 900px the rail folds into a top bar whose menu opens without script.
-function allTabs(s: any): [string, string][][] {
-  if (!manager(s)) return [[['turnovers', 'Turnovers'], ...(s.actor.role === 'cleaner' ? [['recovery', 'Stay recovery']] as [string, string][] : []), ['maintenance', maintenanceSettings.title ?? 'Maintenance']]]
+type Tab = [key: string, label: string]
+type NavGroup = { title?: string, symbol?: string, links: Tab[] }
+
+function allTabs(s: any): NavGroup[] {
+  const maintenance: Tab = ['maintenance', maintenanceSettings.title ?? 'Maintenance']
+  if (!manager(s)) {
+    const links: Tab[] = [['turnovers', 'Turnovers']]
+    if (s.actor.role === 'cleaner') links.push(['recovery', 'Stay recovery'])
+    return [{ links: [...links, maintenance] }]
+  }
+  const workspace: Tab[] = [['channels', 'Channels'], ['listing-reviews', 'Listing reviews'], ['people', 'Properties & people']]
+  if (owner(s)) workspace.push(['import', 'Move in'], ['agent', 'Agent access'])
   return [
-    [['calendar', 'Calendar'], ['inbox', 'Inbox'], ['guests', 'Guests'], ['reservations', 'Reservations'], ['readiness', 'Readiness'], ['turnovers', 'Turnovers'], ['recovery', 'Stay recovery'], ['maintenance', maintenanceSettings.title ?? 'Maintenance']],
-    [['reports', 'Reports'], ['questions', 'Portfolio questions'], ['direct', 'Direct bookings'], ['statements', 'Statements'], ['books', 'Books'], ['taxes', 'Lodging taxes'], ['workpapers', '1099 workpapers'], ['ledger', 'Trust ledger'], ['activity', 'Activity']],
-    [['channels', 'Channels'], ['listing-reviews', 'Listing reviews'], ['people', 'Properties & people'], ...(owner(s) ? [['import', 'Move in'], ['agent', 'Agent access']] as [string, string][] : [])],
+    { links: [['calendar', 'Calendar'], ['inbox', 'Inbox'], ['reservations', 'Reservations'], ['guests', 'Guests'], ['direct', 'Direct bookings']] },
+    { title: 'Operations', links: [['readiness', 'Readiness'], ['turnovers', 'Turnovers'], ['recovery', 'Stay recovery'], maintenance] },
+    { title: 'Portfolio', symbol: 'statements', links: [['reports', 'Reports'], ['questions', 'Portfolio questions'], ['activity', 'Activity']] },
+    { title: 'Money & taxes', symbol: 'books', links: [['statements', 'Statements'], ['books', 'Books'], ['taxes', 'Lodging taxes'], ['workpapers', '1099 workpapers'], ['ledger', 'Trust ledger']] },
+    { title: 'Workspace', symbol: 'settings', links: workspace },
   ]
 }
-function tabsFor(s:any):[string,string][][]{return allTabs(s).map(group=>group.filter(([key])=>key==='workpapers'?canReadWorkpapers(s.actor):!s.actor.scope||s.actor.scope.actions.includes('*')||hasAction(s.actor,pageAction('/app/'+key)??'installation:read'))).filter(group=>group.length)}
+
+function tabsFor(s: any) {
+  const { actor } = s
+  return allTabs(s).map(group => ({
+    ...group,
+    links: group.links.filter(([key]) => key === 'workpapers'
+      ? canReadWorkpapers(actor)
+      : !actor.scope || actor.scope.actions.includes('*') || hasAction(actor, pageAction('/app/' + key) ?? 'installation:read')),
+  })).filter(group => group.links.length)
+}
 
 const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago` }
 /** The rail's sync line: calendar links Cabin polls, else the last approved calendar file. */
@@ -66,7 +87,18 @@ function syncLine(s: any): [string, string] {
 }
 function rail(s: any, tab: string, brand: string) {
   const drafts = manager(s) ? (s.inboxDraftThreads ?? threads(s).filter(t => t.drafts).length) : 0
-  const groups = tabsFor(s).map(group => `<div class="nav-group">${group.map(([key, label]) => `<a href="/app/${key}"${key === tab ? ' aria-current="page"' : ''}>${icon(key === 'listing-reviews' ? 'channels' : key === 'guests' ? 'people' : ['ledger', 'taxes', 'workpapers'].includes(key) ? 'books' : key === 'activity' || key === 'reports' ? 'statements' : key)}<span>${h(label)}</span>${key === 'inbox' && drafts ? `<b class="count" title="${drafts} drafted repl${drafts === 1 ? 'y' : 'ies'} waiting">${drafts}</b>` : ''}</a>`).join('')}</div>`).join('')
+  const groups = tabsFor(s).map(({ title, symbol, links }) => {
+    const items = links.map(([key, label]) => {
+      const badge = key === 'inbox' && drafts ? `<b class="count" title="${drafts} drafted repl${drafts === 1 ? 'y' : 'ies'} waiting">${drafts}</b>` : ''
+      const glyph = symbol ? '' : icon(key === 'guests' ? 'people' : key)
+      return `<a href="/app/${key}"${key === tab ? ' aria-current="page"' : ''}>${glyph}<span>${h(label)}</span>${badge}</a>`
+    }).join('')
+    if (symbol && title) {
+      const active = links.some(([key]) => key === tab)
+      return `<details class="nav-section"${active ? ' open' : ''}><summary>${icon(symbol)}${h(title)}${icon('chevron')}</summary>${items}</details>`
+    }
+    return `<div class="nav-group">${title ? `<div class="nav-title">${h(title)}</div>` : ''}${items}</div>`
+  }).join('')
   const homes = manager(s) && s.properties.length ? `<details class="switcher"><summary>${icon('home')}<span>${s.properties.length === 1 ? h(s.properties[0].name) : `All ${s.properties.length} homes`}</span></summary><div class="switcher-list"><a href="/app/calendar">All homes</a>${s.properties.map((p: any) => `<a href="/app/calendar?home=${encodeURIComponent(p.id)}">${h(p.name)}</a>`).join('')}</div></details>` : ''
   const me = s.members.find((m: any) => m.id === s.actor.memberId)?.name ?? s.actor.email, initials = String(me).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w: string) => w[0].toUpperCase()).join('')
   const [tone, sync] = syncLine(s)
@@ -83,7 +115,7 @@ function signInPage(identity: Extras['identity']) {
 }
 export async function renderApp(state: any, path: string, extras: Extras = {}): Promise<Response> {
   const tab = path.split('/')[2] || (manager(state) ? 'calendar' : 'turnovers')
-  const tabs = tabsFor(state).flat()
+  const tabs = tabsFor(state).flatMap(group => group.links)
   const allowed = tabs.some(([key]) => key === tab) || (tab === 'signin' && owner(state))
   const frame = await themeFrame({ href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor })
   const pages: Record<string, () => string> = { questions:()=>questions(state,extras.questionAnswer,extras.questionInput), reports: () => reports(extras.report!,state.properties)+(extras.reportSharing?reportSharingPanel(extras.reportSharing,state.actor,extras.report!):''), taxes: () => taxes(state,extras.result), workpapers: () => workpapers(state.actor,extras.workpapers!,extras.workpaperForm), guests: () => guests(state,extras.result), signin: () => signInPage(extras.identity), recovery: () => path === '/app/recovery/setup' && manager(state) ? recoverySetup(state) : recovery(state), inbox: () => inbox(state, extras.thread), activity: () => activity(state,extras.activity??{events:[],next:null},extras.activityParams??new URLSearchParams()), ledger: () => ledger(state, extras.payoutBatchPreview), books: () => books(state), direct: () => extras.rateComparison ? rateComparisonPage(extras.rateComparison) : direct(state,extras.result,extras.reservation,extras.chargebacks,extras.chargebackForm), calendar: () => calendar(state, extras), reservations: () => reservations(state, extras.request), channels: () => channelPage(state,extras.result), 'listing-reviews': () => listingReviewPage(state.actor, extras.listingReview!), readiness: () => readiness(state, extras.from), turnovers: () => turnovers(state), maintenance: () => maintenance(state,extras.taskCategory), statements: () => statements(state), people: () => people(state,extras.propertyQuery,extras.reservationApiCredentials,extras.reservationApiToken), import: () => movein(state, extras), agent: () => agent(state, extras) }
