@@ -1,10 +1,10 @@
 {
-  "version": "0.1.8",
+  "version": "0.1.9",
   "date": "2026-12-16",
-  "publicReleaseNotes": "Cabin groups money and tax pages in the sidebar and lets you fold away the calendar filters. The month view shows the month and year. Applied property and channel filters stay visible.",
+  "publicReleaseNotes": "A paired Business can now verify the active owner of a Cabin installation. The check is read-only. It cannot create or replace an owner.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and retain the v0.1.7 source and settings. Merge v0.1.8, preserving local sidebar and calendar customizations. Keep rer 0.2.193 and follow the update steps in AGENTS.md. Check Calendar filters and open Books under Money & taxes. To roll back, restore the v0.1.7 source and settings. There are no schema changes.",
-  "previousVersion": "0.1.7"
+  "agentUpdateInstructions": "Back up the installation and keep the v0.1.8 source and settings. Merge v0.1.9 and follow the update steps in AGENTS.md. Keep rer 0.2.193, the original owner address and the existing pairing settings. After updating the Worker, run app.verify_owner. An installation without an active owner still needs its normal owner setup. To roll back, restore the v0.1.8 source and settings. No schema changes are required.",
+  "previousVersion": "0.1.8"
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9 — 2026-12-16
+
+- A paired Business can verify the configured active owner through Cabin’s signed, read-only status check. Verification leaves owner setup and access permissions unchanged.
+- Cabin uses Base’s 0.2.223 status handler and grant verifier. The rer CLI stays at 0.2.193. There are no migrations.
+
 ## 0.1.8 — 2026-12-16
 
 - Find Statements, Books, Lodging taxes, 1099 workpapers and Trust ledger under Money & taxes. The sidebar opens the group for the current page.
