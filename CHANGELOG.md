@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8 — 2026-12-16
+
+- Find Statements, Books, Lodging taxes, 1099 workpapers and Trust ledger under Money & taxes. The sidebar opens the group for the current page.
+- Fold away Calendar filters to see more stays. The month view shows the month and year, and selected property and channel filters stay visible.
+- No migrations. Cabin keeps rer 0.2.193.
+
 ## 0.1.7 — 2026-12-04
 
 - Cabin pins rer 0.2.193 and refreshes the Base agent door conformance checks. The checks reread policy-bound results before retrying after a blocked operation.
