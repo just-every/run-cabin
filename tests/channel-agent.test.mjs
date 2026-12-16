@@ -6,6 +6,8 @@ import test from 'node:test'
 import { harness } from './harness.mjs'
 import { channelEdge,provision } from './channel-agent-edge.mjs'
 const dates={start:'2026-12-10',end:'2026-12-13'}
+// Keep the recorded stays ahead of both channel closure and guest message deadlines.
+const beforeStay='2026-12-01T21:01:00.000Z'
 
 test('SYNC-006: Channels measures closure receipts, keeps an assigned breach after restart, and pauses only new direct bookings',async()=>{
  const now='2026-12-01T12:00:00.000Z',sessions=new Map()
@@ -114,7 +116,7 @@ test('SYNC-006: Channels measures closure receipts, keeps an assigned breach aft
 
 test('channel agent connects isolated profiles, closes other channels from an iCal booking, and safely reopens its own closures',async()=>{
  let feed='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:megan-stay\r\nDTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261213\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
- const h=await harness({assets:true,outbound:()=>new Response(feed)}),edge=await channelEdge(),screens=await channelScreens(h)
+ const h=await harness({now:beforeStay,assets:true,outbound:()=>new Response(feed)}),edge=await channelEdge(),screens=await channelScreens(h)
  try{
   const {home,runner}=await provision(h,edge)
   let state=await h.state();assert.equal(state.channelAgent.profiles.filter(p=>p.status==='connected').length,3)
@@ -195,7 +197,7 @@ test('channel agent connects isolated profiles, closes other channels from an iC
 })
 
 test('a two-factor or CAPTCHA channel page stops before any write, retains no security evidence and asks the host',async()=>{
- const h=await harness(),edge=await channelEdge()
+ const h=await harness({now:beforeStay}),edge=await channelEdge()
  try{
   const {home,runner}=await provision(h,edge,['vrbo'])
   for(const mode of ['2fa','captcha','terms']){
@@ -224,7 +226,7 @@ test('a two-factor or CAPTCHA channel page stops before any write, retains no se
 })
 
 test('runner and evidence doors enforce owner authority, reject stale completions, and leave ambiguous writes for a human',async()=>{
- const h=await harness(),edge=await channelEdge()
+ const h=await harness({now:beforeStay}),edge=await channelEdge()
  try{
   const {home,runner,key}=await provision(h,edge,['vrbo'])
   const cleaner=await h.person('Ana'),manager=await h.person('Alex','manager')
@@ -252,14 +254,21 @@ test('runner and evidence doors enforce owner authority, reject stale completion
 })
 
 test('SYNC-011 RES-002 MESSAGE-001 FIN-002: browser reads all channels into native stays, one guest thread and matched settlements exactly once',async()=>{
- const h=await harness({assets:true}),edge=await channelEdge(),screens=await channelScreens(h)
+ let now=beforeStay
+ const h=await harness({now,assets:true}),edge=await channelEdge(),screens=await channelScreens(h)
+ // The browser runner observes the recorded pages on the same clock as the Worker.
+ const run=async job=>{
+  const result=await edge.run(job)
+  if(result.read)result.read.observedAt=now
+  return result
+ }
  try{
   const {home,runner}=await provision(h,edge)
   const read=async(channel,kind)=>{
    const profile=(await h.state()).channelAgent.profiles.find(p=>p.channel===channel)
    await h.cmd('channelAgent.read',{id:profile.id,kind:'read-'+kind,readUrl:`https://www.${channel==='booking.com'?'booking.com':channel+'.com'}/hosting/lake-loft/${kind}`,confirm:'yes'})
    // Native reservation commits also queue closure work; complete those first.
-   for(;;){const {job}=await runner({op:'claim'});assert.ok(job);const result=await edge.run(job);assert.equal(result.outcome,'succeeded');const receipt=await runner({op:'complete',id:job.id,lease:job.lease,...result});assert.equal(receipt.status,'succeeded');if(job.kind==='read-'+kind)return job}
+   for(;;){const {job}=await runner({op:'claim'});assert.ok(job);const result=await run(job);assert.equal(result.outcome,'succeeded');const receipt=await runner({op:'complete',id:job.id,lease:job.lease,...result});assert.equal(receipt.status,'succeeded');if(job.kind==='read-'+kind)return job}
   }
   for(const channel of ['airbnb','vrbo','booking.com']){
    await read(channel,'reservations');await read(channel,'reservations')
@@ -321,7 +330,9 @@ test('SYNC-011 RES-002 MESSAGE-001 FIN-002: browser reads all channels into nati
   assert.equal(legacyPayout.netCents,97000)
   assert.equal(legacyPayout.match,'matched')
   await screens.businessRecords(legacyBooking,'Mountain hosts','Lake Loft','legacy-')
-  await h.restart()
+  // The second account's draft must be newer for its thread to open by default.
+  now='2026-12-01T21:02:00.000Z'
+  await h.restart({now})
   const restarted=await h.accessState()
   for(const kind of ['bookings','messages','payouts']){
    const owned=restarted[kind].filter(r=>(r.channel??r.source)==='airbnb')
@@ -353,7 +364,7 @@ test('SYNC-011 RES-002 MESSAGE-001 FIN-002: browser reads all channels into nati
    await queueRead(profile,kind)
    for(;;){
     const {job}=await runner({op:'claim'});assert.ok(job)
-    const result=await edge.run(job);assert.equal(result.outcome,'succeeded')
+    const result=await run(job);assert.equal(result.outcome,'succeeded')
     const receipt=await runner({op:'complete',id:job.id,lease:job.lease,...result});assert.equal(receipt.status,'succeeded')
     if(job.kind==='read-'+kind)return {job,result}
    }
@@ -375,7 +386,7 @@ test('SYNC-011 RES-002 MESSAGE-001 FIN-002: browser reads all channels into nati
   await screens.businessRecords(airbnb.find(b=>b.channelAccountId===accountB),'Coastal hosts')
   await queueRead(profileA,'reservations')
   const pending=(await runner({op:'claim'})).job;assert.equal(pending.kind,'read-reservations')
-  const stale=await edge.run(pending);assert.equal(stale.outcome,'succeeded')
+  const stale=await run(pending);assert.equal(stale.outcome,'succeeded')
   await queueRead(profileSibling,'messages')
   await queueRead(profileA,'payouts')
   const beforeRevoke=await h.state(),bProfile=beforeRevoke.channelAgent.profiles.find(p=>p.id===profileB.id)
