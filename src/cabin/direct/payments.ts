@@ -17,6 +17,7 @@ import { load } from '../storage'
 import { verificationDue } from '../verification/retention'
 import { startVerification,reconcileVerification } from '../verification/provider'
 import { reconcileRefunds } from './refunds'
+import { reconcileLateCharges } from './late-charges'
 import { paymentLedger,depositLedger } from './settlement-ledger'
 import { depositReceipt } from './settlement-receipts'
 import { demoPaymentReceipt } from './demo-payment'
@@ -39,7 +40,7 @@ export async function confirmDemoPayment(env:Bindings,id:string){
 export async function refresh(env:Bindings,id:string,actor:AuditActor=DIRECT_SYSTEM) {
  let s=await stay(env.DB,id)
  if(s.restored||s.phase==='expired')return s
- await reconcileRefunds(env,id);s=await stay(env.DB,id)
+ await reconcileRefunds(env,id);await reconcileLateCharges(env,id);s=await stay(env.DB,id)
  if(s.phase==='cancelled'){
   if(s.deposit)s=await reconcileDeposit(env,s,actor)
   await mutate(env.DB,DIRECT_SYSTEM,'direct.settlement.synced',async c=>{const row=await stay(c.db,id);await paymentLedger(c,row);await depositLedger(c,row);depositReceipt(c,row);if(['succeeded','canceled'].includes(row.deposit?.status??'')&&row.refunds?.some(r=>r.kind==='settlement'&&r.status==='succeeded')&&row.refunds.every(r=>['succeeded','failed','cancelled'].includes(r.status)))delete row.error;saveStay(c,row)})

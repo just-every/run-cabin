@@ -99,7 +99,7 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
  const financial=all.filter(j=>homeIds.has(j.propertyId)&&inside(j.effectiveDate)&&(!f.owner||j.ownerKey===f.owner)&&(!f.channel||byId.get(j.bookingId)?.channel===f.channel)).map(j=>{
   const original=j.reversalOf?journalsById.get(j.reversalOf)??j:j,type=family(j),payout=original.settlement??payoutsById.get(original.sourceId),cash=-net(j,'cash'),owner=net(j,'ownerLiability'),managerRevenue=net(j,'managerRevenue'),sign=j.reversalOf?-1:1
   const promotionOwner=type.startsWith('promotion-owner-'),promotionRefund=type.startsWith('promotion-refund-owner-'),tax=net(j,'taxes'),reserves=net(j,'ownerReserves'),vendor=net(j,'vendorPayable')
-  const earned=['earn','direct-payment'].includes(type)||type==='payout'&&!hasEarn.has(j.bookingId)&&owner!==0
+  const earned=['earn','direct-payment','direct-late'].includes(type)||type==='payout'&&!hasEarn.has(j.bookingId)&&owner!==0
   let grossCents=f.basis==='cash'?(type==='payout'&&payout?(payout.grossCents>0?payout.grossCents*sign:0):['payment','deposit'].includes(type)?cash:0):earned?(type==='payout'&&payout?(payout.grossCents>0?payout.grossCents*sign:0):owner+tax+managerRevenue):promotionOwner?owner+reserves+tax+managerRevenue+vendor:0
   const included=f.basis==='accrual'||cash!==0
   // Supplement payouts move processor assets; their separate owner fee journals carry the accrual expense.
@@ -107,7 +107,7 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
   let refundsCents=included?(promotionRefund?-(owner+reserves+tax+managerRevenue+vendor):type.includes('refund')?-owner-tax:type==='payout'&&payout&&payout.grossCents<0?-payout.grossCents*sign:0):0
   let expensesCents=included?promotionOwner||promotionRefund?vendor:['expense','maintenance-expense','agreement-expense','owner-use-cleaning','recovery'].includes(type)?-owner:0:0
   let commissionCents=included&&(type==='commission'||promotionOwner||promotionRefund)?managerRevenue:0
-  let taxCents=included&&(type==='direct-payment'||type==='direct-refund'||promotionOwner||promotionRefund)?tax:0
+  let taxCents=included&&(['direct-payment','direct-late','direct-refund'].includes(type)||promotionOwner||promotionRefund)?tax:0
   const allocation=type==='agreement-allocation'?allocationsById.get(original.sourceId):undefined
   if(allocation){
    const source=original.sourceKey.endsWith(':source'),part=allocation.parts[Number(original.sourceKey.split(':').at(-1))]

@@ -24,6 +24,7 @@ import { homeSettings } from '../homes'
 import { configureVerification,validateReviewer } from '../verification/policy'
 import { verificationCommand } from '../verification/commands'
 import { refundCommand } from './refunds'
+import { lateCommand } from './late-charges'
 import { loadVerifications,mayReview,synchronizeVerification } from '../verification/records'
 export async function directState(env:Bindings,actor:Actor) {
  if(!['owner','manager'].includes(actor.role)||actor.isAgent)return {homes:[],stays:[]}
@@ -37,6 +38,7 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
  const collection=await collectionCommand(env,actor,name,input);if(collection!==undefined)return collection
  const website=await websiteCommand(env,actor,name,input);if(website!==undefined)return website
  const refund=await refundCommand(env,actor,name,input);if(refund!==undefined)return refund
+ const late=await lateCommand(env,actor,name,input);if(late!==undefined)return late
  const verification=await verificationCommand(env,actor,name,input);if(verification!==undefined)return verification
  if(name.startsWith('direct.agreement.'))return agreementCommand(env,actor,name,input)
  if(name.startsWith('direct.stripe.'))return providerCommand(env,actor,name,input)

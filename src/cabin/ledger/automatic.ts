@@ -3,7 +3,8 @@ import { type Context, sha } from '../model'
 import { post, contextJournals } from './store'
 import { debit as dr, credit as cr } from './types'
 import { stays } from '../direct/store'
-import { paymentLedger,depositLedger } from '../direct/settlement-ledger'
+import { paymentLedger,depositLedger,lateLedger } from '../direct/settlement-ledger'
+import { paidLate } from '../direct/late-types'
 import { allocationTerms,managerPaysFee } from '../properties/terms'
 /** Recovery is a payable credit, never invented cash movement. Undo reverses the exact original scope. */
 export async function postRecovery(c:Context,statement:{id:string;revision:string;propertyId:string;preparedAt:string;ownerEmail:string;reversalOf?:string;lines:{bookingId?:string;amountCents:number}[]}) {
@@ -19,13 +20,13 @@ export async function postRecovery(c:Context,statement:{id:string;revision:strin
 export async function syncLedger(c:Context) {
  const configured=new Set(c.data.ledgerSettings.map(s=>s.propertyId))
  const direct=await stays(c.db),postedKeys=new Set((await contextJournals(c)).map(j=>j.sourceKey))
- for(const s of direct)await paymentLedger(c,s)
+ for(const s of direct){await paymentLedger(c,s);await lateLedger(c,s)}
  for(const s of c.data.statements.filter(s=>s.source==='recovery'&&s.status==='approved'))await postRecovery(c,s)
  for(const p of c.data.payouts.filter(p=>p.match==='matched'&&p.bookingId&&p.propertyId&&configured.has(p.propertyId)&&!postedKeys.has('payout:'+p.id))){
   if(!p.grossCents)continue
   if(await promotionPayout(c,p))continue
   const signed=(account:Parameters<typeof dr>[0],n:number,side:'dr'|'cr')=>n===0?[]:[(n>0===(side==='dr')?dr:cr)(account,Math.abs(n))]
-  const own=p.source==='stripe'&&p.paymentId?direct.find(s=>s.bookingId===p.bookingId&&(s.paymentId===p.paymentId||s.deposit?.id===p.paymentId)):undefined
+  const own=p.source==='stripe'&&p.paymentId?direct.find(s=>s.bookingId===p.bookingId&&(s.paymentId===p.paymentId||s.deposit?.id===p.paymentId||paidLate(s).some(l=>l.paymentId===p.paymentId))):undefined
   // A captured damage charge credits the owner once, in its own journal; the payout only moves the processor's money.
   if(own&&own.deposit?.id===p.paymentId)await depositLedger(c,own)
   const collected=!own&&!!p.paymentId&&(await contextJournals(c)).some(j=>j.sourceKey.startsWith('collection:')&&j.sourceId===p.paymentId&&j.bookingId===p.bookingId)

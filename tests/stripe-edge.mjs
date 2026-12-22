@@ -1,7 +1,7 @@
 /** A synthetic Stripe at the network edge: checkout, payment intents, refunds and payouts. No request leaves the test. */
 export function stripeEdge(clock = () => Date.now()) {
  const sessions = new Map(), payments = new Map(), refunds = new Map(), payouts = [], calls = []
- const state = { refundStatus: 'succeeded', holdDays: 7, decline: false }
+ const state = { refundStatus: 'succeeded', holdDays: 7, decline: false, loseAnswer: false }
  const last = path => path.split('/').at(-1)
  const metadata = form => Object.fromEntries([...form].filter(([key]) => key.startsWith('metadata[')).map(([key, value]) => [key.slice(9, -1), value]))
  async function fetch(request) {
@@ -18,12 +18,14 @@ export function stripeEdge(clock = () => Date.now()) {
    return Response.json(session)
   }
   if (path.startsWith('/v1/checkout/sessions/')) return Response.json(sessions.get(last(path)))
+  if (path === '/v1/payment_intents' && request.method === 'GET') return Response.json({ data: [...payments.values()].filter(p => p.customer === url.searchParams.get('customer')), has_more: false })
   if (path === '/v1/payment_intents') {
    if (state.decline) return Response.json({ error: { type: 'card_error', code: 'card_declined', message: 'Your card was declined.' } }, { status: 402 })
    const amount = Number(form.get('amount')), manual = form.get('capture_method') === 'manual'
    const intent = { id: (manual ? 'pi_damage_' : 'pi_extra_') + payments.size, status: manual ? 'requires_capture' : 'succeeded', amount, amount_received: manual ? 0 : amount, amount_capturable: manual ? amount : 0, currency: 'usd', payment_method: 'pm_test', customer: form.get('customer'), metadata: metadata(form),
     latest_charge: manual ? { payment_method_details: { card: { capture_before: Math.floor(clock() / 1000) + state.holdDays * 86400 } } } : { id: 'ch_' + payments.size } }
    payments.set(intent.id, intent)
+   if (state.loseAnswer) { state.loseAnswer = false; return Response.json({ error: { type: 'api_error', message: 'Try again.' } }, { status: 500 }) }
    return Response.json(intent)
   }
   if (path.startsWith('/v1/payment_intents/')) {

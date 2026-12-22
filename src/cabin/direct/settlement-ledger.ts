@@ -6,6 +6,7 @@ import { sourceCommand } from '../taxes/sources'
 import type { TaxData,TaxLine } from '../taxes/types'
 import type { DirectStay } from './types'
 import type { Refund } from './refund-types'
+import { paidLate } from './late-types'
 export async function directJournal(c:Context,s:DirectStay,key:string,sourceType:string,lines:Leg[]){
  const original=(await contextJournals(c)).find(j=>j.sourceKey==='direct-payment:'+s.paymentId)
  return post(c,{sourceKey:key,propertyId:s.propertyId,bookingId:s.bookingId,...(original?{ownerKey:original.ownerKey,legalEntity:original.legalEntity}:{}),effectiveDate:c.now.slice(0,10),sourceType,sourceId:key,sourceRevision:key,lines})
@@ -19,6 +20,11 @@ export async function paymentLedger(c:Context,s:DirectStay){
  // Legacy payouts already credited the owner with the tax-inclusive gross. Reclassify only that tax.
  const lines=paidOut?(tax?[dr('ownerLiability',tax),cr(taxSource?'receivable':'taxes',tax)]:[]):[dr('processorFunds',s.quote.totalCents),cr('ownerLiability',s.quote.totalCents-tax),...(tax?[cr(taxSource?'receivable':'taxes',tax)]:[])]
  if(lines.length)await directJournal(c,s,key,'direct-payment',lines)
+}
+/** A late day is rent like the booking itself, in a payment of its own. */
+export async function lateLedger(c:Context,s:DirectStay){
+ if(!c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId))return
+ for(const l of paidLate(s))await directJournal(c,s,'direct-late:'+l.paymentId,'direct-late',[dr('processorFunds',l.totalCents),cr('ownerLiability',l.rentCents),...(l.totalCents>l.rentCents?[cr('taxes',l.totalCents-l.rentCents)]:[])])
 }
 export async function depositLedger(c:Context,s:DirectStay){
  if(!c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId)||!s.deposit)return

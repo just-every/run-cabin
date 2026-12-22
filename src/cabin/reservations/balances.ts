@@ -1,6 +1,7 @@
 import type { Booking, Context } from '../model'
 import type { Journal } from '../ledger/types'
 import { charge } from './finance'
+import { lateCents } from '../direct/late-types'
 
 /** Read each selected reservation's receipts once; contractual charges are not payments. */
 export async function paymentBalances(db:D1Database,bookings:Booking[]) {
@@ -21,7 +22,7 @@ export async function paymentBalances(db:D1Database,bookings:Booking[]) {
   const directRefunded=d?.refunds?.filter((r:any)=>r.status==='succeeded'&&r.kind!=='deposit').reduce((n:number,r:any)=>n+r.amounts.totalCents,0)??0
   const promotion=(offers.get(b.id)??[]).reduce((n,o)=>n+(o.paymentId?o.amountCents:0)-(o.refund?.status==='succeeded'?o.refund.amountCents:0),0)
   const collected=(collections.get(b.id)??[]).flatMap(p=>p.jobs).filter(j=>j.status==='succeeded').reduce((n,j)=>n+j.amountCents,0),postedCollections=rows.filter(j=>j.sourceKey.startsWith('collection:')).reduce((n,j)=>n+j.lines.filter(l=>l.account==='receivable').reduce((a,l)=>a+l.creditCents-l.debitCents,0),0),collectionReceipts=Math.max(0,collected-postedCollections)
-  const paidCents=collectionReceipts+promotion+received+(d?.paymentId?d.quote.totalCents:0)-refunded-directRefunded,totalCents=b.lifecycle?.price?charge(b):d?.quote?.totalCents
+  const paidCents=collectionReceipts+promotion+received+(d?.paymentId?d.quote.totalCents+lateCents(d):0)-refunded-directRefunded,totalCents=b.lifecycle?.price?charge(b):d?.quote?.totalCents
   return [b.id,{paidCents,totalCents:totalCents??null,balanceCents:totalCents===undefined?null:totalCents-paidCents}]
  }))
 }
