@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.1.11 — 2026-12-22
+
+Monthly statements now pay each owner the right amount after damage charges, refunds and card fees.
+
+- **Damage charges** taken through Cabin now match their stay and go to the owner in full, without commission. A payout line with no home holds up only the homes it could belong to, and the refusal names the line.
+- **Refunds.** A confirmed refund is deducted on its own line, less its commission, even before a payout contains it. It counts once when that payout arrives. A refund that is not confirmed, or a cancelled stay with money still to return, is listed as **Not certain yet** and is in no total. A statement that ends below zero carries its balance into the next one.
+- **A goodwill refund** leaves the signed agreement, door code and waiting guest messages as they are. The refund plan lists what else changes before you approve it.
+- **Card fees.** Choose whether the owner or the manager pays them under **Properties & people → Management agreements**. The statement, owner portal and owner email say who pays. The choice applies to new reservations only. Existing agreements keep charging the owner.
+- An agent can prepare a statement from matched payouts: leave `lines` out of `cabin.statements.prepare`.
+
+**What to know**
+
+- Statements already sent stay exactly as they were. The first new statement can deduct refunds confirmed before this update that no payout has brought yet.
+- If you already took a refund off by hand in an entered statement, Cabin does not know and deducts it again. Check the refund lines before you approve. Entered statements never add refunds themselves.
+- Homes with a structured owner split name such refunds and carried balances without deducting them. The monthly ledger close deducts them.
+- A balance below zero on a statement approved before this update is not carried forward.
+- A stay whose agreement an earlier refund already reopened is not repaired. The guest must sign again.
+- Stripe rows imported from a file need the Payment intent ID on every row, refunds included. Otherwise a refund can be deducted twice.
+- Missing settlement evidence still blocks that home’s close. After a fee correction the close pays the right amount, but its fee line still shows the fee first imported.
+- In Pantry and QuickBooks, a card fee the manager pays is booked against management income.
+- When a home has money for two owners in one month, a person must prepare each statement with that owner’s email. The agent tool cannot choose the owner.
+
+Nothing here is accounting advice. Ask your accountant who should receive damage money and who should pay card fees.
+
+There are no migrations.
+
+**Returning to v0.1.10.** To return to v0.1.10, use its source on the same stores. No data change is needed, but v0.1.10 ignores the refund, carried-balance and card-fee choices saved by this version. Check these first:
+
+- Approved statements with a line that ends **not in a payout yet**. If that refund’s payout is not in a later approved statement, v0.1.10 deducts the refund again. Wait for that statement, or add the amount back by hand afterwards.
+- Approved statements that end below zero and are not yet carried into a later one. v0.1.10 drops that balance.
+- Statements with refunds, carried balances or manager-paid fees that are not in Pantry or QuickBooks yet. Post them first, because v0.1.10 refuses them.
+- Homes where the manager pays card fees, and damage charges not yet in a statement. v0.1.10 charges the fee to the owner and takes commission on the damage charge.
+- Draft statements. Prepare them again in v0.1.10.
+
 ## 0.1.10 — 2026-12-22
 
 A home can now email its owner when a guest stay is booked, moved or cancelled.
