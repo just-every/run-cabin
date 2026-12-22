@@ -103,7 +103,7 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
   let grossCents=f.basis==='cash'?(type==='payout'&&payout?(payout.grossCents>0?payout.grossCents*sign:0):['payment','deposit'].includes(type)?cash:0):earned?(type==='payout'&&payout?(payout.grossCents>0?payout.grossCents*sign:0):owner+tax+managerRevenue):promotionOwner?owner+reserves+tax+managerRevenue+vendor:0
   const included=f.basis==='accrual'||cash!==0
   // Supplement payouts move processor assets; their separate owner fee journals carry the accrual expense.
-  let feesCents=included?(type==='payout'?(f.basis==='accrual'&&owner===0?0:(payout?.feeCents??0)*sign):type==='channelFee'||type==='promotion-processor-fee'?-owner:0):0
+  let feesCents=included?(type==='payout'?(f.basis==='accrual'?(owner===0?0:(payout?.feeCents??0)*sign+net(j,'managerExpenses')):(payout?.feeCents??0)*sign):type==='channelFee'||type==='promotion-processor-fee'?-owner:0):0
   let refundsCents=included?(promotionRefund?-(owner+reserves+tax+managerRevenue+vendor):type.includes('refund')?-owner-tax:type==='payout'&&payout&&payout.grossCents<0?-payout.grossCents*sign:0):0
   let expensesCents=included?promotionOwner||promotionRefund?vendor:['expense','maintenance-expense','agreement-expense','owner-use-cleaning','recovery'].includes(type)?-owner:0:0
   let commissionCents=included&&(type==='commission'||promotionOwner||promotionRefund)?managerRevenue:0

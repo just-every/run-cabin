@@ -1,5 +1,6 @@
 import { type Context, need, newId, sha } from '../../model'
 import { debit, credit } from '../../ledger/types'
+import { managerPaysFee } from '../../properties/terms'
 import { revenueParts } from '../allocation-calculation'
 import { revenuePostings } from '../allocation-commands'
 import type { SourceLine } from '../sources'
@@ -19,7 +20,7 @@ export async function allocatedFeePlan(c:Context,e:Evidence,payout:Evidence['pay
  const primary=await sha(original.terms.ownerEmail.toLowerCase())
  const payouts=original.sourceIds.map(id=>{
   const p=e.payouts.find(p=>p.id===id)!,j=e.journals.find(j=>j.sourceKey==='payout:'+id)
-  need(j&&j.sourceType==='payout'&&j.ownerKey===primary&&j.lines.every(l=>['cash','ownerLiability','channelFees'].includes(l.account)),'The entire allocation needs native cash settlement postings in its original owner scope',409)
+  need(j&&j.sourceType==='payout'&&j.ownerKey===primary&&j.lines.every(l=>['cash','ownerLiability','channelFees','managerExpenses'].includes(l.account)),'The entire allocation needs native cash settlement postings in its original owner scope',409)
   return {p,j}
  })
  const expected=await revenuePostings(original,effectiveDate),actual=e.journals.filter(j=>j.sourceType==='agreement-allocation'&&j.sourceId===original.id)
@@ -27,12 +28,12 @@ export async function allocatedFeePlan(c:Context,e:Evidence,payout:Evidence['pay
  need(actual.length===expected.length&&expected.every(input=>actual.some(j=>j.sourceKey===input.sourceKey&&j.sourceRevision===original.revision&&j.ownerKey===input.ownerKey&&JSON.stringify(j.lines)===JSON.stringify(input.lines.filter(l=>l.debitCents||l.creditCents)))),'The complete original allocation journal group must match its frozen calculation',409)
  const group=[...payouts.map(v=>v.j),...actual]
  need(group.every(j=>j.propertyId===original.propertyId&&j.bookingId===original.bookingId&&j.legalEntity===entity&&!e.journals.some(r=>r.reversalOf===j.id||r.correctionOf===j.id))&&e.ledgerSetting?.legalEntity===entity,'Affected journals must be unreversed in the unchanged home and legal entity',409)
- const fees=e.payouts.reduce((n,p)=>n+(p.id===payout.id?source.feeCents:p.feeCents),0)
+ const fees=e.payouts.filter(p=>!managerPaysFee(original.terms,p.source)).reduce((n,p)=>n+(p.id===payout.id?source.feeCents:p.feeCents),0)
  const allocation={...structuredClone(original),id:newId(),revision:newId(),correctionOf:original.id,status:'draft' as const,approval:undefined,baseline:e.digest,description:'Missing fee correction of allocation '+original.id,evidence:original.evidence+'; financial correction '+id,preparedAt:c.now,preparedBy:c.actor.id,parts:revenueParts(original.terms,original.totalCents,fees,original.rentCents,original.passThroughCents,original.taxCents)}
  const replacements=await revenuePostings(allocation,effectiveDate)
  const journalGroup:NonNullable<FinancialCase['proposals'][number]['journalGroup']>=payouts.map(({p,j},i)=>{
   const amounts=p.id===payout.id?source:p,{grossCents:g,feeCents:f,netCents:n}=amounts
-  return {originalJournalId:j.id,replacement:{sourceKey:`financial-correction:${id}:${i}`,propertyId:j.propertyId,bookingId:j.bookingId,ownerKey:j.ownerKey,legalEntity:j.legalEntity,sourceType:'settlement-correction',sourceId:id,sourceRevision:sourceDigest,effectiveDate,correctionOf:j.id,settlement:{grossCents:g,feeCents:f,netCents:n},lines:[debit('cash',n),credit('ownerLiability',g),...(f?[debit('ownerLiability',f)]:[])]}}
+  return {originalJournalId:j.id,replacement:{sourceKey:`financial-correction:${id}:${i}`,propertyId:j.propertyId,bookingId:j.bookingId,ownerKey:j.ownerKey,legalEntity:j.legalEntity,sourceType:'settlement-correction',sourceId:id,sourceRevision:sourceDigest,effectiveDate,correctionOf:j.id,settlement:{grossCents:g,feeCents:f,netCents:n},lines:[debit('cash',n),credit('ownerLiability',g),...(f?[debit(managerPaysFee(original.terms,p.source)?'managerExpenses':'ownerLiability',f)]:[])]}}
  })
  for(const [i,input] of replacements.entries())journalGroup.push({originalJournalId:actual.find(j=>j.sourceKey===expected[i].sourceKey)!.id,replacement:{...input,legalEntity:entity,correctionOf:actual.find(j=>j.sourceKey===expected[i].sourceKey)!.id}})
  return {allocation,journalGroup}

@@ -2,12 +2,11 @@ import { accountIdFor,accountRows } from '../channel-agent/accounts'
 import { rows } from '../channel-agent/store'
 import { PROFILE,type Profile } from '../channel-agent/types'
 import type { Context } from '../model'
-import { promotionPayments } from '../promotions/settlement'
+import { ownPayments, type OwnPayment } from './own-payments'
 import type { Bindings } from '../../auth.server'
 import { record, type AuditActor } from '../audit/write'
 import { type Actor, type Booking, manager, need, text, newId } from '../model'
 import { assertLive, mutate } from '../storage'
-import { stays } from '../direct/store'
 import { parsePayoutCsv, stripePayoutLines, type SourceLine } from './sources'
 import type { Payout } from './types'
 const sameRef=(uid:string,ref:string)=>{const u=uid.toLowerCase(),r=ref.toLowerCase();return u===r||(r.length>=6&&u.split(/[^a-z0-9]+/).includes(r))}
@@ -15,12 +14,18 @@ export function candidates(line:SourceLine,bookings:Booking[],propertyId?:string
  return bookings.filter(b=>(!propertyId||b.propertyId===propertyId)&&b.channel===(line.source==='stripe'?'direct':line.source)&&(b.kind??'stay')==='stay'&&(!(line as Payout).channelAccountId||b.channelAccountId===(line as Payout).channelAccountId)&&(
  sameRef(b.uid,line.reference)||!!(b.lifecycle?.sourceId&&sameRef(b.lifecycle.sourceId,line.reference))||!!(b.channelRef&&sameRef(b.channelRef,line.reference))||!!(line.start&&line.end&&b.start.slice(0,10)===line.start&&b.end.slice(0,10)===line.end)))
 }
-function matches(line:SourceLine,bookings:Booking[],direct:{paymentId?:string;bookingId:string;promotion?:boolean}[],propertyId?:string|null){
- const paid=line.source==='stripe'&&line.paymentId?direct.filter(s=>s.paymentId===line.paymentId):[]
- if(!paid.length)return candidates(line,bookings,propertyId)
- const linked=bookings.filter(b=>paid.some(s=>s.bookingId===b.id))
- need(linked.every(b=>(!propertyId||b.propertyId===propertyId)&&(b.channel==='direct'||paid.some(s=>s.bookingId===b.id&&s.promotion))&&(b.kind??'stay')==='stay'),'The Stripe payment intent belongs to a different home or is not linked to a direct stay',409)
- return linked
+/** The stays a line can belong to, and whether one of Cabin's own payments names them exactly. */
+export function payoutStays(line:SourceLine,bookings:Booking[],payments:OwnPayment[],propertyId?:string|null){
+ const paid=line.source==='stripe'&&line.paymentId?payments.filter(p=>p.paymentId===line.paymentId):[]
+ if(!paid.length)return {stays:candidates(line,bookings,propertyId),elsewhere:false}
+ const linked=bookings.filter(b=>paid.some(p=>p.bookingId===b.id))
+ const allowed=linked.filter(b=>(!propertyId||b.propertyId===propertyId)&&(b.channel==='direct'||paid.some(p=>p.bookingId===b.id&&p.kind==='extra'))&&(b.kind??'stay')==='stay')
+ return {stays:allowed,elsewhere:allowed.length<linked.length}
+}
+function matches(line:SourceLine,bookings:Booking[],payments:OwnPayment[],propertyId?:string|null){
+ const {stays,elsewhere}=payoutStays(line,bookings,payments,propertyId)
+ need(!elsewhere,'The Stripe payment intent belongs to a different home or is not linked to a direct stay',409)
+ return stays
 }
 function unchanged(old:Payout,line:SourceLine){
  return old.grossCents===line.grossCents&&old.feeCents===line.feeCents&&old.netCents===line.netCents&&
@@ -35,7 +40,7 @@ export async function financeImport(env:Bindings,actor:Actor,name:string,input:R
  if(name==='payout.match')return mutate(env.DB,actor,name,async c=>{
   const row=c.data.payouts.find(r=>r.id===text(input.id,'payout line'));need(row,'Payout line not found',404);need(!row.statementId,'A frozen statement already contains this line',409)
   const b=c.data.bookings.find(b=>b.id===text(input.bookingId,'stay'));need(b,'Stay not found',404)
-  const allowed=matches(row,c.data.bookings,[...await stays(c.db),...await promotionPayments(c.db)],row.propertyId)
+  const allowed=matches(row,c.data.bookings,await ownPayments(c.db),row.propertyId)
   need(allowed.some(candidate=>candidate.id===b.id),'The stay must have the same channel and reservation reference or exact dates, or the linked Stripe payment intent')
   need(row.bookingId===b.id||!await c.db.prepare('SELECT 1 FROM cb_ledger_journals WHERE source_key=?').bind('payout:'+row.id).first(),'This payout has a posted trust journal. Preserve its match; reverse the journal and import a separately identified provider correction.',409)
   row.bookingId=b.id;row.propertyId=b.propertyId;row.match='matched';row.revision=newId();c.entityId=row.id;return row
@@ -55,7 +60,7 @@ export async function financeImport(env:Bindings,actor:Actor,name:string,input:R
   const evidence=input.source==='booking.com'||input.source==='stripe'?text(input.evidenceReference,'provider settlement evidence reference',500):undefined
   lines=parsePayoutCsv(input.source,text(input.csv,'payout CSV',2_000_000),evidence)
  }
- const direct=[...await stays(env.DB),...await promotionPayments(env.DB)]
+ const payments=await ownPayments(env.DB)
  return mutate(env.DB,actor,name,async c=>{
   if(channelRead)await channelRead.check(c)
   const profiles=await rows<Profile>(c.db,PROFILE)
@@ -80,7 +85,7 @@ export async function financeImport(env:Bindings,actor:Actor,name:string,input:R
     }
     duplicates.push(old.id);continue
    }
-   const eligible=matches(line,c.data.bookings,direct,propertyId)
+   const eligible=matches(line,c.data.bookings,payments,propertyId)
    const b=eligible.length===1?eligible[0]:null
    const row:Payout={...line,id:newId(),revision:newId(),propertyId:b?.propertyId??propertyId,bookingId:b?.id??null,match:b?'matched':'unmatched',importedAt:c.now,importedBy:actor.id}
    c.data.payouts.push(row);imported.push(row)

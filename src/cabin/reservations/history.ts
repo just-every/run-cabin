@@ -1,4 +1,5 @@
 import { stays } from '../direct/store'
+import { REFUND_RESULT } from '../direct/refund-types'
 import { type Booking, type Context, newId, need } from '../model'
 import type { ReservationLifecycle, ReservationVersion } from './types'
 export const originalPolicy = () => ({known:false,name:'Cancellation terms need source review',freeUntil:null,retainedBps:0,noShowBps:0})
@@ -19,8 +20,11 @@ export async function recordReservations(c:Context,name:string) {
   const current=version(b), prior=old?version(structuredClone(old)):null
   const comparable=(v:typeof current)=>JSON.stringify({...v,revision:undefined})
   if(prior&&comparable(prior)===comparable(current)){if(!old?.lifecycle)delete b.lifecycle;continue}
+  // Money back is history, not an amendment: messages already waiting for the guest still hold.
+  if(name!==REFUND_RESULT){
   need(!old||!c.before.messages.some(m=>m.bookingId===b.id&&m.status==='sending'),'A guest delivery is in flight. Reconcile its result before amending this reservation.',409)
   if(old)for(const m of c.data.messages){if(m.bookingId!==b.id||m.direction!=='out'||!c.before.messages.some(previous=>previous.id===m.id)||!['pending','draft'].includes(m.status))continue;m.status=b.status!=='confirmed'||m.source==='scheduled'?'discarded':'draft';m.detail='Reservation terms changed. Review this message before sending.';m.revision=newId();if(m.control){m.control.automatic=false;m.control.needsHost=true}}
+  }
   if(old&&old.revision===b.revision)b.revision=newId()
   if(!old&&l.history.some(v=>v.revision===b.revision))continue
   if(old&&!l.history.length)l.history.push({...prior!,at:old.approvedAt,by:'original-record',reason:'Original retained reservation'})

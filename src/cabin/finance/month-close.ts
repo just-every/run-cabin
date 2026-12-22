@@ -1,7 +1,10 @@
 import { type Context,type Statement,manager,need,text,newId,sha,property,query } from '../model'
 import { contextJournals } from '../ledger/store'
 import { accounts } from '../ledger/types'
-import { allocationTerms } from '../properties/terms'
+import { allocationTerms,managerPaysFee } from '../properties/terms'
+import { payoutStays } from './import'
+import { ownPayments } from './own-payments'
+import { closeQuestions } from './guest-refunds'
 import { splitCents } from './allocation-calculation'
 import type { MonthClose } from './close-types'
 const net=(j:MonthClose['journals'][number],account:string)=>j.lines.filter(l=>l.account===account).reduce((n,l)=>n+l.creditCents-l.debitCents,0)
@@ -15,8 +18,10 @@ export async function closeSnapshot(c:Context,propertyId:string,month:string,ema
  need(prior.every(s=>s.close),'This month already has a legacy frozen statement. Use a later open period for corrections.',409)
  const latest=prior.at(-1)
  need(!latest&&!adjustmentOf||latest?.id===adjustmentOf,'An approved month needs a linked supplement to its latest statement.',409)
- const payouts=c.data.payouts.filter(p=>p.date>=from&&p.date<until&&(p.propertyId===propertyId||!p.propertyId))
- need(payouts.every(p=>p.propertyId===propertyId&&p.match==='matched'&&p.bookingId),'Resolve every unmatched or unassigned payout before closing this month.',409)
+ // A line without a home holds up only the homes whose stays it could belong to.
+ const own=await ownPayments(c.db),mine=(p:typeof c.data.payouts[number])=>p.propertyId?p.propertyId===propertyId:payoutStays(p,c.data.bookings,own).stays.some(b=>b.propertyId===propertyId)
+ const payouts=c.data.payouts.filter(p=>p.date>=from&&p.date<until&&mine(p)),unmatched=payouts.filter(p=>!(p.propertyId===propertyId&&p.match==='matched'&&p.bookingId))
+ need(!unmatched.length,`Resolve every unmatched or unassigned payout before closing this month: ${unmatched.map(p=>`${p.source} ${p.reference} (${p.date}, USD ${(p.netCents/100).toFixed(2)})`).join('; ')}.`,409)
  const ledger=await contextJournals(c)
  for(const p of payouts)need(ledger.some(j=>j.sourceKey==='payout:'+p.id),'A received payout has no trust posting. Configure the ledger and reconcile it before closing.',409)
  const missing=c.data.bookings.filter(b=>b.propertyId===propertyId&&b.status==='confirmed'&&b.kind!=='block'&&b.channel!=='ical'&&b.end.slice(0,10)>=from&&b.end.slice(0,10)<until&&!c.data.payouts.some(p=>p.bookingId===b.id&&p.match==='matched')&&!ledger.some(j=>j.bookingId===b.id&&j.lines.some(l=>l.account==='cash'&&l.debitCents>0)))
@@ -26,7 +31,7 @@ export async function closeSnapshot(c:Context,propertyId:string,month:string,ema
   const terms=allocationTerms(c.data,b),owners=terms.allocation?.owners??[{name:terms.ownerName,email:terms.ownerEmail,bps:10000}],index=owners.findIndex(o=>o.email.toLowerCase()===email)
   if(index<0)return []
   const shares=owners.map(o=>o.bps),grossCents=splitCents(p.grossCents,shares)[index],feeCents=splitCents(p.feeCents,shares)[index]
-  return [{id:p.id,source:p.source,reference:p.reference,payoutId:p.payoutId,bookingId:b.id,grossCents,feeCents,netCents:grossCents-feeCents,evidence:p.evidenceReference??p.externalId}]
+  return [{id:p.id,source:p.source,reference:p.reference,payoutId:p.payoutId,bookingId:b.id,grossCents,feeCents,netCents:grossCents-feeCents,evidence:p.evidenceReference??p.externalId,...(feeCents&&managerPaysFee(terms,p.source)?{feePaidBy:'manager' as const}:{})}]
  })
  const accounted=new Set(prior.flatMap(s=>s.close!.journals.map(j=>j.id))),receiptIds=new Set(prior.flatMap(s=>s.close!.receipts.map(p=>p.id)))
  const period=all.filter(j=>j.effectiveDate>=from&&j.effectiveDate<until),journals=period.filter(j=>!accounted.has(j.id))
@@ -38,18 +43,20 @@ export async function closeSnapshot(c:Context,propertyId:string,month:string,ema
  const priorSources=c.data.statements.filter(s=>s.status==='approved'&&s.propertyId===propertyId&&(s.ownerEmail===email||s.source==='allocated'&&s.ownerAllocations?.some(o=>o.email===email)))
  const correctionIds=new Set(journals.flatMap(j=>[j.reversalOf,j.correctionOf].filter(Boolean)))
  const close:MonthClose={openingCents,movementCents,closingCents,reservesCents:beforeUntil.reduce((n,j)=>n+net(j,'ownerReserves'),0),refundsCents:-journals.filter(j=>refund(j)).reduce((n,j)=>n+net(j,'ownerLiability'),0),distributionsCents:-journals.filter(j=>family(j)==='distribution').reduce((n,j)=>n+net(j,'ownerLiability'),0),basis:'effective-date',cutoff:c.now,journals:structuredClone(journals),receipts:receipts.filter(p=>!receiptIds.has(p.id)),adjustmentOf,adjustsStatementIds:priorSources.filter(s=>s.close?.journals.some(j=>correctionIds.has(j.id))||(s.source==='imported'||s.source==='allocated')&&all.some(j=>correctionIds.has(j.id)&&(j.sourceType==='payout'&&s.payoutIds?.includes(j.sourceId)||j.sourceType==='agreement-allocation'&&s.allocationIds?.includes(j.sourceId)))).map(s=>s.id)}
+ const uncertain=await closeQuestions(c,propertyId,email,until,bookingId=>beforeUntil.some(j=>j.bookingId===bookingId&&net(j,'ownerLiability')>0))
  // A wall-clock cutoff is presentation, not part of exact source equality.
- const baseline=await sha(JSON.stringify({...close,cutoff:'',terms:c.data.managementTerms.filter(t=>t.propertyId===propertyId),propertyRevision:property(c,propertyId).revision,payouts:payouts.map(({statementId:_,...p})=>p)}))
- return {close,baseline}
+ const baseline=await sha(JSON.stringify({...close,cutoff:'',...(uncertain.length?{uncertain}:{}),terms:c.data.managementTerms.filter(t=>t.propertyId===propertyId),propertyRevision:property(c,propertyId).revision,payouts:payouts.map(({statementId:_,...p})=>p)}))
+ return {close,baseline,uncertain}
 }
 export async function prepareClose(c:Context,p:Record<string,unknown>){
  manager(c.actor);const prop=property(c,p.propertyId),month=closeMonth(p.month),email=String(p.statementOwnerEmail||prop.ownerEmail).trim().toLowerCase()
  need(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Enter a statement owner email')
- const {close,baseline}=await closeSnapshot(c,prop.id,month,email,p.adjustmentOf?text(p.adjustmentOf,'original statement'):undefined)
+ const {close,baseline,uncertain}=await closeSnapshot(c,prop.id,month,email,p.adjustmentOf?text(p.adjustmentOf,'original statement'):undefined)
  need(close.journals.length||close.openingCents||close.receipts.length,'No posted owner activity or opening balance exists for this close.',409)
  const owners=c.data.managementTerms.filter(t=>t.propertyId===prop.id).flatMap(t=>t.allocation?.owners??[{name:t.ownerName,email:t.ownerEmail,bps:10000}]),ownerName=owners.find(o=>o.email.toLowerCase()===email)?.name??(email===prop.ownerEmail?prop.ownerName:email)
  const all=await contextJournals(c),expense=(j:typeof all[number])=>{const original=j.reversalOf?all.find(o=>o.id===j.reversalOf):undefined;return ['expense','maintenance-expense','agreement-expense','owner-use-cleaning'].includes(original?.sourceType??j.sourceType)}
- const row:Statement={id:newId(),revision:newId(),propertyId:prop.id,propertyRevision:prop.revision,propertyName:prop.name,ownerName,ownerEmail:email,month,source:'ledger',close,sourceBaseline:baseline,payoutIds:close.receipts.map(p=>p.id),lines:close.journals.map(j=>({description:`${j.effectiveDate} · ${j.sourceType} · ${j.sourceId} · journal ${j.id}${j.reversalOf?' · reverses '+j.reversalOf:''}${j.correctionOf?' · corrects '+j.correctionOf:''} · ${j.lines.map(l=>`${accounts[l.account]} D${l.debitCents} C${l.creditCents}`).join('; ')}`,amountCents:net(j,'ownerLiability'),bookingId:j.bookingId})),grossCents:close.receipts.reduce((n,p)=>n+p.grossCents,0),channelFeeCents:close.receipts.reduce((n,p)=>n+p.feeCents,0),expenseCents:-close.journals.filter(j=>expense(j)).reduce((n,j)=>n+net(j,'ownerLiability'),0),managementFeeCents:close.journals.reduce((n,j)=>n+net(j,'managerRevenue'),0),taxCents:close.journals.reduce((n,j)=>n+net(j,'taxes'),0),reserveCents:close.reservesCents,commissionBps:prop.commissionBps,netCents:close.closingCents,status:'draft',preparedBy:c.actor.id,preparedAt:c.now}
+ const fees=(rows:typeof close.receipts)=>rows.reduce((n,p)=>n+p.feeCents,0),managerFeeCents=fees(close.receipts.filter(p=>p.feePaidBy)),ownerCardFeeCents=fees(close.receipts.filter(p=>p.source==='stripe'&&!p.feePaidBy))
+ const row:Statement={...(ownerCardFeeCents?{ownerCardFeeCents}:{}),...(managerFeeCents?{managerFeeCents}:{}),...(uncertain.length?{uncertain}:{}),id:newId(),revision:newId(),propertyId:prop.id,propertyRevision:prop.revision,propertyName:prop.name,ownerName,ownerEmail:email,month,source:'ledger',close,sourceBaseline:baseline,payoutIds:close.receipts.map(p=>p.id),lines:close.journals.map(j=>({description:`${j.effectiveDate} · ${j.sourceType} · ${j.sourceId} · journal ${j.id}${j.reversalOf?' · reverses '+j.reversalOf:''}${j.correctionOf?' · corrects '+j.correctionOf:''} · ${j.lines.map(l=>`${accounts[l.account]} D${l.debitCents} C${l.creditCents}`).join('; ')}`,amountCents:net(j,'ownerLiability'),bookingId:j.bookingId})),grossCents:close.receipts.reduce((n,p)=>n+p.grossCents,0),channelFeeCents:fees(close.receipts.filter(p=>!p.feePaidBy)),expenseCents:-close.journals.filter(j=>expense(j)).reduce((n,j)=>n+net(j,'ownerLiability'),0),managementFeeCents:close.journals.reduce((n,j)=>n+net(j,'managerRevenue'),0),taxCents:close.journals.reduce((n,j)=>n+net(j,'taxes'),0),reserveCents:close.reservesCents,commissionBps:prop.commissionBps,netCents:close.closingCents,status:'draft',preparedBy:c.actor.id,preparedAt:c.now}
  c.data.statements.push(row);c.entityId=row.id;return row
 }
 export async function approveClose(c:Context,row:Statement){

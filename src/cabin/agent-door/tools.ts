@@ -55,13 +55,13 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
       },
     }),
   ]
-  const drafts: Array<{ name: string; command: string; kind: Collection; properties: Record<string, JsonSchema>; required?: string[]; clauses: string[] }> = [
+  const drafts: Array<{ name: string; command: string; kind: Collection; properties: Record<string, JsonSchema>; required?: string[]; note?: string; clauses: string[] }> = [
     { name: 'cabin.calendar.prepare', command: 'calendar.prepare', kind: 'calendars', properties: { propertyId: string, channel: { type: 'string', enum: ['airbnb', 'vrbo', 'booking.com', 'ical'] }, calendar: { type: 'string', minLength: 1, maxLength: 1048576 } }, clauses: ['CONTROL-002', 'SYNC-001'] },
     { name: 'cabin.work.prepare', command: 'turnover.prepare', kind: 'turnovers', properties: { bookingId: string, cleanerId: string, checklist: { type: 'array', minItems: 1, maxItems: 100, items: string } }, clauses: ['CONTROL-002', 'CONTROL-001', 'OPS-001'] },
-    { name: 'cabin.statements.prepare', command: 'statement.prepare', kind: 'statements', properties: { propertyId: string, month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }, lines: { type: 'array', minItems: 1, maxItems: 100, items: object({ description: { type: 'string', minLength: 1, maxLength: 300 }, amountCents: { type: 'integer', minimum: -100000000, maximum: 100000000 } }) } }, clauses: ['CONTROL-002', 'CONTROL-001', 'FIN-004'] },
+    { name: 'cabin.statements.prepare', command: 'statement.prepare', kind: 'statements', properties: { propertyId: string, month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' }, lines: { type: 'array', minItems: 1, maxItems: 100, items: object({ description: { type: 'string', minLength: 1, maxLength: 300 }, amountCents: { type: 'integer', minimum: -100000000, maximum: 100000000 } }) } }, required: ['propertyId', 'month'], note: ' Leave out lines to build the statement from the month’s matched payouts, refunds and saved agreement; pass lines only for an entered adjustment. Money that is not certain yet is listed under uncertain and is in no total.', clauses: ['CONTROL-002', 'CONTROL-001', 'FIN-004'] },
   ]
   for (const draft of drafts) tools.push(defineTool({
-    name: draft.name, title: `Prepare ${draft.kind}`, description: 'Prepare an internal draft through Cabin’s existing native command. Publication and human decisions remain separate.',
+    name: draft.name, title: `Prepare ${draft.kind}`, description: 'Prepare an internal draft through Cabin’s existing native command. Publication and human decisions remain separate.' + (draft.note ?? ''),
     scope: 'drafts:write', readOnly: false, inputSchema: object(draft.properties, draft.required), outputSchema: object({ id: string, revision: string }),
     classes: ['standard'], clauses: draft.clauses,
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],

@@ -1,6 +1,6 @@
 import { requireOriginalSettlementSources } from './exceptions/source-guards'
 import { type Context, type Booking, manager, need, text, integer, exact, newId, sha, approve } from '../model'
-import { allocationTerms } from '../properties/terms'
+import { allocationTerms, managerPaysFee } from '../properties/terms'
 import { day } from '../direct/rules'
 import { modelFor, revenueParts } from './allocation-calculation'
 import { post, contextJournals } from '../ledger/store'
@@ -32,7 +32,7 @@ export async function allocationCommand(c:Context,name:string,p:Record<string,un
   const payouts=sources(c,booking);need(payouts.length,'Import and match the reservation’s settled receipts before allocating.',409)
   await requireOriginalSettlementSources(c,payouts.map(p=>p.id))
   const terms=allocationTerms(c.data,booking);need(modelFor(terms).mapping.reviewedBy,'Save an accountant-reviewed allocation model in this stay’s management agreement before allocating.',409)
-  const gross=payouts.reduce((n,p)=>n+p.grossCents,0),fees=payouts.reduce((n,p)=>n+p.feeCents,0)
+  const gross=payouts.reduce((n,p)=>n+p.grossCents,0),fees=payouts.filter(p=>!managerPaysFee(terms,p.source)).reduce((n,p)=>n+p.feeCents,0)
   need(gross>0&&fees>=0&&gross>=fees,'Resolve refunds or negative settlement exceptions before allocating this stay.',409)
   const rent=money(p.rentCents,'rent cents'),passThrough=money(p.passThroughCents,'pass-through receipts cents'),tax=money(p.taxCents,'collected tax cents')
   const postedTax=(await contextJournals(c)).filter(j=>j.bookingId===booking.id&&['tax','lodging-tax','lodging-tax-adjustment'].includes(j.sourceType)).flatMap(j=>j.lines).filter(l=>l.account==='receivable').reduce((n,l)=>n+l.debitCents-l.creditCents,0)

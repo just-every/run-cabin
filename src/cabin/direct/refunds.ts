@@ -9,7 +9,8 @@ import { calculateRefund,refundBasis,unsettled } from './refund-calculation'
 import { refundLedger,paymentLedger } from './settlement-ledger'
 import { refundReceipt } from './settlement-receipts'
 import { deliverGuestMessages } from '../inbox/deliver'
-import type { Refund } from './refund-types'
+import { REFUND_RESULT,type Refund } from './refund-types'
+import { refundEffects } from './refund-effects'
 function amount(input:Record<string,unknown>){return input.amountDollars!==undefined?decimalUnits(input.amountDollars,'refund amount'):integer(Number(input.amountCents),'refund amount cents',1)}
 export async function refundCommand(env:Bindings,actor:Actor,name:string,input:Record<string,unknown>){
  if(!name.startsWith('direct.refund.'))return undefined
@@ -25,7 +26,7 @@ export async function refundCommand(env:Bindings,actor:Actor,name:string,input:R
   const reason=text(input.reason,'refund reason',1000),evidence=text(input.evidence,'refund evidence',2000),basis=await refundBasis(c,s,b)
   const duplicate=s.refunds?.find(r=>r.status==='draft'&&r.basis===basis&&r.kind===kind&&r.reason===reason&&r.evidence===evidence&&JSON.stringify(r.amounts)===JSON.stringify(calculation.amounts));if(duplicate)return duplicate
   for(const r of s.refunds??[])if(r.status==='draft')r.status='cancelled'
-  const r:Refund={id:newId(),revision:newId(),kind,status:'draft',paymentId:kind==='deposit'?s.deposit!.id:s.paymentId,bookingRevision:b.revision,basis,...calculation,reason,evidence,createdAt:c.now}
+  const r:Refund={id:newId(),revision:newId(),kind,status:'draft',paymentId:kind==='deposit'?s.deposit!.id:s.paymentId,bookingRevision:b.revision,basis,...calculation,effects:await refundEffects(c,s,b,{kind,...calculation}),reason,evidence,createdAt:c.now}
   ;(s.refunds??=[]).push(r);await paymentLedger(c,s);saveStay(c,s);return r
  })
  const refundId=text(input.refundId,'refund ID')
@@ -51,7 +52,7 @@ export async function refundCommand(env:Bindings,actor:Actor,name:string,input:R
  await deliverGuestMessages(env);return (await stay(env.DB,id)).refunds!.find(r=>r.id===refundId)
 }
 async function acceptRefund(env:Bindings,id:string,refundId:string,p:any){
- return mutate(env.DB,DIRECT_SYSTEM,'direct.refund.provider-result',async c=>{
+ return mutate(env.DB,DIRECT_SYSTEM,REFUND_RESULT,async c=>{
   const s=await stay(c.db,id),r=s.refunds!.find(r=>r.id===refundId)!
   need(p.id&&p.payment_intent===r.paymentId&&p.amount===r.amounts.totalCents&&p.currency==='usd'&&p.metadata?.cabinRefundId===r.id&&p.metadata?.stayId===s.id,'Stripe refund does not match the exact approved settlement',409)
   if(r.status==='succeeded')return r
@@ -59,7 +60,11 @@ async function acceptRefund(env:Bindings,id:string,refundId:string,p:any){
   r.providerId=p.id;r.providerStatus=p.status
   if(p.status==='succeeded'){
    r.status='succeeded';r.completedAt=c.now;delete r.error;await refundLedger(c,s,r);refundReceipt(c,s,r)
-   if(['rent','full'].includes(r.kind)){const b=c.data.bookings.find(b=>b.id===s.bookingId);if(b?.lifecycle?.price&&!b.lifecycle.outcome){const price=b.lifecycle.price;price.rentCents=Math.max(0,price.rentCents-r.amounts.rentCents);price.feesCents=Math.max(0,price.feesCents-r.amounts.feesCents);price.taxCents=Math.max(0,price.taxCents-r.amounts.taxes.reduce((n,t)=>n+t.amountCents,0));price.totalCents=price.rentCents+price.feesCents+price.taxCents;b.revision=newId()}}
+   if(['rent','full'].includes(r.kind)){const b=c.data.bookings.find(b=>b.id===s.bookingId);if(b?.lifecycle?.price&&!b.lifecycle.outcome){const price=b.lifecycle.price;price.rentCents=Math.max(0,price.rentCents-r.amounts.rentCents);price.feesCents=Math.max(0,price.feesCents-r.amounts.feesCents);price.taxCents=Math.max(0,price.taxCents-r.amounts.taxes.reduce((n,t)=>n+t.amountCents,0));price.totalCents=price.rentCents+price.feesCents+price.taxCents
+    // Money back changes nothing on site: departures and cleanings recorded for this stay stay valid.
+    const revision=b.revision;b.revision=newId()
+    if(b.guestCheckout?.bookingRevision===revision)b.guestCheckout.bookingRevision=b.revision
+    for(const t of c.data.turnovers)if(t.bookingId===b.id&&t.bookingRevision===revision)t.bookingRevision=b.revision}}
   }else if(['failed','canceled'].includes(p.status)){r.status='failed';r.error='Stripe did not complete this refund. Review the provider outcome before preparing a new plan.'}
   else r.status='pending'
   saveStay(c,s);return r

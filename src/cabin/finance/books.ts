@@ -46,9 +46,10 @@ function frozenStatement(statement: Statement | undefined, revision: unknown): a
  need(statement.source === 'imported', 'Books posting requires a statement prepared from matched imported payouts', 409)
 }
 export function journal(s: Statement, payouts: Payout[], clearing: Account, owner: Account, income: Account) {
- need(s.payoutIds?.length && new Set(s.payoutIds).size === s.payoutIds.length && payouts.length === s.payoutIds.length, 'The statement payout evidence is incomplete', 409)
+ const refunds = s.lines.filter(l => l.category === 'refund'), managerFees = payouts.filter(p => p.feeCents && s.managerFeeCents !== undefined && !s.lines.some(l => l.payoutId === p.id && l.category === 'channelFee'))
+ need(s.payoutIds && (s.payoutIds.length || refunds.length) && new Set(s.payoutIds).size === s.payoutIds.length && payouts.length === s.payoutIds.length, 'The statement payout evidence is incomplete', 409)
  need(payouts.every(p => p.statementId === s.id && p.propertyId === s.propertyId && p.match === 'matched' && p.bookingId && p.grossCents - p.feeCents === p.netCents), 'Statement payouts changed or do not reconcile', 409)
- need(sumCents(payouts.map(p => p.grossCents)) === s.grossCents && sumCents(payouts.map(p => p.feeCents)) === s.channelFeeCents && sumCents(payouts.map(p => p.netCents)) === s.settlementCents && sumCents([s.grossCents, -s.channelFeeCents!, -s.managementFeeCents, -(s.expenseCents ?? 0)]) === s.netCents, 'The approved statement totals do not match its payout evidence', 409)
+ need(sumCents(payouts.map(p => p.grossCents)) === s.grossCents && sumCents(payouts.map(p => p.feeCents)) === s.channelFeeCents! + (s.managerFeeCents ?? 0) && sumCents(managerFees.map(p => p.feeCents)) === (s.managerFeeCents ?? 0) && sumCents(payouts.map(p => p.netCents)) === s.settlementCents && sumCents(refunds.map(l => l.amountCents)) === (s.refundCents ?? 0) && sumCents([s.grossCents, -s.channelFeeCents!, -s.managementFeeCents, -(s.expenseCents ?? 0), s.refundCents ?? 0, s.carriedCents ?? 0]) === s.netCents, 'The approved statement totals do not match its payout evidence', 409)
  const lines: JournalLine[] = []
  const add = (a: Account, signedDebit: number, memo: string) => {
   need(Number.isSafeInteger(signedDebit), 'Journal amount must be an integer number of cents')
@@ -58,7 +59,13 @@ export function journal(s: Statement, payouts: Payout[], clearing: Account, owne
   const ref = `${p.source}; imported line ${p.id}; booking ${p.bookingId}; payout ${p.payoutId || '(not supplied)'}; reference ${p.reference}`
   add(clearing, p.netCents, `Imported settlement · ${ref}`)
   add(owner, -p.grossCents, `Owner gross · ${ref}`)
-  add(owner, p.feeCents, `Imported channel fees borne by owner · ${ref}`)
+  if (managerFees.includes(p)) add(income, p.feeCents, `Card processing fee paid by the manager, against management income · ${ref}`)
+  else add(owner, p.feeCents, `Imported channel fees borne by owner · ${ref}`)
+ }
+ // A carried balance was journaled with the statement it comes from; only this statement's movements post here.
+ for (const refund of refunds) {
+  add(owner, -refund.amountCents, `Owner share · ${refund.description}`)
+  add(clearing, refund.amountCents, `Refund through payout clearing · ${refund.description}`)
  }
  for (const expense of s.lines.filter(l => l.category === 'expense')) {
   add(owner, -expense.amountCents, `Owner expense · ${expense.description}`)
@@ -135,7 +142,7 @@ export async function booksCommand(env: Bindings, actor: Actor, name: string, in
  const date = new Date(Date.UTC(Number(s.month.slice(0, 4)), Number(s.month.slice(5, 7)), 0)).toISOString().slice(0, 10)
  const marker = `cabin:${s.id}:${s.revision}`
  // Put the stable marker first so long property names cannot truncate it.
- const memo = `${marker} · ${s.propertyName} ${s.month} · owner funds; channel fees borne by owner`.slice(0, 500)
+ const memo = `${marker} · ${s.propertyName} ${s.month} · owner funds; ${s.managerFeeCents ? 'card fees borne by manager' : 'channel fees borne by owner'}`.slice(0, 500)
  const evidence = JSON.stringify({ format: 'cabin-approved-statement-v1', marker, statement: s, approvedStatementCsv: csv, matchedPayouts: payouts, matchedBookings, journal: { date, memo, lines }, accounting: 'Payout proceeds belong to owner; channel fees and approved expenses reduce owner funds; management fee is management income.' })
  need(new TextEncoder().encode(evidence).length <= 1_500_000, 'This statement evidence exceeds Pantry’s document limit', 409)
  const sourceSha256 = await sha(evidence), payloadSha256 = await sha(JSON.stringify({ date, memo, lines })), credentialSha256 = await sha(conn.token)

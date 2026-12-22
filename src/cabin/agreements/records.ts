@@ -3,6 +3,7 @@ import type { VerificationData } from '../verification/types'
 import { type Booking,type Context,newId,sha,need } from '../model'
 import { homeSettings } from '../homes'
 import type { DirectStay } from '../direct/types'
+import { REFUND_RESULT } from '../direct/refund-types'
 import type { RentalAgreement,RentalDocument,RentalTemplate } from './types'
 import { accessMessage } from './access'
 
@@ -40,8 +41,10 @@ export async function recordCheckout(c:Context,s:DirectStay){
  const d:RentalDocument={id:newId(),templateVersion:s.signature.version,templateText:v?.text??s.signature.text.slice(0,marker),reservationTerms:'',title:v?.title??'Original rental agreement',state:v?.state??'US',text:s.signature.text,sha256:s.signature.sha256,at:c.now,by:c.actor.id,reason:'Initial booking agreement',start:s.start,end:s.end,guestName:s.guestName,arrivalTime:settings.checkInTime,departureTime:settings.checkOutTime,timeZone:settings.timeZone,signature:{name:s.signature.name,email:s.email,at:s.signature.at,consent:s.signature.consent,method:'Guest booking checkout'}}
  a.documents.push(d);a.currentVersion=d.id
 }
-/** Runs before dispatch in every commit, so a changed stay cannot release access under old consent. */
-export async function synchronizeAgreements(c:Context){
+/** Runs before dispatch in every commit, so a changed stay cannot release access under old consent.
+ * A confirmed refund lowers the saved price but asks nothing new of the guest, so the signature stands. */
+export async function synchronizeAgreements(c:Context,name:string){
+ const refund=name===REFUND_RESULT
  for(const b of c.data.bookings){
   if(b.restorePaused)continue
   if((b.kind??'stay')!=='stay'||b.guestErasedAt||b.status!=='confirmed')continue
@@ -51,7 +54,7 @@ export async function synchronizeAgreements(c:Context){
   const reinstated=!a.token
   if(reinstated){a.token=newId()+newId();a.revision=newId()}
   const d=currentDocument(a),s=homeSettings(c,b.propertyId),old=c.before.bookings.find(old=>old.id===b.id),newPrice=JSON.stringify(b.lifecycle?.price),oldPrice=JSON.stringify(old?.lifecycle?.price)
-  if(!reinstated&&a.propertyId===b.propertyId&&newPrice===oldPrice&&d.start===b.start&&d.end===b.end&&d.guestName===(b.guestName??b.summary)&&d.arrivalTime===(b.arrivalTime??s.checkInTime)&&d.departureTime===(b.departureTime??s.checkOutTime)&&d.timeZone===s.timeZone)continue
+  if(!reinstated&&a.propertyId===b.propertyId&&(refund||newPrice===oldPrice)&&d.start===b.start&&d.end===b.end&&d.guestName===(b.guestName??b.summary)&&d.arrivalTime===(b.arrivalTime??s.checkInTime)&&d.departureTime===(b.departureTime??s.checkOutTime)&&d.timeZone===s.timeZone)continue
   need(!c.data.messages.some(m=>m.bookingId===b.id&&m.status==='sending'),'A guest message is being sent. Wait before amending this stay.',409)
   // A template edit does not alter an existing reservation. Automatic date changes retain its template text.
   const retained:RentalTemplate={id:'retained',revision:'',propertyId:b.propertyId,origin:a.origin,required:a.required,blockAccess:a.blockAccess,currentVersion:d.templateVersion,versions:[{id:d.templateVersion,required:a.required,blockAccess:a.blockAccess,title:d.title,state:d.state,text:d.templateText,at:d.at,by:d.by}]}

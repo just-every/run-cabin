@@ -3,7 +3,8 @@ import { type Context, sha } from '../model'
 import { post, contextJournals } from './store'
 import { debit as dr, credit as cr } from './types'
 import { stays } from '../direct/store'
-import { paymentLedger } from '../direct/settlement-ledger'
+import { paymentLedger,depositLedger } from '../direct/settlement-ledger'
+import { allocationTerms,managerPaysFee } from '../properties/terms'
 /** Recovery is a payable credit, never invented cash movement. Undo reverses the exact original scope. */
 export async function postRecovery(c:Context,statement:{id:string;revision:string;propertyId:string;preparedAt:string;ownerEmail:string;reversalOf?:string;lines:{bookingId?:string;amountCents:number}[]}) {
  if(!c.data.ledgerSettings.some(s=>s.propertyId===statement.propertyId))return
@@ -24,8 +25,12 @@ export async function syncLedger(c:Context) {
   if(!p.grossCents)continue
   if(await promotionPayout(c,p))continue
   const signed=(account:Parameters<typeof dr>[0],n:number,side:'dr'|'cr')=>n===0?[]:[(n>0===(side==='dr')?dr:cr)(account,Math.abs(n))]
-  const processor=p.source==='stripe'&&direct.some(s=>s.bookingId===p.bookingId&&s.paymentId===p.paymentId)
-  const lines=[...signed('cash',p.netCents,'dr'),...signed('channelFees',p.feeCents,'dr'),...signed(processor?'processorFunds':'ownerLiability',p.grossCents,'cr'),...signed('ownerLiability',p.feeCents,'dr'),...signed('channelFees',p.feeCents,'cr')]
+  const own=p.source==='stripe'&&p.paymentId?direct.find(s=>s.bookingId===p.bookingId&&(s.paymentId===p.paymentId||s.deposit?.id===p.paymentId)):undefined
+  // A captured damage charge credits the owner once, in its own journal; the payout only moves the processor's money.
+  if(own&&own.deposit?.id===p.paymentId)await depositLedger(c,own)
+  const collected=!own&&!!p.paymentId&&(await contextJournals(c)).some(j=>j.sourceKey.startsWith('collection:')&&j.sourceId===p.paymentId&&j.bookingId===p.bookingId)
+  const booking=c.data.bookings.find(b=>b.id===p.bookingId),bearer=booking&&managerPaysFee(allocationTerms(c.data,booking),p.source)?'managerExpenses':'ownerLiability'
+  const lines=[...signed('cash',p.netCents,'dr'),...signed('channelFees',p.feeCents,'dr'),...signed(own||collected?'processorFunds':'ownerLiability',p.grossCents,'cr'),...signed(bearer,p.feeCents,'dr'),...signed('channelFees',p.feeCents,'cr')]
   await post(c,{sourceKey:'payout:'+p.id,propertyId:p.propertyId!,bookingId:p.bookingId!,effectiveDate:await openDate(c,p.date),sourceType:'payout',sourceId:p.id,sourceRevision:p.revision,lines})
  }
 }

@@ -60,7 +60,8 @@ Dates on a channel reservation are changed on that channel first. A changed
 stay arriving through sync, an ordinary **Move stay**, a changed guest name or
 changed local check-in/out terms also requests renewed agreement before access
 is released. Reservation-specific terms carry forward into these automatic
-amendments. Template edits alone leave existing consent valid.
+amendments. Template edits alone leave existing consent valid. So does a refund
+confirmed by Stripe: it returns money already paid and changes no term.
 
 A confirmed direct Stripe stay can be amended before recorded checkout. Staff
 must explicitly keep the paid price and damage authorization amount unchanged;

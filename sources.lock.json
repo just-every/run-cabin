@@ -216,7 +216,7 @@
       "executable": false
     },
     "docs/direct-bookings.md": {
-      "sha256": "d42ea534d180503be95f8f3f9ccba62f036459f2c732b15749ab46c882235917",
+      "sha256": "fddf1a1b1dcc8c15e4f310cff2b8387dfd5c57129a8a4571518989bd6ac78ace",
       "executable": false
     },
     "docs/erasure.md": {
@@ -280,11 +280,11 @@
       "executable": false
     },
     "docs/management-allocations.md": {
-      "sha256": "ab7d284fc2ab403028fe2d9c99d260ac6ad74af2527618e23769d342c3f04041",
+      "sha256": "1e530d1d3de4beb11a9458aa28f7de28e71ba59bd3a6304ac39bab3ff190ebb2",
       "executable": false
     },
     "docs/monthly-close.md": {
-      "sha256": "2da845306511852a7788957371f80cf5851446b812d1876ae112bae05dac717c",
+      "sha256": "2cdfa6c768e312496b51d6078a1c910264907ea0938d2c5430187fe316d7907e",
       "executable": false
     },
     "docs/move-in-formats.md": {
@@ -340,7 +340,7 @@
       "executable": false
     },
     "docs/rental-agreements.md": {
-      "sha256": "635c784eafee26edf5c088c7ef093ff2ea178805566f0f088826d3697b8451c3",
+      "sha256": "5f89b96ba7bdbf436c430ca8a0dd001383f31e76c4e3e4dd2887efcf25076b60",
       "executable": false
     },
     "docs/report-sharing.md": {
@@ -384,7 +384,7 @@
       "executable": false
     },
     "docs/statements.md": {
-      "sha256": "25d57f1795aabf70a1725dab30741a12337a05d96e6728aaf77259da312f3417",
+      "sha256": "26a43dcf67c4d538d98061cf4ffd5e19be9bfc36528a5da49b71d9a46126e231",
       "executable": false
     },
     "docs/stay-recovery.md": {
@@ -2084,7 +2084,7 @@
       "executable": false
     },
     "src/cabin/agent-door/prompts.ts": {
-      "sha256": "f4e08de97a8add730ad17f0501e4a9491bbb942ff75ce5fb419a560b3880a116",
+      "sha256": "711f038b094609a6be3ee63493ef969ae1eba563385a19b5471baff7d040f224",
       "executable": false
     },
     "src/cabin/agent-door/records.ts": {
@@ -2092,7 +2092,7 @@
       "executable": false
     },
     "src/cabin/agent-door/tools.ts": {
-      "sha256": "317fdc84aa6021757b298bb4fe9e5f4280432d91a7d2c1857a9d2ba6d4a62e20",
+      "sha256": "de4c3f4f1af646ea21ad4df21f1896ba95f6b5a2636218b63c4e121f32c56625",
       "executable": false
     },
     "src/cabin/agreements/access.ts": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "src/cabin/agreements/records.ts": {
-      "sha256": "44ddc8c255bb38aa179a2585ab5ad85857c7df455053432652a4027e29762045",
+      "sha256": "978c87f7a6ea68993a92dea31f25e7dfba449f65fabc0502f46f3bcb6d62713a",
       "executable": false
     },
     "src/cabin/agreements/types.ts": {
@@ -2136,7 +2136,7 @@
       "executable": false
     },
     "src/cabin/archive/statement-pdf.ts": {
-      "sha256": "0a2e98e692b94602b1f89c45959d87b3510218d8518e5157bf1c3b157bc13840",
+      "sha256": "40774f7d6c84baa67c2e0fe8de05bc315036be624c630a7ee16ee479ee9dd859",
       "executable": false
     },
     "src/cabin/archive/transform.mjs": {
@@ -2411,12 +2411,16 @@
       "sha256": "538dd0e7e04f1b9f58be6d31c596e93c4e1e6de0a2711649e006596d9404dcb7",
       "executable": false
     },
+    "src/cabin/direct/refund-effects.ts": {
+      "sha256": "750995511282b445379b25861bccdcfd83480d69fe5646201c46273114bcc445",
+      "executable": false
+    },
     "src/cabin/direct/refund-types.ts": {
-      "sha256": "8bfd12a6c9e93be4c3f7c50dbd36ca2a59216b35df50accc7a5dc302f1d32655",
+      "sha256": "42b3b7c31ee9e9d9026e71c65be9f33347f76f5ccbd5f860e98170bd10cf5a4d",
       "executable": false
     },
     "src/cabin/direct/refunds.ts": {
-      "sha256": "3ec8034c21e7403ddca766ee3da1739587be9d12a964ba04ac46161983ca3657",
+      "sha256": "6afa6587d7be9facf4075590656a8bd036277f0098965d957e4430df7340ca57",
       "executable": false
     },
     "src/cabin/direct/rules.ts": {
@@ -2432,7 +2436,7 @@
       "executable": false
     },
     "src/cabin/direct/settlement-ui.ts": {
-      "sha256": "a2f9eac3904141532bfb4a24429ab4c58a0690e7e8c12a8af32ec7fe5acbfbf6",
+      "sha256": "1d35e5b9cf4c30f890e414dec18bde52ce73a8e24151a940b33c1ae0e973cb62",
       "executable": false
     },
     "src/cabin/direct/stop-sell.ts": {
@@ -2488,11 +2492,11 @@
       "executable": false
     },
     "src/cabin/finance/allocation-commands.ts": {
-      "sha256": "26bcb07f25c5c4a0456fea890fa3bff8b4e6d60fd79480f3f550d32253ddf0b1",
+      "sha256": "901d1b69ff9178adee6eada31766e0ae24973ed002c8f2f03973e95bc1333bc8",
       "executable": false
     },
     "src/cabin/finance/allocation-statements.ts": {
-      "sha256": "0c063a56d2caa283a34a6727004900bd971377639dbf1dcb6f443d484e22835c",
+      "sha256": "a650157599dccae2fc82e1203e97395939a3b551bd1503434bf0e7c243767fb4",
       "executable": false
     },
     "src/cabin/finance/allocation-types.ts": {
@@ -2536,7 +2540,7 @@
       "executable": false
     },
     "src/cabin/finance/books.ts": {
-      "sha256": "97cf78b77cdc0996f5882a0f696c3631640469b29c272be43f3bf39beca8b376",
+      "sha256": "aca8b81f106097a04af825bf73583261c12221ca4cb11e2309c444b97b8f59c0",
       "executable": false
     },
     "src/cabin/finance/close-pdf.ts": {
@@ -2552,7 +2556,7 @@
       "executable": false
     },
     "src/cabin/finance/close-types.ts": {
-      "sha256": "3dd5627ec11a085b088de3825b24283ea3430de0cc9d74c6dd7632e6ae1dee88",
+      "sha256": "382d37eb0d13ade44ad6c78885b0c2b0a8c3fca5daf62f10972f7f1848a25bd5",
       "executable": false
     },
     "src/cabin/finance/close-ui.ts": {
@@ -2568,15 +2572,15 @@
       "executable": false
     },
     "src/cabin/finance/delivery.ts": {
-      "sha256": "dc385a73454ed3d521a88e8fabdfeb332db5a76072c21fcd62606e7ff2b37cc4",
+      "sha256": "4b9a514a8ef4f828dea4cdd7777852a0e2b871016df62eb4ccded588e647a6ae",
       "executable": false
     },
     "src/cabin/finance/exceptions/allocated.ts": {
-      "sha256": "3e4548f148df56cb0e7d1e808dc2e3b715573570e7ae3c32ff5d3ae60cc61f78",
+      "sha256": "e6dd4081cc0d8095d743e77698b9faa6539e3512010040e5462b09e7f4d0524b",
       "executable": false
     },
     "src/cabin/finance/exceptions/commands.ts": {
-      "sha256": "3f612d1f9cfaf6a487537d4c42c57aa75afaaf9bb3d930f91d18fdaeb00e79b4",
+      "sha256": "9eb996c30a1b52dfbed82515ab980e5c0c8c3e45409b143bc5c247da76e62647",
       "executable": false
     },
     "src/cabin/finance/exceptions/evidence.ts": {
@@ -2599,12 +2603,24 @@
       "sha256": "5be0645ce2bf6ce3c79d0c25c861b897566cd268901cce7d654bcd533169518e",
       "executable": false
     },
+    "src/cabin/finance/guest-refunds.ts": {
+      "sha256": "bed609035a1715413cd27d3a070faf8a38112584fedeb63f50a8ad4d9b6a3aa4",
+      "executable": false
+    },
     "src/cabin/finance/import.ts": {
-      "sha256": "133a0a86b3c2f2e484653179d47f2c61655b7677a3e25a19c4c89e0d49d865da",
+      "sha256": "b5b0f78bf858a146fea62fc2a9460a17c0648b4758f2f4b5675bf5a4193dc15a",
+      "executable": false
+    },
+    "src/cabin/finance/imported-statement.ts": {
+      "sha256": "5a07b26ccd0fc1329a8a6fba7de205dad0f6a3ea47c561c227b59bcf10613c04",
       "executable": false
     },
     "src/cabin/finance/month-close.ts": {
-      "sha256": "dac0ff0dd35ad0eb2eb1321cdb20a89ae4db9f860bbe86ee61a03c3eb9c347c1",
+      "sha256": "bb92afb0a2174d05d0639236e3e84b2f1e25d8a6ee15f114248cb490e710cfea",
+      "executable": false
+    },
+    "src/cabin/finance/own-payments.ts": {
+      "sha256": "9b488abd345f5a313af7de03cc359da8fc506b2bca18684c7ee8724b5a24b9a8",
       "executable": false
     },
     "src/cabin/finance/pantry-client.ts": {
@@ -2661,6 +2677,10 @@
     },
     "src/cabin/finance/sources.ts": {
       "sha256": "b01c1cfcf2113a666e3cf137040a004c6d5437ff8eaadd845a7a820b0a61902d",
+      "executable": false
+    },
+    "src/cabin/finance/statement-notes.ts": {
+      "sha256": "edbf0b80c5b32eaa3d18082aeef12e7994f0da32070983f47024353d720aaaa9",
       "executable": false
     },
     "src/cabin/finance/types.ts": {
@@ -2892,7 +2912,7 @@
       "executable": false
     },
     "src/cabin/ledger/automatic.ts": {
-      "sha256": "c6aa65404f832d6b8c41397b0040a020695a22e1717fdf65b0a8fea584c72ca7",
+      "sha256": "0fb014aa2161f078583701914ef0f139e4d1b1d710c82ef18a412dbebeb90dcd",
       "executable": false
     },
     "src/cabin/ledger/commands.ts": {
@@ -2940,7 +2960,7 @@
       "executable": false
     },
     "src/cabin/model.ts": {
-      "sha256": "0d7b718a6e8fec243ea2e6193f7b06612933caec5e3015ae712e773b2c65aaf4",
+      "sha256": "0a316986b2f71e9248a52b33b50064549fca8ee46812e1ec9503258f7902b5b1",
       "executable": false
     },
     "src/cabin/movein/csv.ts": {
@@ -3072,7 +3092,7 @@
       "executable": false
     },
     "src/cabin/owners/sections.ts": {
-      "sha256": "a6a47f0a58bed66271f513a7a8ed1e00f5599cc6fe0862d4bffba8521a87df3b",
+      "sha256": "847097970711e5e03a7fbb639a03dd6e539202d023e72f3b27cb1b7bce4572bb",
       "executable": false
     },
     "src/cabin/owners/state.ts": {
@@ -3356,7 +3376,7 @@
       "executable": false
     },
     "src/cabin/promotions/settlement.ts": {
-      "sha256": "73bbcf82a7a6d1ae6390db6be50be479f44556d159a4a134e2c04d21a8c7f795",
+      "sha256": "b6c64f4ee0dab74da96f55835e3ae60d9f24d0f13711e81d3ac8b660350ee693",
       "executable": false
     },
     "src/cabin/promotions/store.ts": {
@@ -3380,11 +3400,11 @@
       "executable": false
     },
     "src/cabin/properties/terms-ui.ts": {
-      "sha256": "428de445dcf165a50e52d5f489a5e825c9c7dcc08d361b260a55bdeb77bc6eef",
+      "sha256": "6063824e47a3c530c0a4ec7a66e048a68a78312e22a77c9f3832ab24f06c38ab",
       "executable": false
     },
     "src/cabin/properties/terms.ts": {
-      "sha256": "06f42b41a3483ef77123871532771444a5e1543c388c7770ce6dd6044c32545b",
+      "sha256": "b83676ca2d66d9526dd7dedec170a868db7f8dcf7c87cd75b857bd00617097fa",
       "executable": false
     },
     "src/cabin/properties/ui.ts": {
@@ -3504,7 +3524,7 @@
       "executable": false
     },
     "src/cabin/reports/read.ts": {
-      "sha256": "ac585c2e42c373f6bce207f210d1fef00c5604713121378067743959225c6cfa",
+      "sha256": "b7d709c63ee8500d209cc80f72feb1aff2b35af9b8b79d4293ae0c6621272383",
       "executable": false
     },
     "src/cabin/reports/sharing/commands.ts": {
@@ -3584,7 +3604,7 @@
       "executable": false
     },
     "src/cabin/reservations/history.ts": {
-      "sha256": "a1bfc1c0bd0e9540718f4d0bd55bf17cd19a217cc49fcc8ffec699cb6518d0e0",
+      "sha256": "7088b84ba7de3cd4db917bb041e8608584f6089b4eb99a4ab3149030821278e4",
       "executable": false
     },
     "src/cabin/reservations/host-reviews-ui.ts": {
@@ -3628,11 +3648,11 @@
       "executable": false
     },
     "src/cabin/statements.ts": {
-      "sha256": "8a6589d9083cf4b7774337d08cb462266ab82bfea9f2a49182d7fd6bc05f7829",
+      "sha256": "90d05eaa7319c757f160dadda6d2e6aacf6385995640495ed28c1ae0c569f21a",
       "executable": false
     },
     "src/cabin/storage.ts": {
-      "sha256": "8488ca6f5ea36f941259999ddd62a9619c2b5f61081e37ea89e5a17f31fe2c9e",
+      "sha256": "3eda7474a49f2024f8d8691323ba1b625a34f984a66ef70c7efc17308c674587",
       "executable": false
     },
     "src/cabin/taxes/calculate.ts": {
@@ -3792,7 +3812,7 @@
       "executable": false
     },
     "src/cabin/ui/people.ts": {
-      "sha256": "56662eee2936d7232d1ce47323f0121d60e5554f1b29a8ff5245527df2c6f1b5",
+      "sha256": "7df2ad47450de7481b71d22068b7e6ce9fcb19c45039d8878c6828f2ec30e4fe",
       "executable": false
     },
     "src/cabin/ui/privacy.ts": {
@@ -3828,7 +3848,7 @@
       "executable": false
     },
     "src/cabin/ui/statements.ts": {
-      "sha256": "e68419394420f334e8272089a7673b24e0b7e8edbdfffded814ecca103f64d33",
+      "sha256": "49451bbdd7a301ef9be2acaa94c889cfe5eb466439b11c15b46186b8c92c4ed4",
       "executable": false
     },
     "src/cabin/ui/stay-case.ts": {
@@ -6868,7 +6888,7 @@
       "executable": false
     },
     "tests/month-close.test.mjs": {
-      "sha256": "2c938aa2ce12b23cb564e3095d713e877c7d1399f5bbe24caf0ef8d9685a3218",
+      "sha256": "eb6da04e1b97e6d24cdb3d96f779e6f66b85d594e9cf48a05c4e0e862d127fa2",
       "executable": false
     },
     "tests/movein-browser.mjs": {

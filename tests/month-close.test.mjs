@@ -1,8 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { run } from './harness.mjs'
+import { harness,run } from './harness.mjs'
+import { homeDay } from './home-calendar.mjs'
 const calendar=(uid,n)=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:${uid}\r\nDTSTART;VALUE=DATE:202609${n}\r\nDTEND;VALUE=DATE:202609${String(Number(n)+2).padStart(2,'0')}\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`
 const csv=(id,ref,amount='100.00',fee='5.00',net='95.00',type='payment',date='2026-09-20')=>`Transaction ID,Payout ID,Reservation ID,Date,Currency,Gross amount,Fee amount,Net amount,Type\n${id},${id.startsWith('txn_')?'po_September':'BATCH-SEPT'},${ref},${date},USD,${amount},${fee},${net},${type}\n`
+
+test('FIN-004: a direct-booking month pays each owner what is due after damage charges, refunds and card fees',async()=>{
+ const sessions=new Map(),payments=new Map(),refunds=new Map(),payouts=[];let refundStatus='succeeded'
+ const h=await harness({auth:{STRIPE_TEST_SECRET_KEY:'sk_test_fake'},outbound:async request=>{
+  const u=new URL(request.url),p=u.pathname,id=p.split('/')[3],f=new URLSearchParams(request.method==='POST'?await request.text():'');assert.equal(u.hostname,'api.stripe.com')
+  if(p==='/v1/checkout/sessions'){
+   let amount=0;for(const [k,v] of f)if(k.endsWith('[unit_amount]'))amount+=Number(v)
+   const pi={id:'pi_rent_'+sessions.size,status:'succeeded',amount_received:amount,amount,currency:'usd',payment_method:'pm_test'},s={id:'cs_'+sessions.size,url:'https://checkout.stripe.com/c',metadata:{stayId:f.get('metadata[stayId]')},customer:'cus_test',status:'complete',payment_status:'paid',payment_intent:pi}
+   sessions.set(s.id,s);payments.set(pi.id,pi);return Response.json(s)
+  }
+  if(p.startsWith('/v1/checkout/sessions/'))return Response.json(sessions.get(p.split('/').at(-1)))
+  if(p==='/v1/payment_intents'){const amount=Number(f.get('amount')),v={id:'pi_damage_'+payments.size,status:'requires_capture',amount,amount_received:0,amount_capturable:amount,currency:'usd',latest_charge:{payment_method_details:{card:{capture_before:Math.floor(Date.now()/1000)+6*86400}}}};payments.set(v.id,v);return Response.json(v)}
+  if(p.startsWith('/v1/payment_intents/')){const v=payments.get(id);if(p.endsWith('/capture')){v.status='succeeded';v.amount_received=Number(f.get('amount_to_capture'));v.amount_capturable=0}if(p.endsWith('/cancel'))v.status='canceled';return Response.json(v)}
+  if(p==='/v1/refunds'&&request.method==='POST'){const r={id:'re_'+refunds.size,payment_intent:f.get('payment_intent'),amount:Number(f.get('amount')),currency:'usd',status:refundStatus,metadata:{stayId:f.get('metadata[stayId]'),cabinRefundId:f.get('metadata[cabinRefundId]')}};refunds.set(r.id,r);return Response.json(r)}
+  if(p==='/v1/refunds')return Response.json({data:[...refunds.values()].filter(r=>r.payment_intent===u.searchParams.get('payment_intent')),has_more:false})
+  if(p.startsWith('/v1/refunds/'))return Response.json(refunds.get(id))
+  if(p==='/v1/payouts')return Response.json({data:payouts.map(({rows,...v})=>v),has_more:false})
+  if(p==='/v1/balance_transactions')return Response.json({data:payouts.find(v=>v.id===u.searchParams.get('payout')).rows,has_more:false})
+  assert.fail('Unexpected provider call '+p)
+ }})
+ try{
+  const day=n=>homeDay(n,'America/New_York'),month=day(0).slice(0,7),next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),5)).toISOString().slice(0,7)
+  const row=(type,intent,amount,fee)=>({id:'txn_'+type+intent,type,currency:'usd',amount,fee,net:amount-fee,source:{id:type+intent,payment_intent:intent}})
+  const settle=async(id,date,rows)=>{payouts.push({id,status:'paid',currency:'usd',automatic:true,arrival_date:Date.parse(date+'T12:00Z')/1000,rows});await h.cmd('payout.stripe',{})}
+  const home=async(name,slug)=>{
+   const p=await h.cmd('property.save',{name,ownerName:'Morgan Example',ownerEmail:slug+'@stay.example',commissionBps:2000});await h.cmd('ledger.configure',{propertyId:p.id,legalEntity:'Owner trust'})
+   return h.cmd('direct.configure',{propertyId:p.id,enabled:true,slug,description:'A quiet cabin.',nightlyCents:20000,cleaningCents:0,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:1,maxNights:14,minGapNights:0,depositCents:25000,releaseHours:0,taxLabel:'',taxBps:0,countyTaxLabel:'',countyTaxBps:0,agreement:'No smoking. Quiet hours after 10 pm.',requireIdentity:false})
+  }
+  const stay=async id=>(await h.state()).direct.stays.find(s=>s.id===id)
+  const book=async(cfg,n,nights)=>{const r=await h.send(`/book/${cfg.slug}/checkout`,{start:day(n),end:day(n+nights),guests:2,homeRevision:cfg.revision,guestName:'Alex Example',email:'alex@stay.example',signature:'Alex Example',consent:'yes'});assert.equal(r.status,200,r.text);await h.send(`/book/stay/${r.value.token}/refresh`,{});return stay(r.value.id)}
+  const refund=async(s,kind,amountCents)=>{const r=await h.cmd('direct.refund.prepare',{id:s.id,kind,...(amountCents?{amountCents}:{}),reason:'Agreed with the guest',evidence:'Guest request'});await h.cmd('direct.refund.approve',{id:s.id,refundId:r.id,revision:r.revision,confirm:'yes'});return r}
+  const cancel=async s=>{const b=(await h.state()).bookings.find(b=>b.id===s.bookingId);await h.cmd('reservation.end',{id:b.id,revision:b.revision,outcome:'cancelled',reason:'Guest cancellation request'})}
+  const traced=s=>assert.equal(s.lines.reduce((n,l)=>n+l.amountCents,0)-s.managementFeeCents,s.netCents,'every total comes from the statement lines')
+  const statement=(cfg,m)=>h.cmd('statement.prepare',{propertyId:cfg.propertyId,month:m})
+  const pine=await home('Pine Ridge','pine-ridge'),lake=await home('Lake Loft','lake-loft')
+
+  // A damage charge settles with its stay, and a stranger's line holds up no home.
+  let damaged=await book(pine,0,1)
+  await h.db.prepare("UPDATE cb_direct_stays SET data=json_set(data,'$.arrivalAt',?1,'$.depositDueAt',?1) WHERE id=?2").bind(new Date(Date.now()-3600000).toISOString(),damaged.id).run()
+  await h.cmd('direct.refresh',{id:damaged.id});await h.cmd('direct.checkout.complete',{id:damaged.id});await h.cmd('direct.deposit.capture',{id:damaged.id,amountCents:5000,reason:'Broken lamp',evidence:'photo:lamp'});damaged=await stay(damaged.id)
+  const gone=await book(lake,10,2),waiting=await book(lake,30,1)
+  await settle('po_first',day(0),[row('charge',damaged.paymentId,20000,610),row('charge',damaged.deposit.id,5000,175),row('charge',gone.paymentId,40000,1190),row('charge',waiting.paymentId,20000,610),row('charge','pi_stranger',1234,66)])
+  let state=await h.state();assert.deepEqual(state.payouts.filter(p=>p.match!=='matched').map(p=>p.paymentId),['pi_stranger'])
+  assert.equal(state.payouts.find(p=>p.paymentId===damaged.deposit.id).bookingId,damaged.bookingId)
+  assert.equal((await h.cmd('statement.close.prepare',{propertyId:pine.propertyId,month})).netCents,24215)
+  let s=await statement(pine,month);traced(s);assert.equal(s.managementFeeCents,4000,'no commission on damage money');assert.equal(s.netCents,20215)
+
+  // A confirmed refund is deducted before its payout arrives, a pending one is only named.
+  await cancel(gone);await refund(gone,'settlement');refundStatus='pending';await cancel(waiting);await refund(waiting,'settlement');refundStatus='succeeded'
+  s=await statement(lake,month);traced(s);assert.equal(s.refundCents,-40000);assert.equal(s.netCents,20000-1800-4000);assert.equal(s.uncertain.length,1);assert.equal(s.uncertain[0].amountCents,20000)
+  await h.cmd('statement.approve',{id:s.id,revision:s.revision})
+  const csv=async()=>(await h.send(`/api/cabin/statements/${s.id}.csv`,undefined,h.owner)).text,sent=await csv();assert.match(sent,/Not certain yet/)
+  await settle('po_next',next+'-05',[row('refund',gone.paymentId,-40000,0)])
+  const repeat=await statement(lake,next);traced(repeat);assert.equal(repeat.netCents,0,'the refund is not deducted twice');assert.match(repeat.lines.find(l=>l.category==='refund').description,/already deducted/)
+  assert.equal(await csv(),sent,'a sent statement never changes')
+
+  // The manager's choice applies to later stays and the statement says who pays.
+  const property=(await h.state()).properties.find(p=>p.id===pine.propertyId)
+  await h.cmd('property.terms',{propertyId:pine.propertyId,propertyRevision:property.revision,effectiveFrom:day(0),ownerName:property.ownerName,ownerEmail:property.ownerEmail,commissionBps:2000,terms:'The manager pays card fees.',cardFee:'manager'})
+  const later=await book(pine,20,1);await settle('po_later',next+'-06',[row('charge',later.paymentId,20000,610)])
+  s=await statement(pine,next);traced(s);assert.equal(s.channelFeeCents,0);assert.equal(s.managerFeeCents,610);assert.equal(s.netCents,16000);await h.cmd('statement.approve',{id:s.id,revision:s.revision});assert.match(await csv(),/paid by the manager/)
+
+  // A goodwill refund leaves the signed agreement and the waiting arrival message as they are.
+  await h.cmd('inbox.schedule',{checkinEnabled:true,checkinHours:48,checkoutEnabled:false,reviewEnabled:false})
+  const agreed=async()=>{const v=await h.state();return {documents:v.rentalAgreements.find(a=>a.bookingId===later.bookingId)?.documents,arrival:v.messages.filter(m=>m.bookingId===later.bookingId&&m.source==='scheduled'),scheduled:v.scheduled.filter(m=>m.bookingId===later.bookingId)}}
+  const before=await agreed(),plan=await refund(later,'rent',2500);assert.equal(before.documents.length,1);assert.match(plan.effects.join(' '),/The stay goes on/)
+  assert.deepEqual(await agreed(),before);assert.equal((await h.state()).bookings.find(b=>b.id===later.bookingId).lifecycle.price.totalCents,17500)
+ }finally{await h.close()}
+})
 
 test('FIN-004: ledger close refuses missing evidence, freezes all four providers, schedules once and supplements corrections',()=>run(async h=>{
  const p=await h.cmd('property.save',{name:'Lake Loft',ownerName:'Karen Reed',ownerEmail:'karen@stay.example',commissionBps:2000})

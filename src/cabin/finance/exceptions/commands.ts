@@ -1,4 +1,5 @@
 import { type Context,owner,need,text,newId,sha } from '../../model'
+import { managerPaysFee } from '../../properties/terms'
 import { hasAction,requireProperty } from '../../permissions/policy'
 import { parsePayoutCsv } from '../sources'
 import { post } from '../../ledger/store'
@@ -44,7 +45,7 @@ export async function financialCaseCommand(c:Context,name:string,p:Record<string
    need(!row.proposals.some(v=>v.status==='proposed'),'Approve or reject the existing proposal first',409)
    const payout=evidence.payouts.find(v=>v.id===p.payoutId);need(payout,'Matched settlement source not found',404)
    const original=evidence.journals.find(j=>j.sourceKey==='payout:'+payout.id)
-   need(original&&original.lines.every(l=>['cash','ownerLiability','channelFees'].includes(l.account))&&!evidence.journals.some(j=>j.reversalOf===original.id),'This source needs accountant review: no unreversed native payout journal exists',409)
+   need(original&&original.lines.every(l=>['cash','ownerLiability','channelFees','managerExpenses'].includes(l.account))&&!evidence.journals.some(j=>j.reversalOf===original.id),'This source needs accountant review: no unreversed native payout journal exists',409)
    const proof=text(p.evidence,'retained provider record reference',500),csv=text(p.csv,'corrected provider CSV',2_000_000),lines=parsePayoutCsv(payout.source,csv,proof)
    need(lines.length===1,'Propose exactly one identified settlement correction')
    const source=lines[0]
@@ -79,8 +80,9 @@ export async function financialCaseCommand(c:Context,name:string,p:Record<string
     const original=evidence.journals.find(j=>j.id===proposal.originalJournalId)!;need(!evidence.journals.some(j=>j.reversalOf===original.id),'The source journal was already reversed',409)
     const reversed=await post(c,{...original,sourceKey:'reversal:'+original.id,sourceType:'correction',sourceId:original.id,sourceRevision:original.id,effectiveDate:proposal.effectiveDate,reversalOf:original.id,lines:original.lines.map(l=>({...l,debitCents:l.creditCents,creditCents:l.debitCents}))})
     const {grossCents:g,feeCents:f,netCents:n}=proposal.source
-    const signed=(account:'cash'|'ownerLiability',amount:number,dr:boolean)=>amount===0?[]:[(amount>0===dr?debit:credit)(account,Math.abs(amount))]
-    const corrected=await post(c,{sourceKey:'financial-correction:'+proposal.id,propertyId:original.propertyId,bookingId:original.bookingId,ownerKey:original.ownerKey,legalEntity:original.legalEntity,settlement:{grossCents:g,feeCents:f,netCents:n},sourceType:'settlement-correction',sourceId:proposal.id,sourceRevision:proposal.sourceDigest,effectiveDate:proposal.effectiveDate,correctionOf:original.id,lines:[...signed('cash',n,true),...signed('ownerLiability',g,false),...signed('ownerLiability',f,true)]})
+    const bearer=row.agreement&&managerPaysFee(row.agreement,proposal.source.source)?'managerExpenses':'ownerLiability'
+    const signed=(account:'cash'|'ownerLiability'|'managerExpenses',amount:number,dr:boolean)=>amount===0?[]:[(amount>0===dr?debit:credit)(account,Math.abs(amount))]
+    const corrected=await post(c,{sourceKey:'financial-correction:'+proposal.id,propertyId:original.propertyId,bookingId:original.bookingId,ownerKey:original.ownerKey,legalEntity:original.legalEntity,settlement:{grossCents:g,feeCents:f,netCents:n},sourceType:'settlement-correction',sourceId:proposal.id,sourceRevision:proposal.sourceDigest,effectiveDate:proposal.effectiveDate,correctionOf:original.id,lines:[...signed('cash',n,true),...signed('ownerLiability',g,false),...signed(bearer,f,true)]})
     proposal.journalIds=[reversed.id,corrected.id]
     }
     proposal.status='approved';row.status='corrected'

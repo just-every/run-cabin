@@ -10,7 +10,8 @@ import { instant } from '../clock'
 import { eligible,applyTarget } from './eligibility'
 import { releaseHold } from './inventory'
 import type { PromotionBooking,PromotionOffer } from './types'
-import { offers,promotionRows } from './store'
+import { offers } from './store'
+import { allocationTerms,managerPaysFee } from '../properties/terms'
 
 async function journal(c:Context,o:PromotionOffer,suffix:string,lines:Leg[],ownerKey?:string){
  return post(c,{sourceKey:`promotion:${o.id}:${suffix}`,propertyId:o.propertyId,bookingId:o.bookingId,effectiveDate:c.now.slice(0,10),sourceType:'promotion-'+suffix,sourceId:o.id,sourceRevision:o.id,lines,ownerKey})
@@ -83,13 +84,13 @@ export async function promotionPaidCents(db:D1Database,bookingId:string){
  const rows=(await db.prepare("SELECT data FROM cb_records WHERE kind='promotionOffers' AND json_extract(data,'$.bookingId')=?").bind(bookingId).all<{data:string}>()).results.map(r=>JSON.parse(r.data) as PromotionOffer)
  return rows.reduce((n,o)=>n+(o.paymentId?o.amountCents:0)-(o.refund?.status==='succeeded'?o.refund.amountCents:0),0)
 }
-export async function promotionPayments(db:D1Database){return (await promotionRows<PromotionOffer>(db,'promotionOffers')).filter(o=>o.paymentId).map(o=>({paymentId:o.paymentId,bookingId:o.bookingId,promotion:true as const}))}
 /** Actual payout evidence moves processor funds into cash, and actual fees follow the already frozen supplement owners. */
 export async function promotionPayout(c:Context,p:Payout){
  const o=p.paymentId&&(await offers(c)).find(o=>o.paymentId===p.paymentId&&o.bookingId===p.bookingId);if(!o)return false
  const leg=(account:Leg['account'],n:number,debit:boolean)=>n===0?[]:[n>0===debit?dr(account,Math.abs(n)):cr(account,Math.abs(n))]
  await post(c,{sourceKey:'payout:'+p.id,propertyId:o.propertyId,bookingId:o.bookingId,effectiveDate:c.now.slice(0,10),sourceType:'payout',sourceId:p.id,sourceRevision:p.revision,lines:[...leg('cash',p.netCents,true),...leg('channelFees',p.feeCents,true),...leg('processorFunds',p.grossCents,false)]})
+ const b=c.data.bookings.find(b=>b.id===o.bookingId),bearer=b&&managerPaysFee(allocationTerms(c.data,b),p.source)?'managerExpenses':'ownerLiability'
  const fees=splitCents(p.feeCents,o.parts.map(part=>part.shareBps))
- for(const [i,part] of o.parts.entries())if(fees[i])await post(c,{sourceKey:`promotion:${o.id}:payout-fee:${p.id}:${i}`,propertyId:o.propertyId,bookingId:o.bookingId,effectiveDate:c.now.slice(0,10),sourceType:'promotion-processor-fee',sourceId:p.id,sourceRevision:p.revision,ownerKey:await sha(part.ownerEmail.toLowerCase()),lines:[...leg('ownerLiability',fees[i],true),...leg('channelFees',fees[i],false)]})
+ for(const [i,part] of o.parts.entries())if(fees[i])await post(c,{sourceKey:`promotion:${o.id}:payout-fee:${p.id}:${i}`,propertyId:o.propertyId,bookingId:o.bookingId,effectiveDate:c.now.slice(0,10),sourceType:'promotion-processor-fee',sourceId:p.id,sourceRevision:p.revision,ownerKey:await sha(part.ownerEmail.toLowerCase()),lines:[...leg(bearer,fees[i],true),...leg('channelFees',fees[i],false)]})
  return true
 }
