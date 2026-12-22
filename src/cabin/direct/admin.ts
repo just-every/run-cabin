@@ -17,7 +17,8 @@ import { configure,day } from './rules'
 import { overlaps } from '../inventory'
 import { refresh,settleDeposit,reconcileDepositAction } from './payments'
 import { providerState,providerCommand } from './provider'
-import { decimalUnits,arrival,timeLabel } from './presentation'
+import { decimalUnits } from './presentation'
+import { recordReturn } from '../reservations/returned'
 import { homeSettings } from '../homes'
 import { configureVerification,validateReviewer } from '../verification/policy'
 import { verificationCommand } from '../verification/commands'
@@ -62,7 +63,7 @@ export async function directCommand(env:Bindings,actor:Actor,name:string,input:R
   publishTemplate(c,{...input,propertyId,agreement:row.agreement,agreementRequired:input.agreementRequired??c.data.rentalTemplates.find(t=>t.propertyId===propertyId)?.required??false},env.AUTH_ORIGIN);need(!(await homes(env.DB)).some(h=>h.slug===row.slug&&h.propertyId!==row.propertyId),'Another home uses this booking address',409);saveHome(c,row);await synchronizeVerification(c,row);return row
  })
  const id=text(input.id,'stay ID');await stay(env.DB,id)
- if(name==='direct.checkout.complete')return mutate(env.DB,actor,name,async c=>{const row=await stay(env.DB,id);need(row.phase==='confirmed'&&!row.checkedOutAt,'Only a confirmed stay awaiting checkout can be checked out',409);const home=homeSettings(c,row.propertyId),checkin=arrival(row,home);need(Date.now()>=checkin,`This guest checks in ${timeLabel(new Date(checkin).toISOString(),home.timeZone)}. Mark them checked out after that.`,409);row.checkedOutAt=c.now;saveStay(c,row);return row})
+ if(name==='direct.checkout.complete')return mutate(env.DB,actor,name,async c=>{const row=await stay(env.DB,id);need(row.phase==='confirmed'&&!row.checkedOutAt,'Only a confirmed stay awaiting checkout can be checked out',409);const booking=c.data.bookings.find(b=>b.id===row.bookingId);need(booking,'Booking not found',404);const {direct}=await recordReturn(c,booking);c.entityId=id;return direct})
  if(name==='direct.refresh')return refresh(env,id,actor)
  if(name==='direct.deposit.reconcile')return reconcileDepositAction(env,actor,id,input)
  if(name==='direct.deposit.release')return settleDeposit(env,actor,id,'release')

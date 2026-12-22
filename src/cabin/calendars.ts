@@ -6,7 +6,7 @@ export async function calendarBaseline(c: Context, propertyId: string) {
  const capacity=c.data.propertyProfiles.map(p=>[p.propertyId,p.inventoryUnits])
  // A departure confirmation does not change the reservation or its inventory.
  const bookings=c.data.bookings.filter(b=>sharesCapacity(c.data,b.propertyId,propertyId))
-  .sort((a,b)=>a.id.localeCompare(b.id)).map(({guestCheckout,...booking})=>booking)
+  .sort((a,b)=>a.id.localeCompare(b.id)).map(({guestCheckout,notBack,...booking})=>booking)
  return sha(JSON.stringify({capacity,bookings}))
 }
 function clashes(bookings: { id: string; propertyId: string; start: string; end: string }[], data: Context['data']): Clash[] {

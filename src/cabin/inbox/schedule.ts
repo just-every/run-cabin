@@ -6,6 +6,7 @@ import { lifecycleHome } from './lifecycle-settings'
 import { lifecycleContent, lifecycleOptout, moveInMessagePaused, quietUntil } from './lifecycle-policy'
 import { stays } from '../direct/store'
 import type { DirectStay } from '../direct/types'
+import { messagePast, returnedAt } from '../reservations/return-state'
 const HOUR = 3_600_000
 export function times(c: { data: Pick<Context['data'], 'homeSettings'> }, b: Booking) {
  const s = homeSettings(c, b.propertyId)
@@ -20,7 +21,7 @@ function schedule(c: Context, direct: DirectStay[] = []) {
   if (b.restorePaused || b.guestErasedAt || !c.data.properties.some(p => p.id === b.propertyId)) continue
   const checkout = direct.find(s => s.bookingId === b.id), isStay = (b.kind ?? 'stay') === 'stay'
   if (!isStay && !checkout) continue
-  const rows = c.data.scheduled.filter(r => r.bookingId === b.id), t = times(c, b)
+  const rows = c.data.scheduled.filter(r => r.bookingId === b.id), t = times(c, b), returned = returnedAt(c.data, b, checkout)
   if (b.status !== 'confirmed' || b.moveInMessagingPaused || lifecycleOptout(c.data, b)) {
    const reason = b.status !== 'confirmed' ? 'The stay was cancelled' : b.moveInMessagingPaused ? 'Automatic messages are paused for move-in' : 'The guest opted out of lifecycle messages'
    for (const r of rows) cancel(r, reason)
@@ -31,8 +32,10 @@ function schedule(c: Context, direct: DirectStay[] = []) {
    const set = lifecycleHome(c.data, b.propertyId).schedule[rule], row = rows.find(r => r.rule === rule)
    if (moveInMessagePaused(c.data, b, rule)) { if (row) cancel(row, 'Paused for move-in'); continue }
    if (!set.enabled) { if (row) cancel(row, 'Turned off in inbox settings'); continue }
+   const past = messagePast(rule, b, returned)
+   if (past) { if (row) cancel(row, past); continue }
    const event = ['confirmation', 'payment', 'signature', 'identity'].includes(rule)
-   const base = event ? Date.parse(b.approvedAt) : ['review', 'repeat', 'checkout'].includes(rule) ? t.checkout : t.checkin
+   const base = event ? Date.parse(b.approvedAt) : ['review', 'repeat'].includes(rule) ? Date.parse(returned ?? '') || t.checkout : rule === 'checkout' ? t.checkout : t.checkin
    const rawDue = base + (['checkin', 'checkout'].includes(rule) ? -1 : 1) * set.hours * HOUR
    const timingRevision=JSON.stringify([new Date(base).toISOString(),set.hours,lifecycleHome(c.data,b.propertyId).quietFrom,lifecycleHome(c.data,b.propertyId).quietUntil,lifecycleHome(c.data,b.propertyId).channels]); const dueAt = new Date(quietUntil(c.data, b, rawDue)).toISOString(), anchor = new Date(base).toISOString()
    const deadline = ['review', 'repeat'].includes(rule) ? t.checkout + Math.max(90 * 24 * HOUR, set.hours * HOUR + 7 * 24 * HOUR) : t.checkout
@@ -49,13 +52,15 @@ function schedule(c: Context, direct: DirectStay[] = []) {
 export function scheduleMessages(c: Context) { schedule(c) }
 /** Every commit reconciles direct holds and delivered content before any provider effect. */
 export async function synchronizeMessages(c: Context) {
- schedule(c, await stays(c.db))
+ const direct=await stays(c.db)
+ schedule(c, direct)
  for(const row of c.data.scheduled.filter(r=>r.status==='sent'||r.status==='suppressed')){
   const b=c.data.bookings.find(b=>b.id===row.bookingId)
   if(!b||b.restorePaused||b.moveInMessagingPaused||b.guestErasedAt||b.status!=='confirmed'||lifecycleOptout(c.data,b)||moveInMessagePaused(c.data,b,row.rule))continue
   const set=lifecycleHome(c.data,b.propertyId).schedule[row.rule];if(!set.enabled)continue
+  const returned=returnedAt(c.data,b,direct.find(s=>s.bookingId===b.id));if(messagePast(row.rule,b,returned))continue
   const t=times(c,b),event=['confirmation','payment','signature','identity'].includes(row.rule)
-  const base=event?Date.parse(b.approvedAt):['review','repeat','checkout'].includes(row.rule)?t.checkout:t.checkin
+  const base=event?Date.parse(b.approvedAt):['review','repeat'].includes(row.rule)?Date.parse(returned??'')||t.checkout:row.rule==='checkout'?t.checkout:t.checkin
   const anchor=new Date(base).toISOString(),code=row.rule==='checkin'?codeWindow(c,b):undefined
   const content=await lifecycleContent(c,b,row.rule,null),same=row.content===content.subject+'\n'+content.text
   const corrected=content.eligible&&!same&&(row.anchor!==anchor||row.rule==='checkin')

@@ -22,6 +22,7 @@ import { secureAccount } from './connections/credentials'
 import { paymentBalances } from './reservations/balances'
 import { calendarDirect } from './pages/direct'
 import { lifecycleCommand } from './reservations/commands'
+import { returnCommand } from './reservations/returned'
 import { allocationCommand } from './finance/allocation-commands'
 import { restoreState } from './archive/review'
 import { sharingState } from './connections/store'
@@ -68,7 +69,7 @@ if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
   await assertLive(db,actor)
   return result
  }
- for(const handler of [hostReviewCommand,inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
+ for(const handler of [hostReviewCommand,inquiryCommand,financialCaseCommand,bankCommand,questionCommand,reportSharingCommand,issueCommand,returnCommand,lifecycleCommand,allocationCommand,workOrderCommand,managementCommand,propertyProfileCommand,readinessCommand,ownerCommand,guestCommand,ledgerCommand,recoveryCommand,peopleCommand,portalCommand,calendarCommand,reservationCommand,exportCommand,turnoverCommand,homeCommand,taskCommand,statementCommand]){const result=await handler(c,name,input);if(result!==undefined){await commit(c,name);return result}}
  need(false,'Unknown command',404)
 }
 export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]},includeGapRecommendations=false){
