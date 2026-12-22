@@ -12,9 +12,9 @@ export interface StatementDetails {
  /** This statement ends below zero and the next one starts from that balance. */
  carriesForward?:true
  /** Money that may still move. Named here and in no total. */
- uncertain?:{description:string;amountCents:number;bookingId:string}[]
+ uncertain?:{description:string;amountCents:number;bookingId?:string}[]
 }
-const dollars=(cents:number)=>`USD ${(cents/100).toFixed(2)}`
+export const dollars=(cents:number)=>`USD ${(cents/100).toFixed(2)}`
 export const agreementFee='under the management agreement saved with each stay'
 export function statementNotes(s:StatementDetails&{netCents:number}):string[]{
  return [

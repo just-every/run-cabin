@@ -59,8 +59,9 @@ export async function statementRefunds(c:Context,propertyId:string,email:string,
   const early=refunds.map(r=>{
    const at=approved.filter(s=>s.lines.some(l=>l.category==='refund'&&l.refundId===r.id))
    const close=approved.find(s=>s.source==='ledger'&&s.ownerEmail.toLowerCase()===email.toLowerCase()&&s.month>=r.at.slice(0,7)&&s.close!.cutoff>=r.at)
-   const deducted=-total(at.flatMap(s=>s.lines.filter(l=>l.category==='refund'&&l.refundId===r.id)))
-   return {r,cents:deducted+(close?r.amountCents:0),statement:close??at.find(s=>total(s.lines.filter(l=>l.refundId===r.id))<0)}
+   const moved=at.flatMap(s=>s.lines.filter(l=>l.category==='refund'&&l.refundId===r.id)),deducted=-total(moved.filter(l=>l.amountCents<0)),returned=total(moved.filter(l=>l.amountCents>0))
+   // A later ledger close repeats what a payout statement already deducted: the refund still counts once.
+   return {r,cents:Math.min(r.amountCents,deducted+(close?r.amountCents:0))-returned,statement:at.find(s=>total(s.lines.filter(l=>l.refundId===r.id))<0)??close}
   })
   const settled=c.data.payouts.filter(p=>p.paymentId===paymentId&&p.grossCents<0)
   const counted=-settled.filter(p=>p.statementId&&approved.find(s=>s.id===p.statementId)?.source!=='ledger').reduce((n,p)=>n+p.grossCents,0)
@@ -90,11 +91,11 @@ export async function refundOwners(c:Context,propertyId:string,payoutsOf:(email:
  for(const email of new Set(rows.map(r=>allocationTerms(c.data,r.booking).ownerEmail)))if((await statementRefunds(c,propertyId,email,payoutsOf(email))).lines.length)owners.push(email)
  return owners
 }
-/** Earlier statements that ended below zero, each brought forward exactly once. */
+/** Earlier statements that ended below zero, each brought forward exactly once. A later ledger close already opens from them. */
 export function carriedLines(c:Context,propertyId:string,email:string):StatementLine[]{
- const approved=c.data.statements.filter(s=>s.status==='approved'&&s.propertyId===propertyId&&s.ownerEmail===email)
+ const approved=c.data.statements.filter(s=>s.status==='approved'&&s.propertyId===propertyId&&s.ownerEmail===email),closed=(s:Statement)=>approved.some(l=>l.source==='ledger'&&l.month>=s.month&&l.close!.cutoff>=s.approval!.at)
  const used=new Set(approved.flatMap(s=>s.lines.filter(l=>l.category==='carried').map(l=>l.statementId)))
- return approved.filter((s:Statement)=>s.carriesForward&&!used.has(s.id)).map(s=>({description:`Balance carried from the ${statementMonth(s.month)} statement ${s.id}`,amountCents:s.netCents,category:'carried' as const,statementId:s.id}))
+ return approved.filter((s:Statement)=>s.carriesForward&&!used.has(s.id)&&!closed(s)).map(s=>({description:`Balance carried from the ${statementMonth(s.month)} statement ${s.id}`,amountCents:s.netCents,category:'carried' as const,statementId:s.id}))
 }
 /** A ledger close already holds every posted refund. It names what is not posted, or posted after its period. */
 export async function closeQuestions(c:Context,propertyId:string,email:string,until:string,paid:(bookingId:string)=>boolean){

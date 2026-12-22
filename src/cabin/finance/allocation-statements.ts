@@ -1,12 +1,14 @@
 import { type Context, type Statement, type StatementLine, type Property, need, newId, sha } from '../model'
 import { allocationTerms, managerPaysFee } from '../properties/terms'
-import { statementRefunds } from './guest-refunds'
+import { carriedLines, statementRefunds } from './guest-refunds'
+import { dollars, type StatementDetails } from './statement-notes'
 import type { Payout } from './types'
 import type { FinancialAllocation } from './allocation-types'
-/** An approved split has no line for a refund, so the statement names it instead of quietly leaving it out. */
+/** An approved split has no line for a refund or a carried balance, so the statement names it instead of quietly leaving it out. */
 async function sources(c:Context,propertyId:string,email:string,payouts:Payout[],allocations:FinancialAllocation[]){
  const refunds=await statementRefunds(c,propertyId,email,payouts)
- const uncertain=[...refunds.uncertain,...refunds.lines.filter(l=>l.amountCents<0).map(l=>({description:`Not in these totals: ${l.description}`,amountCents:-l.amountCents,bookingId:l.bookingId!}))]
+ const uncertain:NonNullable<StatementDetails['uncertain']>=[...refunds.uncertain,...refunds.lines.filter(l=>l.amountCents<0).map(l=>({description:`Not in these totals: ${l.description} · ${dollars(-l.amountCents)}`,amountCents:-l.amountCents,bookingId:l.bookingId!})),
+  ...carriedLines(c,propertyId,email).map(l=>({description:`Not in these totals: ${l.description}, ${dollars(-l.amountCents)} below zero. Settle it in the ledger close.`,amountCents:-l.amountCents}))]
  return {uncertain,baseline:await sha(JSON.stringify({payouts,allocations,...(uncertain.length?{uncertain}:{})}))}
 }
 /** Statements consume frozen allocations; saving richer terms must never quietly use the legacy gross-only formula. */
