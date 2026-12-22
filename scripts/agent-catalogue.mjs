@@ -6,7 +6,7 @@ export const catalogueFile = new URL('../docs/agents.md', import.meta.url)
 
 export function renderCatalogue({ specialist, tools, resources }) {
   const rows = tools.map(tool => {
-    const effect = tool.readOnly ? 'Read' : 'Prepare draft'
+    const effect = tool.readOnly ? 'Read' : tool.scope === 'drafts:write' ? 'Prepare draft' : tool.scope === 'money:write' ? 'Move guest money' : 'Change records'
     return '| ' + ['`' + tool.name + '`', '`' + tool.scope + '`', effect, tool.classes.join(', '), tool.clauses.join(', ')].join(' | ') + ' |'
   })
   return [
@@ -16,7 +16,7 @@ export function renderCatalogue({ specialist, tools, resources }) {
     '',
     'The MCP endpoint is `/mcp`. Use its protected-resource metadata to find the authorization server, then connect with an admitted Business bearer token. [Company agent access](/docs/company-agent-door) explains pairing, consent and review.',
     '',
-    'Cabin’s specialist is a ' + specialist + '. Access follows company policy and the sponsor’s current native role. Drafts that affect operations go through native approval.',
+    'Cabin’s specialist is a ' + specialist + '. Access follows company policy and the sponsor’s current native role. Each tool runs the command a person’s screen runs; company policy decides which calls wait for a person.',
     '',
     '## Tools',
     '',

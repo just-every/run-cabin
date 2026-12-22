@@ -160,9 +160,11 @@ on a hosted backup. A database-only dump leaves object storage behind.
   calls, with native sessions and role checks. Keep credentials and data
   access in server-only modules. Keep Queue and Cron handlers and named Worker
   exports in `src/server.ts`.
-- Check the six declared MCP tools in `agent-surface.json`. Use
+- Check the declared MCP tools in `agent-surface.json`. Use
   [the agent catalogue](docs/agents.md) and
   [company agent access](docs/company-agent-door.md) for scopes and policy.
+  A tool plans a command and runs it through `src/cabin/execute.ts`, the path
+  a person's screen uses; business checks belong in that command, not the tool.
   Calendar, turnover and statement preparations require native approval before
   they can change live operations. Keep `rer_first_run` out of archives.
 - For recurring updates, monitoring and backups, follow the harness's

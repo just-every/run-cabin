@@ -5,9 +5,46 @@ metadata paths, `/api/rer/agent-policy` and `/agents`. It uses the installation'
 owner-claim key ring and signed Business owner and team identities. Native
 sessions, property and action grants remain authoritative.
 
-The current integration is bounded. It reads visible homes, people, stays,
-guests, tasks, readiness records, statements, recovery cases, calendar drafts
-and turnovers. Imported descriptions are untrusted. Capabilities, door codes
+## Run a month
+
+An agent sponsored by an owner or manager can do the jobs of a rental month.
+Each tool sends the command a person's screen sends, through the same checks,
+and history names the agent and its sponsor.
+
+| Job | Tools |
+| --- | --- |
+| Create or change a listing | `cabin.homes.save`, `cabin.arrivals.save`, `cabin.listings.save`, `cabin.rates.save`, `cabin.rates.remove` |
+| Read and change settings | `cabin.settings.read`, `cabin.messages.schedule`, `cabin.ledger.setup` |
+| Record a return, charge a late day as rent | `cabin.stays.record_return`, `cabin.stays.charge_late` |
+| Refund a guest | `cabin.refunds.prepare`, `cabin.refunds.issue` |
+| Keep, take or return a deposit | `cabin.deposits.keep`, `cabin.deposits.charge`, `cabin.deposits.release` |
+| Read payouts | `cabin.payouts.import`, `cabin.payouts.match` |
+| Close a month and pay an owner | `cabin.statements.close`, `cabin.statements.send`, `cabin.owner_payments.record`, `cabin.owner_payments.returned` |
+| Keep the ledger | `cabin.ledger.enter`, `cabin.ledger.correct` |
+
+Company policy decides which calls wait for a person. Refunds, damage charges,
+released deposits and late days are `money`. Sending a statement is `external`
+and a `commitment` of the amount owed. A published listing or its prices are
+`external` to the public. A new home or another owner email is `access`,
+because it opens that owner's portal; another commission is a `commitment`.
+Everything else is `standard`. Without a paired Business, money waits for the
+owner. A refusal carries Cabin's own message in the error metadata under
+`cabin_refused`; it names the booking or payout line in the way where there is one.
+
+Cabin sends no money to owners. The owner payment tools record a transfer made
+at the bank, and one that came back. A manager's agent has the manager's grants,
+so jobs reserved for the installation owner, such as homes and the legal entity
+of the ledger, need the owner as sponsor.
+
+These stay on a person's screen: signing, the team and its roles, provider keys,
+channel connections, reservations created or changed by staff, card disputes,
+tax filings, restoring and erasing.
+
+## Records and drafts
+
+The door reads visible homes, people, stays,
+guests, tasks, readiness records, statements, recovery cases, calendar drafts,
+turnovers, arrival settings, listings, card payments, payouts and ledger entries. Imported descriptions are untrusted. Capabilities, door codes
 and credentials are omitted. Personal records require the sensitive class.
 Missing and restricted records have the same response.
 
@@ -33,29 +70,28 @@ with the released `@runeditrun/rer` 0.2.91 CLI. The production door and descript
 declare tools, resources, prompts, policy, pause, audit and idempotency. Events
 and subscriptions remain undeclared: their lists are empty or absent
 and calls return `capability_not_declared`. Unknown tool names return
-`tool_not_found`. The ten record collections above each have a JSON URI template declared in
+`tool_not_found`. The record collections above each have a JSON URI template declared in
 `agent-surface.json`. Both resource reads and the existing read tools require
 `records:read`; local draft keys cannot list or open resources. The three draft
 preparations return a `resource_link` to the saved record. Reads reapply native
 visibility and omit active capabilities, including for the installation owner.
 Customer and imported text has `com.runeditrun/untrusted: true` on its content.
-Four static specialist prompts describe visible-record inspection and the existing
-calendar, turnover and statement draft preparations. Retrieval returns guidance,
+Static specialist prompts describe visible-record inspection, the
+calendar, turnover and statement draft preparations, and the jobs of a month. Retrieval returns guidance,
 never record content or an executed preparation. The prompts accept no declared
 arguments and do not interpolate caller text. They name only registered tools,
-retain the installation-owner-only draft boundary and direct human decisions to
-the native flow. Discovery and initialization advertise the same prompt family;
+retain the installation-owner-only draft boundary and hand held calls to the
+person who decides. Discovery and initialization advertise the same prompt family;
 listings are deterministic with private cache scope and a zero TTL. Modern and
 legacy clients retrieve the same guidance. Unset policy and Pause hide listings;
 blocked standard policy refuses retrieval, and revoked admission refuses both.
 
 The copied runtime now exposes consent on tool context and checks current native
-resource visibility for events. Those former Base gaps are closed. This adoption
-retains Cabin's existing owner-only draft mutation boundary. Native commands
-explicitly admit agents for only the three preparations; broad company policy
-does not authorize a signature, inspection, provider send, payout or native role
-change. Broader tools need their own native authority, durable consent and
-provider receipts before they can be declared. No queued provider action,
+resource visibility for events. Those former Base gaps are closed. The three draft
+preparations stay owner-only, and local draft keys can run nothing else. The other
+tools act as their sponsor, with the sponsor's role, properties and actions
+checked again on every call; company policy cannot add to those. No tool signs,
+attests an inspection or changes a role. No queued provider action,
 mail edge, timed or dual-host journey, resource refresh or native owner
 administration is claimed. Grant byte budgets and file-byte accounting remain
 unavailable in the pinned Base door; resources expose JSON records only. This
@@ -66,7 +102,9 @@ clauses retain their own gaps and the pinned ct Agent surface is still a wider t
 `agent-surface.json` declares the bounded registry and its normal `rer verify`
 journey. Its initializer claims the disposable installation owner through the
 manifest's real setup-token POST, then uses native commands for rental fixtures.
-The declared tools make no provider requests, so no test network edge is declared.
+`tests/prepare-agent-month.mjs` gives each round its own homes, paid stays and
+channel payout through the owner's and guest's HTTP doors, and
+`tests/provider-edge.mjs` answers for the card processor inside the test.
 There is no provider cost registration or enforced spend reservation. The
 journey declares `spend: {none: true}`.
 
@@ -110,8 +148,7 @@ executes its class witnesses under autonomous and held policies, and checks
 metadata drift, escaping and private-data omission. `tests/agent-docs-browser.mjs`
 checks keyboard navigation and schema disclosure at desktop width and records
 the same document at desktop and phone widths. Both run in push Verify.
-Acceptance points 3–5 across the wider rental surface remain incomplete; this
-page does not expand the three existing owner-only draft preparations.
+Acceptance points 3–5 across the wider rental surface remain incomplete.
 
 The push journey in `tests/agent-sponsor-admission.test.mjs`, “Native sponsor
 offboarding and configured admission exclusions fence fresh Business agents

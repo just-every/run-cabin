@@ -91,7 +91,7 @@ test('Specialist prompts and MCP transport agree under both policies without cha
             assert.equal(message.content.type, 'text')
             assert.ok(message.content.text.trim().length > 0)
             assert.ok(!message.content.text.includes(before.properties[0].name), 'static guidance must not embed native records')
-            for (const name of message.content.text.match(/cabin\.[a-z]+\.[a-z]+/g) ?? []) {
+            for (const name of message.content.text.match(/cabin\.[a-z_]+\.[a-z_]+/g) ?? []) {
               assert.ok(tools.has(name), `prompt refers to unregistered tool ${name}`)
               mentioned.add(name)
             }
@@ -103,7 +103,7 @@ test('Specialist prompts and MCP transport agree under both policies without cha
         assert.equal(unknown.body.error?.code, -32602)
         assert.equal(unknown.result, undefined)
       }
-      assert.deepEqual([...mentioned].sort(), [...tools].sort(), 'guidance covers the visible-record tools and all three existing draft preparations')
+      assert.deepEqual([...mentioned].sort(), [...tools].sort(), 'guidance covers every registered tool')
       assert.deepEqual(await h.state(), before, 'discovery and retrieval must leave seeded native business state unchanged')
       t.diagnostic(`PROBE BASE-AGENT-001 ${phase}: modern and legacy MCP -> deterministic private prompt lists, all registered jobs retrievable, unknown prompt refused; six transport acceptance points and undeclared-family conformance passed`)
       await c.adopt(document, { paused: true })

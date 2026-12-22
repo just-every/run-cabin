@@ -1,6 +1,11 @@
 import { defineTool, ToolRefusal, type JsonSchema, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import type { Bindings } from '../../auth.server'
-import { command } from '../domain'
+import { command, snapshot } from '../domain'
+import { inboxSettings } from '../inbox/settings'
+import { bookJobs } from './book-jobs'
+import { jobTool } from './job'
+import { listingJobs } from './listing-jobs'
+import { paymentJobs } from './payment-jobs'
 import { commandScope } from '../permissions/commands'
 import { load } from '../storage'
 import { sha } from '../model'
@@ -54,6 +59,16 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
         return { result: { record: await readRecord(env, ctx.person, kind, id) }, resources: [{ uri: recordUri(kind, id), name: `Cabin ${kind}` }] }
       },
     }),
+    defineTool({
+      name: 'cabin.settings.read', title: 'Read ordinary settings', description: 'The automatic guest messages and the legal entity per home. A home’s own settings are in the arrivals and listings records.',
+      scope: 'records:read', readOnly: true, inputSchema: object({}), outputSchema: object({ messages: { type: 'object' }, ledger: { type: 'array', items: { type: 'object' } } }),
+      classes: ['standard'], clauses, classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+      async run(_args, ctx) {
+        const state = await snapshot(env, await nativeActor(env, ctx.person))
+        return { result: { messages: inboxSettings(state).schedule, ledger: state.ledgerSettings.map(({ propertyId, legalEntity }) => ({ propertyId, legalEntity })) } }
+      },
+    }),
+    ...[...listingJobs, ...paymentJobs, ...bookJobs].map(job => jobTool(env, job)),
   ]
   const drafts: Array<{ name: string; command: string; kind: Collection; properties: Record<string, JsonSchema>; required?: string[]; note?: string; clauses: string[] }> = [
     { name: 'cabin.calendar.prepare', command: 'calendar.prepare', kind: 'calendars', properties: { propertyId: string, channel: { type: 'string', enum: ['airbnb', 'vrbo', 'booking.com', 'ical'] }, calendar: { type: 'string', minLength: 1, maxLength: 1048576 } }, clauses: ['CONTROL-002', 'SYNC-001'] },
