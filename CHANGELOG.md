@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.10 — 2026-12-22
+
+A home can now email its owner when a guest stay is booked, moved or cancelled.
+
+- **It is off until a manager turns it on, home by home.** Open **Turnovers**, then the home under **Turnover settings by home**, and set **Email the property owner** to Yes. An agent sets `ownerBookingMail` in `home.settings`.
+- The email gives the home, the check-in and check-out dates and times, and a link to the owner sign-in page. It never names the guest.
+- Only changes made after you turn it on are sent. Blocks, holds, the owner’s own stays, stays that have ended and records you moved in send nothing. Nothing is sent while the owner agreement keeps the calendar private.
+- It goes to the owner address saved on the property. Co-owners are not emailed, and an owner cannot confirm in Cabin that they will be there. Hosted email needs a mail provider.
+
+There are no migrations.
+
+**Returning to v0.1.9.** To return to v0.1.9, use its source on the same stores. No data change is needed. v0.1.9 sends no new owner emails. It keeps each home's choice without using it, so homes set to Yes start emailing again after a later upgrade. Let owner emails that are still waiting go out first, because v0.1.9 would add a staff link to them.
+
 ## 0.1.9 — 2026-12-16
 
 - A paired Business can verify the configured active owner through Cabin’s signed, read-only status check. Verification leaves owner setup and access permissions unchanged.

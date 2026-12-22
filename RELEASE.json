@@ -1,10 +1,10 @@
 {
-  "version": "0.1.9",
-  "date": "2026-12-16",
-  "publicReleaseNotes": "A paired Business can now verify the active owner of a Cabin installation. The check is read-only. It cannot create or replace an owner.",
+  "version": "0.1.10",
+  "date": "2026-12-22",
+  "publicReleaseNotes": "A home can now email its owner when a guest stay is booked, moved or cancelled.\n\n- **It is off until a manager turns it on, home by home.** Open **Turnovers**, then the home under **Turnover settings by home**, and set **Email the property owner** to Yes. An agent sets `ownerBookingMail` in `home.settings`.\n- The email gives the home, the check-in and check-out dates and times, and a link to the owner sign-in page. It never names the guest.\n- Only changes made after you turn it on are sent. Blocks, holds, the owner’s own stays, stays that have ended and records you moved in send nothing. Nothing is sent while the owner agreement keeps the calendar private.\n- It goes to the owner address saved on the property. Co-owners are not emailed, and an owner cannot confirm in Cabin that they will be there. Hosted email needs a mail provider.\n\nThere are no migrations.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and keep the v0.1.8 source and settings. Merge v0.1.9 and follow the update steps in AGENTS.md. Keep rer 0.2.193, the original owner address and the existing pairing settings. After updating the Worker, run app.verify_owner. An installation without an active owner still needs its normal owner setup. To roll back, restore the v0.1.8 source and settings. No schema changes are required.",
-  "previousVersion": "0.1.8"
+  "agentUpdateInstructions": "Back up the installation and keep the v0.1.9 source and settings. Merge v0.1.10 and follow the update steps in AGENTS.md. Keep rer 0.2.193. No schema changes are required. Owner booking emails stay off for every home; turn one on only when the manager asks for it.\n\nTo return to v0.1.9, use its source on the same stores. No data change is needed. v0.1.9 sends no new owner emails. It keeps each home's choice without using it, so homes set to Yes start emailing again after a later upgrade. Let owner emails that are still waiting go out first, because v0.1.9 would add a staff link to them.",
+  "previousVersion": "0.1.9"
 }
