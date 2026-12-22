@@ -41,5 +41,7 @@ export interface DirectStay {
  previousDeposit?:NonNullable<DirectStay['deposit']>;
  paymentMessageId?:string; confirmationMessageId?:string;
  deposit?:{id:string; status:string; amountCents:number; capturedCents?:number; claimCents?:number; expiresAt:string|null; reason?:string; evidence?:string; approvedBy?:string; approvedAt?:string; action?:'capture'|'release'; requestedAt?:string; reviewRequired?:boolean; actionAttempt?:string};
+ /** An open damage claim keeps the hold past its release time; the watch remembers what the owner was told. */
+ depositKeep?:{at:string;by:string;reason:string}; depositWatch?:{depositId:string;stage:'kept'|'ending'|'ended';taskId:string};
  releaseHours:number; checkedOutAt?:string; error?:string; taxFilings?:{jurisdiction:string; reference:string; actorId:string; at:string}[];
 }

@@ -9,6 +9,7 @@ import { verificationPolicyFields,verificationQueue } from '../verification/ui'
 import { agreementPanel } from '../agreements/ui'
 import { settlementPanel } from '../direct/settlement-ui'
 import { dateLabel,timeLabel,identityLabel,depositLabel,activeDeposit,arrival,weekdayList,weekdayNames } from '../direct/presentation'
+import { holdKept } from '../direct/deposit-watch'
 import { homeSettings as homeSettingsOf } from '../homes'
 import { h, heading, panel, form, field, area, hidden, empty, badge, manager, money, propertyName } from './shared'
 
@@ -98,7 +99,14 @@ function quote(stay: any) {
   ].join('')}</ul>${q.pricing?priceDetails(q.pricing):''}</details>`
 }
 
-function depositActions(stay: any, managed: boolean) {
+/** A hold the clock leaves alone says so, with the date the card processor ends it. */
+function keptDeposit(stay: any, booking: any) {
+  const why = holdKept(booking, stay)
+  if (why) return `<p class="notice">Not released by the clock because ${h(why)}${stay.depositKeep ? `: ${h(stay.depositKeep.reason)}` : ''}. ${stay.deposit.expiresAt ? `The card processor ends this hold on ${h(timeLabel(stay.deposit.expiresAt,stay.timeZone))}.` : 'The card processor did not report when this hold ends.'}</p>`
+  return `<details><summary>Keep the hold for a damage claim</summary><p class="muted">It is then not released by the clock. You are told before the card processor’s own hold runs out.</p>${form('direct.deposit.keep', 'direct', hidden('id', stay.id) + area('reason', 'What the claim is about', ''), 'Keep the hold')}</details>`
+}
+
+function depositActions(stay: any, managed: boolean, booking: any) {
   const deposit = stay.deposit
   if (!deposit) return `<p>Damage deposit: ${h(depositLabel(stay))}.</p><p class="muted">Cabin requests the first hold within 48 hours of arrival. Future bookings have no held damage funds yet.</p>`
   const authorization = `<p>Damage deposit: ${badge(depositLabel(stay))} · ${h(money(deposit.amountCents))}${deposit.expiresAt ? ` · authorization expires ${h(timeLabel(deposit.expiresAt,stay.timeZone))}` : ''}${deposit.claimCents && !deposit.capturedCents ? ` · claim requested ${h(money(deposit.claimCents))}` : ''}${deposit.capturedCents ? ` · captured ${h(money(deposit.capturedCents))}` : ''}${deposit.reason ? ` · ${h(deposit.reason)}` : ''}${deposit.evidence ? ` · Evidence: ${h(deposit.evidence)}` : ''}</p>`
@@ -108,7 +116,7 @@ function depositActions(stay: any, managed: boolean) {
   const release = stay.phase==='cancelled' || Date.now() >= Date.parse(stay.checkedOutAt ?? stay.departureAt ?? stay.end + 'T23:59:59.999Z')
     ? form('direct.deposit.release', 'direct', hidden('id', stay.id), 'Release deposit')
     : '<p class="muted">Manual release is available after checkout. Stripe may expire an authorization earlier; review its expiry above.</p>'
-  return authorization + release
+  return authorization + keptDeposit(stay, booking) + release
     + `<details><summary>Capture damage from this deposit</summary><p>Capture only the documented damage amount, up to the authorized deposit. This charges the guest.</p>${form('direct.deposit.capture', 'direct', hidden('id', stay.id) + dollars('amountCents', 'Amount to capture', deposit.reviewRequired?deposit.claimCents:'', 1, `max="${(deposit.amountCents/100).toFixed(2)}"`) + area('reason', 'Damage reason',deposit.reviewRequired?deposit.reason:'') + field('evidence', 'Damage evidence reference','text',deposit.reviewRequired?deposit.evidence:''), 'Approve and capture damage')}</details>`
 }
 
@@ -130,7 +138,7 @@ function stayRecord(state: any, stay: any, showPaymentsLink = true) {
   const signature = stay.signature
   const booking = showPaymentsLink && state.bookings.find((b: any) => b.id === stay.bookingId)
   const payments = booking && chargebackLink(state.actor, booking)
-  return `<article class="record"><div class="record-title"><h3>${h(stay.guestName)} · ${h(propertyName(state, stay.propertyId))}</h3>${badge(stay.phase)}</div><p>${h(dateLabel(stay.start))} → ${h(dateLabel(stay.end))} (checkout) · ${h(stay.email)}</p><p class="muted">Created ${h(timeLabel(stay.createdAt,stay.timeZone))}</p>${pending || stay.error ? `<p><strong>Manager review</strong> · ${stay.phase === 'held' ? 'Nights held; payment and confirmation are pending.' : stay.phase === 'paid' ? 'Payment recorded; confirmation checks are pending.' : 'Review the recorded issue below.'}</p>` : ''}${stay.error ? `<p class="link-error" role="alert">${h(stay.error)}</p>` : ''}${quote(stay)}${mailStatus(state,stay)}<p>Payment: ${stay.paymentId ? (stay.demoPayment?'Simulated payment confirmed':stay.paymentMode==='live'?'Paid':'Paid in test mode') : 'no payment recorded'}.</p><p>Identity check: ${stay.requireIdentity?badge(identityLabel(stay.identity?.status)):'Not required'}.</p>${signature ? `<p>Agreement signed by ${h(signature.name)} at ${h(timeLabel(signature.at,stay.timeZone))}. <a href="/api/cabin/direct/stays/${encodeURIComponent(stay.id)}/agreement">View signed agreement</a></p><details><summary>Signed agreement text</summary><pre>${h(signature.text)}</pre></details>` : '<p>Agreement: no signature recorded.</p>'}${!state.managed ? form('direct.refresh', 'direct', hidden('id', stay.id), 'Refresh payment and identity status', 'class="quiet"') : ''}${stay.checkedOutAt?`<p>Checked out ${h(timeLabel(stay.checkedOutAt,stay.timeZone))}</p>`:stay.phase==='confirmed'?checkoutAction(state,stay):''}${depositActions(stay, state.managed)}${settlementPanel(stay,state)}${taxForms(stay)}${payments ? '<p>' + payments + '</p>' : ''}</article>`
+  return `<article class="record"><div class="record-title"><h3>${h(stay.guestName)} · ${h(propertyName(state, stay.propertyId))}</h3>${badge(stay.phase)}</div><p>${h(dateLabel(stay.start))} → ${h(dateLabel(stay.end))} (checkout) · ${h(stay.email)}</p><p class="muted">Created ${h(timeLabel(stay.createdAt,stay.timeZone))}</p>${pending || stay.error ? `<p><strong>Manager review</strong> · ${stay.phase === 'held' ? 'Nights held; payment and confirmation are pending.' : stay.phase === 'paid' ? 'Payment recorded; confirmation checks are pending.' : 'Review the recorded issue below.'}</p>` : ''}${stay.error ? `<p class="link-error" role="alert">${h(stay.error)}</p>` : ''}${quote(stay)}${mailStatus(state,stay)}<p>Payment: ${stay.paymentId ? (stay.demoPayment?'Simulated payment confirmed':stay.paymentMode==='live'?'Paid':'Paid in test mode') : 'no payment recorded'}.</p><p>Identity check: ${stay.requireIdentity?badge(identityLabel(stay.identity?.status)):'Not required'}.</p>${signature ? `<p>Agreement signed by ${h(signature.name)} at ${h(timeLabel(signature.at,stay.timeZone))}. <a href="/api/cabin/direct/stays/${encodeURIComponent(stay.id)}/agreement">View signed agreement</a></p><details><summary>Signed agreement text</summary><pre>${h(signature.text)}</pre></details>` : '<p>Agreement: no signature recorded.</p>'}${!state.managed ? form('direct.refresh', 'direct', hidden('id', stay.id), 'Refresh payment and identity status', 'class="quiet"') : ''}${stay.checkedOutAt?`<p>Checked out ${h(timeLabel(stay.checkedOutAt,stay.timeZone))}</p>`:stay.phase==='confirmed'?checkoutAction(state,stay):''}${depositActions(stay, state.managed, state.bookings.find((b: any) => b.id === stay.bookingId))}${settlementPanel(stay,state)}${taxForms(stay)}${payments ? '<p>' + payments + '</p>' : ''}</article>`
 }
 
 export function direct(state: any,result?:any,reservation?:string|null,chargebacks:ChargebackCase[]=[],failed?:ChargebackForm) {

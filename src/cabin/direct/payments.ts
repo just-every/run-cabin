@@ -8,6 +8,7 @@ import { stay,dueStays,saveStay,DIRECT_SYSTEM } from './store'
 import { readCheckout,releaseDeposit,captureDeposit,readIdentity,createIdentity,readPayment } from './stripe'
 import { reconcileDeposit,paymentEnv,departure } from './deposit'
 import { activeDeposit } from './presentation'
+import { closeWatch,watchDeposit } from './deposit-watch'
 import { queueConfirmation } from './confirmation'
 import { deliverGuestMessages } from '../inbox/deliver'
 import type { DirectStay } from './types'
@@ -123,7 +124,7 @@ export async function settleDeposit(env:Bindings,actor:Actor,id:string,action:'r
  try{
   const p=action==='release'?await releaseDeposit(paymentEnv(env,s),s.deposit!.id,s.deposit!.actionAttempt):await captureDeposit(paymentEnv(env,s),s.deposit!.id,amount,s.deposit!.actionAttempt)
   need(p.id===s.deposit!.id&&(['succeeded','canceled'].includes(p.status)),'Stripe settlement is still pending. Reconcile before another action.',409)
-  await mutate(env.DB,actor,`direct.deposit.${action}.completed`,async c=>{const row=await stay(c.db,id);row.deposit!.status=p.status;if(Number.isSafeInteger(p.amount_received))row.deposit!.capturedCents=p.amount_received;await depositLedger(c,row);depositReceipt(c,row);delete row.error;saveStay(c,row)})
+  await mutate(env.DB,actor,`direct.deposit.${action}.completed`,async c=>{const row=await stay(c.db,id);row.deposit!.status=p.status;if(Number.isSafeInteger(p.amount_received))row.deposit!.capturedCents=p.amount_received;await depositLedger(c,row);depositReceipt(c,row);delete row.error;delete row.depositKeep;closeWatch(c,row);saveStay(c,row)})
   await deliverGuestMessages(env);return stay(env.DB,id)
  }catch(error){await update(env,id,'direct.deposit.error',row=>{row.error=(error as Error).message+' Refresh the payment status before submitting another action.'},actor);throw error}
 }
@@ -133,8 +134,9 @@ export async function directDue(env:Bindings) {
  await collectionDueJobs(env)
  for(const row of await dueStays(env.DB))try{
   let s=row;s=await refresh(env,s.id)
+  const kept=!!s.deposit&&await watchDeposit(env,s)
   if(s.phase!=='cancelled'&&s.deposit?.status==='canceled'&&!s.checkedOutAt&&Date.now()<departure(s))await update(env,s.id,'direct.deposit.expired-alert',r=>{r.error='The damage authorization closed before checkout. No damage funds are secured. Ask the guest to renew it from their booking page.'})
-  else if(s.deposit?.status==='requires_capture'&&(s.phase==='cancelled'||Date.now()>=departure(s)+s.releaseHours*3_600_000)&&!s.deposit.reason&&!s.deposit.action&&!s.deposit.reviewRequired)await settleDeposit(env,DIRECT_SYSTEM,s.id,'release')
+  else if(!kept&&s.deposit?.status==='requires_capture'&&(s.phase==='cancelled'||Date.now()>=departure(s)+s.releaseHours*3_600_000)&&!s.deposit.reason&&!s.deposit.action&&!s.deposit.reviewRequired)await settleDeposit(env,DIRECT_SYSTEM,s.id,'release')
   else if(s.deposit?.status==='requires_capture'&&!s.deposit.expiresAt)await update(env,s.id,'direct.deposit.expiry-alert',r=>{r.error='Stripe did not report this authorization’s expiry. Review the hold in Stripe before arrival.'})
   else if(s.deposit?.status==='requires_capture'&&s.deposit.expiresAt&&Date.parse(s.deposit.expiresAt)<departure(s)+s.releaseHours*3_600_000)await update(env,s.id,'direct.deposit.expiry-alert',r=>{r.error='Damage authorization expires before the configured release window. Ask the guest to renew the hold from their booking page; expired authorizations secure no funds.'})
  }catch(error){await update(env,row.id,'direct.provider.error',s=>{s.error=(error as Error).message})}
