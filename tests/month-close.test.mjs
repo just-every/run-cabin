@@ -81,7 +81,13 @@ test('FIN-004: ledger close refuses missing evidence, freezes all four providers
   const d=await h.cmd('calendar.prepare',{propertyId:p.id,channel,calendar:calendar(uid,n)});await h.cmd('calendar.approve',{id:d.id,revision:d.revision})
  }
  const direct=await h.cmd('reservation.create',{propertyId:p.id,method:'manual',channel:'direct',sourceId:'DIRECT123',guestName:'Megan Ortiz',guestEmail:'megan@stay.example',start:'2026-09-15',end:'2026-09-18',rentCents:10000,policyName:'Refundable',retainedBps:0,noShowBps:0})
- await h.cmd('statement.close.prepare',{propertyId:p.id,month:'2026-09'},h.owner,409)
+ const why=async(name,input)=>(await h.send('/api/cabin/command',{name,input},h.owner)),blocked=await why('statement.close.prepare',{propertyId:p.id,month:'2026-09'});assert.equal(blocked.status,409)
+ assert.match(blocked.text,/Megan Ortiz, 2026-09-15 to 2026-09-18 \(direct DIRECT123\)/);assert.match((await why('statement.prepare',{propertyId:p.id,month:'2026-09'})).text,/No payout is on record for .*Megan Ortiz/)
+ // One unpaid booking holds up its own home only.
+ const paidHome=await h.cmd('property.save',{name:'Birch House',ownerName:'Noor Hale',ownerEmail:'noor@stay.example',commissionBps:1000});await h.cmd('ledger.configure',{propertyId:paidHome.id,legalEntity:'Birch trust'})
+ const paidStay=await h.cmd('reservation.create',{propertyId:paidHome.id,method:'manual',channel:'direct',sourceId:'BIRCH1',guestName:'Ivo Lane',start:'2026-09-02',end:'2026-09-04',rentCents:10000,policyName:'Refundable',retainedBps:0,noShowBps:0})
+ for(const [operation,amountCents] of [['payment',10000],['earn',10000]])await h.cmd('ledger.post',{propertyId:paidHome.id,bookingId:paidStay.id,operation,amountCents,effectiveDate:'2026-09-04',sourceId:operation+'-birch',sourceRevision:'1'})
+ assert.equal((await h.cmd('statement.close.prepare',{propertyId:paidHome.id,month:'2026-09'})).netCents,10000)
  const air='Date,Type,Confirmation code,Currency,Gross earnings,Host service fee,Amount,Payout ID,Transaction ID\n2026-09-20,Reservation,AIRBNB123,USD,100.00,5.00,95.00,AIR-SEPT,AIR-TX1\n'
  await h.cmd('payout.import',{propertyId:p.id,source:'airbnb',csv:air})
  await h.cmd('payout.import',{propertyId:p.id,source:'vrbo',csv:'Date,Type,Reservation ID,Currency,Gross booking amount,Commission,Net amount,Payout ID\n2026-09-20,Reservation,VRBO12345,USD,100.00,5.00,95.00,VR-SEPT\n'})

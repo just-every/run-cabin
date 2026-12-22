@@ -6,6 +6,7 @@ import { payoutStays } from './import'
 import { ownPayments } from './own-payments'
 import { closeQuestions } from './guest-refunds'
 import { splitCents } from './allocation-calculation'
+import { bookingLine,listed,payoutLine,unpaidStays } from './blockers'
 import type { MonthClose } from './close-types'
 const net=(j:MonthClose['journals'][number],account:string)=>j.lines.filter(l=>l.account===account).reduce((n,l)=>n+l.creditCents-l.debitCents,0)
 export const nextMonth=(month:string)=>{const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+1);return date.toISOString().slice(0,7)}
@@ -21,11 +22,12 @@ export async function closeSnapshot(c:Context,propertyId:string,month:string,ema
  // A line without a home holds up only the homes whose stays it could belong to.
  const own=await ownPayments(c.db),mine=(p:typeof c.data.payouts[number])=>p.propertyId?p.propertyId===propertyId:payoutStays(p,c.data.bookings,own).stays.some(b=>b.propertyId===propertyId)
  const payouts=c.data.payouts.filter(p=>p.date>=from&&p.date<until&&mine(p)),unmatched=payouts.filter(p=>!(p.propertyId===propertyId&&p.match==='matched'&&p.bookingId))
- need(!unmatched.length,`Resolve every unmatched or unassigned payout before closing this month: ${unmatched.map(p=>`${p.source} ${p.reference} (${p.date}, USD ${(p.netCents/100).toFixed(2)})`).join('; ')}.`,409)
+ need(!unmatched.length,`Resolve every unmatched or unassigned payout before closing this month: ${listed(unmatched,payoutLine)}.`,409)
  const ledger=await contextJournals(c)
- for(const p of payouts)need(ledger.some(j=>j.sourceKey==='payout:'+p.id),'A received payout has no trust posting. Configure the ledger and reconcile it before closing.',409)
- const missing=c.data.bookings.filter(b=>b.propertyId===propertyId&&b.status==='confirmed'&&b.kind!=='block'&&b.channel!=='ical'&&b.end.slice(0,10)>=from&&b.end.slice(0,10)<until&&!c.data.payouts.some(p=>p.bookingId===b.id&&p.match==='matched')&&!ledger.some(j=>j.bookingId===b.id&&j.lines.some(l=>l.account==='cash'&&l.debitCents>0)))
- need(!missing.length,`Missing settlement evidence for ${missing.map(b=>b.uid).join(', ')}. Import the actual provider record or reconcile a documented manual receipt.`,409)
+ const unposted=payouts.filter(p=>!ledger.some(j=>j.sourceKey==='payout:'+p.id))
+ need(!unposted.length,`A received payout has no trust posting: ${listed(unposted,payoutLine)}. Configure the ledger and reconcile it before closing.`,409)
+ const missing=unpaidStays(c.data.bookings,propertyId,month,b=>c.data.payouts.some(p=>p.bookingId===b.id&&p.match==='matched')||ledger.some(j=>j.bookingId===b.id&&j.lines.some(l=>l.account==='cash'&&l.debitCents>0)))
+ need(!missing.length,`Missing settlement evidence for ${listed(missing,bookingLine)}. Import the payout that paid it, record the money received another way, or cancel the booking if it did not happen. Other homes can still be closed.`,409)
  const receipts=payouts.flatMap(p=>{
   const b=c.data.bookings.find(b=>b.id===p.bookingId)!;need(b,'A payout’s reservation is missing.',409)
   const terms=allocationTerms(c.data,b),owners=terms.allocation?.owners??[{name:terms.ownerName,email:terms.ownerEmail,bps:10000}],index=owners.findIndex(o=>o.email.toLowerCase()===email)
