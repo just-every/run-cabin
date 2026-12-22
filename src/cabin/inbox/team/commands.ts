@@ -4,6 +4,7 @@ import { threads } from '../threads'
 import { replyTarget } from '../target'
 import { facts, fill } from '../render'
 import { teamSettings, activeManager } from './settings'
+import { withoutCode } from '../settings'
 import { ensureCase, liveClaim, openTasks, reservationLabel, notifyMember } from './cases'
 const MINUTE = 60_000
 const who = (c: Context) => c.data.members.find(m => m.id === c.actor.memberId)?.name ?? c.actor.email
@@ -60,7 +61,7 @@ export async function teamCommand(env: Bindings, c: Context, name: string, p: Re
  if (name === 'thread.template') {
   const tpl = team.templates.find(r => r.id === p.templateId); need(tpl, 'Template not found', 404)
   const { b, last, r } = await replyTarget(env, c, t), f = b ? facts(c.data, env.AUTH_ORIGIN, b) : null
-  const body = f ? fill(tpl.text, f) : tpl.text.replace(/\{guest\}/g, t.name.split(/\s+/)[0] || 'there').replace(/\{(home|checkin|checkout|address|code|stay_link|action_link)\}/g, '[add details]')
+  const body = f ? fill(f.code ? tpl.text : withoutCode(tpl.text), f) : tpl.text.replace(/\{guest\}/g, t.name.split(/\s+/)[0] || 'there').replace(/\{(home|checkin|checkout|address|code|stay_link|action_link)\}/g, '[add details]')
   const draft: GuestMessage = { id: newId(), revision: newId(), propertyId: b?.propertyId ?? null, bookingId: b?.id ?? last?.bookingId ?? null, email: r.email, phone: r.phone, ref: last?.ref ?? null, channel: r.channel, direction: 'out', source: 'template', status: 'draft', subject: last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : 'About your stay', text: body, detail: `Template “${tpl.title}”. Edit it, then send.`, replyTo: last?.id ?? null, headerId: null, sentBy: null, approvalId: null, scheduledId: null, providerId: null, grounds: [], createdAt: c.now, sentAt: null }
   c.data.messages.push(draft); return draft
  }

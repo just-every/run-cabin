@@ -1,5 +1,5 @@
 import type { Booking, Context, Data, ScheduleRule } from '../model'
-import { homeSettings } from '../homes'
+import { homeSettings, usesDoorCode } from '../homes'
 import { homeReadiness } from '../readiness'
 import { accessBlocked, agreementOf, currentDocument } from '../agreements/records'
 import { lockFailure } from '../locks/backup'
@@ -8,6 +8,7 @@ import { paymentBalance } from '../reservations/finance'
 import { consent } from '../guests/resolve'
 import { instant, wall, between } from '../clock'
 import { lifecycleHome } from './lifecycle-settings'
+import { withoutCode } from './settings'
 import { facts, fill } from './render'
 import { stays } from '../direct/store'
 /** Quiet hours alter the eligible due instant; the original schedule stays visible. */
@@ -39,7 +40,7 @@ export function releaseReady(data: Data, b: Booking) {
 }
 /** All template placeholders use current facts. Access capabilities are absent until every release condition passes. */
 export async function lifecycleContent(c: Pick<Context, 'db' | 'data'>, b: Booking, rule: ScheduleRule, origin: string | null) {
- const set = lifecycleHome(c.data, b.propertyId).schedule[rule], balance = await paymentBalance(c, b)
+ const saved = lifecycleHome(c.data, b.propertyId).schedule[rule], set = usesDoorCode(homeSettings(c, b.propertyId)) ? saved : { ...saved, template: withoutCode(saved.template, rule) }, balance = await paymentBalance(c, b)
  const direct = (await stays(c.db)).find(s => s.bookingId === b.id)
  const f = { ...facts(c.data, origin, {...b,guestName:b.guestName??direct?.guestName}), action_link: 'Reply to your host to resolve the outstanding payment.' }
  const ready = releaseReady(c.data, b) && (balance.balanceCents === null || balance.balanceCents <= 0) && (!direct || !!direct.paymentId)

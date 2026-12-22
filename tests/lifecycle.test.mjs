@@ -50,6 +50,24 @@ test('MESSAGE-003: per-home event templates, required-task reminders, secret rel
   assert.equal((await h.send('/api/cabin/command',{name:'inbox.lifecycle',input:{propertyId:p.id}},cleaner.cookie)).status,403)
  }finally{await h.close()}
 })
+test('MESSAGE-003: a listing without a door code tells its guest about neither a code nor a lock',async()=>{
+ const h=await harness()
+ try{
+  const p=await home(h,'Tile saw'),s=(await state(h)).homeSettings.find(row=>row.propertyId===p.id)
+  await h.cmd('home.settings',{...s,revision:s.revision,doorCode:false})
+  await configure(h,p,['checkin','checkout','review'],{checkoutHours:72})
+  await h.cmd('reservation.request',{propertyId:p.id,channel:'direct',guestName:'Megan Ortiz',guestEmail:'megan@stay.example',start:day(1),end:day(2)})
+  const sent=(await mail(h,'megan@stay.example')).filter(m=>/^Check/.test(m.subject))
+  assert.equal(sent.length,2)
+  for(const m of sent)assert.doesNotMatch(m.text.split('Lifecycle message')[0],/code|lock/i)
+  assert.match(sent.find(m=>m.subject.startsWith('Check-in')).text,/240 Lake Road/)
+  // A host's own wording stays, without the line that states a code.
+  await configure(h,p,['checkin'],{checkinHours:96,checkinTemplate:'Hi {guest}. Collect it from Sam.\nCode: {code}\nBring your receipt.'})
+  await h.cmd('reservation.request',{propertyId:p.id,channel:'direct',guestName:'Rowan Price',guestEmail:'rowan@stay.example',start:day(2),end:day(3)})
+  const own=(await mail(h,'rowan@stay.example')).find(m=>m.subject.startsWith('Check-in'))
+  assert.match(own.text,/^Hi Rowan\. Collect it from Sam\.\nBring your receipt\./)
+ }finally{await h.close()}
+})
 test('MESSAGE-003: local quiet hours, restart-due submission, late visibility, cancellation and explicit channel failures',async()=>{
  const day = n => homeDay(n, 'America/Phoenix')
  const h=await harness()

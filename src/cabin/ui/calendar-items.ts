@@ -1,6 +1,6 @@
 import { h, money, memberName } from './shared'
 import { channelName, nights, span, CHANNELS } from '../inventory'
-import { homeSettings } from '../homes'
+import { homeSettings, usesDoorCode } from '../homes'
 import { time12 } from '../clock'
 import { guestKey, threadId } from '../inbox/threads'
 import { GLYPHS, icon } from './icons'
@@ -42,7 +42,7 @@ export function stayBar(s: any, v: View, b: any, clash: Set<string>, arrivalsUnt
   const settings = homeSettings(s, b.propertyId)
   const states = [payment.short, ...(!block ? [readinessLabel(readiness)] : [])].filter(Boolean)
   const parts = [...rest, ...states, plural(count, 'night'), ...(fromFeed || (!block && !named) ? [channel] : []), ...(b.arrivalTime ? [`arrives ${time12(b.arrivalTime)}`] : [])]
-  const code = !block && n.first >= v.today ? s.codes?.find((c: any) => c.bookingId === b.id && c.holder === 'guest' && c.status === 'issued') : null
+  const code = !block && n.first >= v.today && usesDoorCode(homeSettings(s, b.propertyId)) ? s.codes?.find((c: any) => c.bookingId === b.id && c.holder === 'guest' && c.status === 'issued') : null
   const others = CHANNELS.filter(ch => ch !== b.channel).map(channelName)
   const title = `${channel} · ${block ? 'blocked' : stayLabel(b)} · ${span(b)}${clash.has(b.id) ? ' · overlaps another stay' : ''} · ${kindLabel}${states.length ? ' · ' + states.join(' · ') : ''} · ${availability(s, b.propertyId).label} · closed on ${others.slice(0, -1).join(', ')} and ${others.at(-1)}`
   const kind = block ? (b.channel === 'direct' ? 'block' : `block ch-${slug(b.channel)}`) : `ch-${slug(b.channel)}`

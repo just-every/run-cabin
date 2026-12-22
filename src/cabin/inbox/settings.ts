@@ -16,6 +16,16 @@ export const DEFAULT_SCHEDULE: Record<ScheduleRule, ScheduleSetting> = {
  checkout: { enabled: true, hours: 14, subject: 'Checkout tomorrow at {home}', template: 'Hi {guest},\n\nA reminder that check-out from {home} is {checkout}. Please lock the door behind you; the code stops working then.\n\nThank you for staying with us.' },
  review: { enabled: true, hours: 4, subject: 'Thank you for staying at {home}', template: 'Hi {guest},\n\nThank you for staying at {home}. If you enjoyed it, a review on the site you booked through would mean a lot to us.\n\nIf anything could have been better, reply to this email and tell us.' },
 }
+/** The unedited messages for a listing that has no door code: a tool, a boat, a home with a host at the door. */
+const WITHOUT_CODE: Partial<Record<ScheduleRule, string>> = {
+ checkin: 'Hi {guest},\n\nWelcome to {home}. Check-in is {checkin}.\n\nAddress: {address}\n\nYour stay page has the details: {stay_link}\n\nReply to this email with any questions.',
+ checkout: 'Hi {guest},\n\nA reminder that check-out from {home} is {checkout}.\n\nThank you for staying with us.',
+}
+/** The host's own wording is kept, less any line that states the code. */
+export function withoutCode(template: string, rule?: ScheduleRule) {
+ const plain = rule && template === DEFAULT_SCHEDULE[rule].template ? WITHOUT_CODE[rule] : undefined
+ return plain ?? template.split('\n').filter(line => !line.includes('{code}')).join('\n')
+}
 export const PLACEHOLDERS = ['{guest}', '{home}', '{checkin}', '{checkout}', '{address}', '{code}', '{stay_link}', '{action_link}']
 const rawSettings = (from: { data: { inbox: InboxSettings[] } } | { inbox: InboxSettings[] }): InboxSettings => ('data' in from ? from.data : from).inbox.find(r => r.id === 'inbox') ?? { id: 'inbox', revision: '', address: null, schedule: DEFAULT_SCHEDULE, ai: null, channelIds: {} }
 export function inboxSettings(from: Parameters<typeof rawSettings>[0]): InboxSettings { const row = rawSettings(from); return { ...row, schedule: { ...DEFAULT_SCHEDULE, ...row.schedule } } }
