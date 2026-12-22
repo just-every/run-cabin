@@ -21,7 +21,7 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     const mail = async to => (await h.db.prepare('SELECT message FROM rer_mail_development_outbox ORDER BY sequence').all()).results.map(r => JSON.parse(r.message)).filter(m => m.to.includes(to))
     const home = await h.cmd('property.save', { name: 'Fernwood Cabin', ownerName: 'Morgan Lee', ownerEmail: 'morgan@stay.example', commissionBps: 2000 })
     const taylor = await h.person('Taylor'), casey = await h.person('Casey'), dale = await h.person('Dale')
-    const settings = await h.cmd('home.settings', { propertyId: home.id, address: ADDRESS, timeZone: 'America/New_York', checkInTime: '16:00', checkOutTime: '10:00', cleanerId: taylor.id, maintenanceId: dale.id, checklist: ['Beds made', 'Kitchen clean'], photosRequired: 1, lockDeviceId: 'device-fixture-1' })
+    const settings = await h.cmd('home.settings', { propertyId: home.id, address: ADDRESS, timeZone: 'America/New_York', checkInTime: '16:00', checkOutTime: '10:00', cleanerId: taylor.id, maintenanceId: dale.id, checklist: ['Beds made', 'Kitchen clean'], photosRequired: 1, lockDeviceId: 'device-fixture-1', ownerBookingMail: true })
     assert.equal(settings.cleanerId, taylor.id)
 
     // A direct booking and an Airbnb stay right after it.
@@ -39,6 +39,12 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     assert.match(guestCode(kai).code, /^\d{4}$/)
     const taylorCode = s.codes.find(r => r.turnoverId === first.id && r.memberId === taylor.id && r.status === 'issued')
     assert.deepEqual([taylorCode.validFrom, taylorCode.validUntil], [first.windowStart, first.windowEnd])
+
+    // The property's owner is told of each booking: its dates, never the guest.
+    const told = await mail('morgan@stay.example')
+    assert.equal(told.length, 2)
+    assert.match(told[0].subject, /^Fernwood Cabin · Booked: from .+, 4 pm to .+, 10 am/)
+    assert.ok(told.every(m => !/Ana|Kai|Guest/.test(m.subject + m.text) && m.text.includes(`${h.origin}/owners`)))
 
     // Taylor is emailed the window, address and code; every code went to the lock.
     let sent = await mail('taylor@stay.example')
@@ -67,6 +73,7 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     assert.equal(first.windowEnd, `${day(7)}T16:00`)
     assert.equal(s.codes.find(r => r.id === caseyCode.id).validUntil, caseyCode.validUntil) // Moving the next arrival never grants days of cleaner access.
     assert.equal(guestCode(kai).validFrom, `${day(7)}T16:00`)
+    assert.match((await mail('morgan@stay.example')).at(-1).text, /Moved: from .+\. It was from /)
     assert.ok((await mail('casey@stay.example')).length >= 2)
     assert.equal(s.turnovers.filter(t => t.bookingId === kai.id && t.status !== 'cancelled').length, 1)
 
@@ -125,8 +132,13 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     s = await h.accessState()
     assert.equal(s.turnovers.find(t => t.id === later.id).status, 'cancelled')
     assert.equal(guestCode(kai).status, 'revoked')
+    assert.match((await mail('morgan@stay.example')).at(-1).text, /Cancelled: from [\s\S]*Booked: from /)
     assert.ok(!(await h.send(`/stay/${guestCode(kai).link}`, undefined, '')).text.includes(`>${guestCode(kai).code}<`))
     assert.ok(s.notices.some(n => n.kind === 'cancelled' && n.recordId === later.id && n.memberId === taylor.id && n.status === 'sent'))
+
+    // An owner agreement that keeps the calendar private stops the owner's emails.
+    await h.cmd('owner.policy', { propertyId: home.id, revision: '', calendarVisibility: 'hidden', expenseLimitCents: 0, maxStayNights: 0, noticeDays: 0, agreement: 'Private calendar' })
+    const ownerMail = (await mail('morgan@stay.example')).length
 
     // A newly booked arrival shortens a completed job's gap without losing valid
     // evidence. Moving the preceding stay then requires a fresh cleaning.
@@ -134,6 +146,7 @@ test('every stay creates its turnover and door codes, the cleaner is emailed and
     s = await h.accessState(); first = s.turnovers.find(t => t.id === first.id)
     assert.equal(first.status, 'completed')
     assert.equal(first.nextBookingId, inserted.bookingId)
+    assert.equal((await mail('morgan@stay.example')).length, ownerMail)
     assert.equal(first.windowEnd, `${day(2)}T16:00`)
     await attestArrival(h,inserted.bookingId)
     assert.match((await h.send(`/app/readiness?from=${day(2)}`, undefined, h.owner)).text, /class="home-ready ready"/)

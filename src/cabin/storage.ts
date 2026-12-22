@@ -21,6 +21,7 @@ import { changes } from './audit/write'
 import { retainGuestErasure } from './audit/privacy'
 import { syncLedger } from './ledger/automatic'
 import { dispatch } from './dispatch'
+import { ownerBookingMail } from './owners/booking-mail'
 import { synchronizeMessages } from './inbox/schedule'
 import { syncTeam } from './inbox/team/cases'
 /** The scheduled iCal sync acts as Cabin itself; principal() never issues this role. */
@@ -68,7 +69,7 @@ export function transaction(c: Context, name: string, audit = true): Query[] {
 }
 /** Every commit first brings turnovers, door codes, notices and scheduled guest messages in line with the stays (dispatch.ts, inbox/schedule.ts). */
 export async function commit(c: Context, name: string, audit = true) {
- mutationScope(c,name);expireQuotes(c); await synchronizePromotions(c,name); captureManagement(c); retainGuestErasure(c); syncGuests(c); await synchronizeAgreements(c); await synchronizeVerification(c); await recordReservations(c,name); moveHostReviews(c); await syncCollections(c,name); await syncReservationFinance(c); dispatch(c); await syncPortal(c); await synchronizeMessages(c); retainGuestErasure(c); syncTeam(c); await finishRecoveries(c); synchronizeIssues(c); await syncLedger(c); await allocateBlockCleaning(c); await queueChannelClosures(c,name); retireBackupEntries(c)
+ mutationScope(c,name);expireQuotes(c); await synchronizePromotions(c,name); captureManagement(c); retainGuestErasure(c); syncGuests(c); await synchronizeAgreements(c); await synchronizeVerification(c); await recordReservations(c,name); moveHostReviews(c); await syncCollections(c,name); await syncReservationFinance(c); dispatch(c); await ownerBookingMail(c); await syncPortal(c); await synchronizeMessages(c); retainGuestErasure(c); syncTeam(c); await finishRecoveries(c); synchronizeIssues(c); await syncLedger(c); await allocateBlockCleaning(c); await queueChannelClosures(c,name); retireBackupEntries(c)
  for(const message of c.data.messages)if(message.sentBy===c.actor.id&&!c.before.messages.some(m=>m.id===message.id&&m.revision===message.revision)){message.authority??=structuredClone(c.actor);message.authorityAction??=name}
  if(c.actor.role!=='system')for(const delivery of c.data.deliveries)if(!c.before.deliveries.some(d=>d.id===delivery.id)){delivery.authority=structuredClone(c.actor);delivery.authorityAction=name}
  try { await c.db.batch(transaction(c, name, audit).map(q => c.db.prepare(q.sql).bind(...q.params))) }

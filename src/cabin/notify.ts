@@ -36,7 +36,7 @@ export async function deliverNotices(env: Bindings) {
   if (!sender || !env.MAIL_FROM) { status = 'unavailable'; detail = 'No mail provider is set up for this install, so this email was not sent. The job is in Cabin.' }
   else {
    try {
-    const text = `${claimed.text}\n\nOpen your jobs: ${new URL(claimed.kind === 'payment' ? '/app/direct' : claimed.kind === 'issue' ? '/app/recovery#issue-'+claimed.recordId : claimed.kind === 'inbox' ? '/app/inbox' : claimed.kind === 'task' ? '/app/maintenance' : '/app/turnovers', env.AUTH_ORIGIN).href}\n`
+    const text = `${claimed.text}\n\n${claimed.kind === 'owner' ? 'Sign in with this email address to see your calendar' : 'Open your jobs'}: ${new URL(claimed.kind === 'owner' ? '/owners' : claimed.kind === 'payment' ? '/app/direct' : claimed.kind === 'issue' ? '/app/recovery#issue-'+claimed.recordId : claimed.kind === 'inbox' ? '/app/inbox' : claimed.kind === 'task' ? '/app/maintenance' : '/app/turnovers', env.AUTH_ORIGIN).href}\n`
     const live=(await load(env.DB)).notices.find(n=>n.id===id)
     if(!ownsSend(live,claimed)||sendExpired(live,new Date().toISOString()))continue
     const result = await sender.send({ deliveryId: claimed.id, from: env.MAIL_FROM, to: [claimed.email], subject: claimed.subject, text, html: `<div style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">${escape(text)}</div>`, headers: { 'Auto-Submitted': 'auto-generated' } })
