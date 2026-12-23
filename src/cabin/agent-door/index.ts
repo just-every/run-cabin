@@ -1,4 +1,4 @@
-import { createAgentDoor, isAgentDoorPath, type Trust, type AgentDoorOptions } from '../../modules/agent-door/index.ts'
+import { createAgentDoor, isAgentDoorPath, type AgentDoorOptions } from '../../modules/agent-door/index.ts'
 import { createBusinessSettings } from '../../modules/business-settings/index.ts'
 import { runtimeBindings, type Bindings } from '../../auth.server'
 import { principal } from '../credentials'
@@ -8,6 +8,7 @@ import { cabinPrompts } from './prompts'
 import { cabinTools } from './tools'
 import { agentDocs } from './docs'
 import { agentCatalogue, catalogueInstructions } from './catalogue'
+import { trust } from './trust'
 
 const limits = { requestsPerMinute: 600, maxBodyBytes: 1048576 }
 
@@ -18,21 +19,14 @@ const notTools = [
   { clauses: ['HTTP-001', 'RUNTIME-001', 'OPEN-001', 'DATA-001'], reason: 'installation' as const },
 ]
 
-function trust(env: Bindings): Trust | null {
-  const issuer = env.RER_OWNER_CLAIM_ISSUER, installationId = env.RER_OWNER_CLAIM_INSTALLATION_ID
-  const publicKeys = env.RER_OWNER_CLAIM_PUBLIC_KEYS
-  if (![issuer, installationId, publicKeys, env.RER_OWNER_CLAIM_APP_ORIGIN].some(Boolean)) return null
-  if (!issuer || !installationId || !publicKeys) throw new Error('Incomplete agent door trust configuration')
-  if (env.RER_OWNER_CLAIM_APP_ORIGIN && env.RER_OWNER_CLAIM_APP_ORIGIN !== env.AUTH_ORIGIN) throw new Error('Agent door origin differs from owner claim origin')
-  return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: JSON.parse(publicKeys) }
-}
-
 export function cabinAgentOptions(original: Bindings): AgentDoorOptions {
   const env = runtimeBindings(original)
   return { seed: 'cabin', name: 'Cabin', specialist: 'rental operations coordinator',
     db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env), people: cabinPeople(env),
     capabilities: ['tools', 'resources', 'prompts', 'policy', 'pause', 'audit', 'idempotency'],
     tools: cabinTools(env), resources: cabinResources(env), prompts: cabinPrompts, notTools, limits,
+    // The owner makes a key at /agents/keys. "Look only" opens records and no tool that writes.
+    ownKeys: { look: ['records:read'], work: ['drafts:write'] },
     // Existing local keys retain only the three draft verbs; they cannot gain resource scopes.
     async localCredentials(request) {
       if (!request.headers.get('authorization')?.startsWith('Bearer cabin_')) return null

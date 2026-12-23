@@ -8,7 +8,9 @@ import type { Actor } from '../model'
 /** Operator IDs are durable. Cabin's current member grant remains the admission authority. */
 export function cabinPeople(env: Bindings): PeopleAdapter {
   const operators = operatorAuthPeople({ db: env.DB, allowList: authConfig(env).allowList,
-    session: request => operatorAuth(env).getSession(request) })
+    session: request => operatorAuth(env).getSession(request),
+    // An owner whom mail reaches signs in again shortly before making a key.
+    provenNow: request => operatorAuth(env).provenWhereMailReaches!(request) })
   async function admitted(person: Person | null): Promise<Person | null> {
     if (!person?.active) return null
     const actor = await memberActor(env.DB, person.id)
@@ -36,6 +38,9 @@ export function cabinPeople(env: Bindings): PeopleAdapter {
       return person
     },
     session: async request => admitted(await operators.session(request)),
+    // A key ends when its owner's role or status changes.
+    accessVersion: operators.accessVersion,
+    provenNow: operators.provenNow,
     async businessMember(person) {
       if (!await admitted(await operators.person(person.id))) return null
       const settings = await env.DB.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{ stopped: number }>()
