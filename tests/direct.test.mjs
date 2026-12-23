@@ -6,9 +6,10 @@ import { erase } from './privacy-flow.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {harness} from './harness.mjs'
+import {stripeEdge} from './stripe-edge.mjs'
 const day=n=>homeDay(n, 'America/New_York')
 const settings={enabled:true,slug:'pine-ridge',description:'A quiet Maine cabin near the lake.',nightlyCents:18000,cleaningCents:7500,extraGuestCents:2000,includedGuests:2,maxGuests:4,minNights:2,maxNights:14,minGapNights:2,depositCents:25000,releaseHours:0,taxLabel:'Maine lodging tax',taxBps:900,countyTaxLabel:'County lodging tax',countyTaxBps:100,agreement:'No smoking. Quiet hours after 10 pm. Damage claims require evidence.',requireIdentity:true}
-async function home(h){const p=await h.cmd('property.save',{name:'Pine Ridge Cabin',ownerName:'Morgan Example',ownerEmail:'morgan@stay.example',commissionBps:2000});return h.cmd('direct.configure',{...settings,propertyId:p.id})}
+async function home(h,extra={}){const p=await h.cmd('property.save',{name:'Pine Ridge Cabin',ownerName:'Morgan Example',ownerEmail:'morgan@stay.example',commissionBps:2000});return h.cmd('direct.configure',{...settings,propertyId:p.id,...extra})}
 
 test('a signed direct checkout receives Stripe test payment, verifies identity, holds a deposit and closes every channel export',async()=>{
  let payment=false,session,verification=false,holdRequests=0,releaseRequests=0,depositStatus='requires_capture'
@@ -68,6 +69,32 @@ test('a signed direct checkout receives Stripe test payment, verifies identity, 
   assert.equal((await h.send(`/book/stay/${token}/identity`,{})).status,409)
   assert.equal((await h.send(`/book/stay/${token}/refresh`,{})).value.stay.phase,'cancelled')
 
+ }finally{await h.close()}
+})
+
+test('a damage hold outlives its release time only while a return or claim is open, and the owner hears the processor’s own date in time',{timeout:120000},async()=>{
+ const at=(d,time)=>`2027-01-${d}T${time}:00Z`;let now=at('02','15:00'),cookie
+ const edge=stripeEdge(()=>Date.parse(now)),h=await harness({now,auth:{STRIPE_TEST_SECRET_KEY:'sk_test_fake'},outbound:edge.fetch});cookie=h.owner
+ const go=async to=>{now=to;await h.restart({now});cookie=await h.signIn(h.auth.OWNER_EMAIL);const worker=await h.mf.getWorker();await worker.scheduled();await worker.scheduled()}
+ const stay=async s=>(await h.state(cookie)).direct.stays.find(row=>row.id===s.id)
+ try{
+  const cfg=await home(h,{requireIdentity:false,releaseHours:48})
+  const book=async(start,end,name)=>{const r=await h.send('/book/pine-ridge/checkout',{start:'2027-01-'+start,end:'2027-01-'+end,guests:1,homeRevision:cfg.revision,guestName:name,email:'alex@stay.example',signature:name,consent:'yes'});assert.equal(r.status,200,r.text);await h.send(`/book/stay/${r.value.token}/refresh`,{});return {id:r.value.id,bookingId:(await stay(r.value)).bookingId}}
+  const late=await book('04','07','Lee Late'),fine=await book('10','13','Fay Fine'),claim=await book('16','19','Kim Claim')
+  await go(at('04','23:00'));assert.equal((await stay(late)).deposit.status,'requires_capture')
+  await go(at('07','20:00'));await h.cmd('reservation.notBack',{id:late.bookingId,note:'Phoned twice, no answer'},cookie)
+  await go(at('09','20:00'));assert.equal((await stay(late)).deposit.status,'requires_capture','the clock does not release what is not back')
+  const told=async()=>(await h.state(cookie)).notices.filter(n=>n.kind==='payment')
+  const ends=(await stay(late)).deposit.expiresAt,named=new Date(ends).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'America/New_York'})
+  assert.equal((await told()).length,1);assert.equal((await told())[0].email,h.auth.OWNER_EMAIL);assert.ok((await told())[0].text.includes(named))
+  await go(new Date(Date.parse(ends)-20*3600000).toISOString());assert.equal((await told()).length,2,'told again on the last day');assert.equal((await h.state(cookie)).tasks.filter(t=>t.status==='open').length,1)
+  await h.cmd('reservation.returned',{id:late.bookingId},cookie)
+  await go(at('16','15:00'));assert.equal((await stay(late)).deposit.status,'canceled','released once it was back for the release time')
+  assert.equal((await stay(fine)).deposit.status,'canceled','a stay with nothing wrong is released as before');assert.equal((await h.state(cookie)).tasks.filter(t=>t.status==='open').length,0)
+  await go(at('19','21:00'));await h.cmd('direct.deposit.keep',{id:claim.id,reason:'Broken lamp; waiting for the quote'},cookie)
+  await go(at('21','21:00'));assert.equal((await stay(claim)).deposit.status,'requires_capture')
+  assert.equal((await h.cmd('direct.deposit.capture',{id:claim.id,amountCents:5000,reason:'Broken lamp',evidence:'quote 11'},cookie)).deposit.capturedCents,5000)
+  assert.equal((await stay(claim)).depositKeep,undefined);assert.equal((await h.state(cookie)).tasks.filter(t=>t.status==='open').length,0)
  }finally{await h.close()}
 })
 
