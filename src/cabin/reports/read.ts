@@ -107,13 +107,14 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
   let refundsCents=included?(promotionRefund?-(owner+reserves+tax+managerRevenue+vendor):type.includes('refund')?-owner-tax:type==='payout'&&payout&&payout.grossCents<0?-payout.grossCents*sign:0):0
   let expensesCents=included?promotionOwner||promotionRefund?vendor:['expense','maintenance-expense','agreement-expense','owner-use-cleaning','recovery'].includes(type)?-owner:0:0
   let commissionCents=included&&(type==='commission'||promotionOwner||promotionRefund)?managerRevenue:0
-  let taxCents=included&&(type==='direct-payment'||type==='direct-refund'||promotionOwner||promotionRefund)?tax:0
+  let taxCents=included&&(type==='direct-payment'||type==='direct-refund'||type==='payout-tax'&&!hasEarn.has(j.bookingId)||promotionOwner||promotionRefund)?tax:0
   const allocation=type==='agreement-allocation'?allocationsById.get(original.sourceId):undefined
   if(allocation){
    const source=original.sourceKey.endsWith(':source'),part=allocation.parts[Number(original.sourceKey.split(':').at(-1))]
    // Reclassification transfers the original receipt and fees to the frozen beneficiaries, without duplicating portfolio income.
    grossCents=(source?-allocation.totalCents:part?.grossCents??0)*sign;feesCents=(source?-sum(allocation.parts,p=>p.channelFeeCents):part?.channelFeeCents??0)*sign
-   taxCents=(source?0:part?.taxCents??0)*sign;commissionCents=f.basis==='accrual'?(source?0:part?.managementFeeCents??0)*sign:0;refundsCents=0;expensesCents=0
+   // Tax the payment's own journal already counted leaves the source again, so each cent of tax shows once.
+   taxCents=(source?(f.basis==='accrual'?-(allocation.taxHeldCents??0):0):part?.taxCents??0)*sign;commissionCents=f.basis==='accrual'?(source?0:part?.managementFeeCents??0)*sign:0;refundsCents=0;expensesCents=0
   }
   return {id:j.id,propertyId:j.propertyId,bookingId:j.bookingId,ownerKey:j.ownerKey,channel:byId.get(j.bookingId)?.channel??'',effectiveDate:j.effectiveDate,sourceType:j.sourceType,sourceId:j.sourceId,sourceRevision:j.sourceRevision,reversalOf:j.reversalOf??'',grossCents,feesCents,refundsCents,expensesCents,commissionCents,taxCents,netCents:grossCents-feesCents-refundsCents-expensesCents-commissionCents-taxCents,ownerMovementCents:owner,cashMovementCents:cash,cleaningCents:type==='recovery'&&included?net(j,'vendorPayable'):type==='owner-use-cleaning'||cleaningTasks.has(j.sourceId)?expensesCents:0,href:'/app/ledger#journal-'+j.id,lines:j.lines}
  })

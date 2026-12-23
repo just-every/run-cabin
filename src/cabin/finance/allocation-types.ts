@@ -13,7 +13,8 @@ export interface FinancialAllocation {
  id:string; revision:string; propertyId:string; bookingId:string; period:string; agreementId:string;
  terms:import('../properties/terms').ManagementTerms; kind:'revenue'|'cost'|'ownerUse'; sourceIds:string[];
  baseline:string; description:string; evidence:string; totalCents:number; rentCents:number; passThroughCents:number;
- taxCents:number; taxReceivableCents?:number; managerCostCents:number; parts:AllocationPart[]; status:'draft'|'approved';
+ /** taxHeldCents: tax the ledger already held as payable at approval, so the split does not post it again. */
+ taxCents:number; taxReceivableCents?:number; taxHeldCents?:number; managerCostCents:number; parts:AllocationPart[]; status:'draft'|'approved';
  preparedAt:string; preparedBy:string; approval?:import('../model').Approval
 }
 export interface SharedCost {

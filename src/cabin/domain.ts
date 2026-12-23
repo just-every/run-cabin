@@ -39,6 +39,7 @@ import { ledgerState } from './ledger/store'
 import { recoveryCommand } from './recovery/commands'
 import { qboState } from './finance/qbo'
 import { booksState } from './finance/books'
+import { withCountedTax } from './finance/statement-tax'
 import type { Bindings } from '../auth.server'
 import { type Actor, type Context, type State, need, text, kinds } from './model'
 import { load, assertLive, commit } from './storage'
@@ -73,6 +74,7 @@ if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
 }
 export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./model').Data;balanceBookingIds?:string[]},includeGapRecommendations=false){
  await assertLive(env.DB,actor);const data=page?.data??await load(env.DB)
+ if(!page&&actor.role!=='cleaner')await withCountedTax(env.DB,data)
  if(!cabinProfile.propertyReferenceLabel||!canReadPropertyRegister(actor)){
   data.properties=data.properties.map(({registerReference:_,...p})=>p)
  }
