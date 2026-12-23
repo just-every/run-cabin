@@ -43,13 +43,14 @@ test('Specialist prompts and MCP transport agree under both policies without cha
         const listing = await c.mcp(list, {}, { version })
         if (options.unauthorized) {
           assert.equal(answer.status, 401)
+          assert.equal(answer.body.error.code, -32001)
           assert.equal(listing.status, 401)
           assert.equal(listing.result, undefined)
         } else if (options.empty) assert.deepEqual(success(listing).prompts, [])
       }
       assert.deepEqual(await h.state(), before, 'refused retrieval must have no native effect')
     }
-    await refused(-32001, { unauthorized: true })
+    await refused('unauthenticated', { unauthorized: true })
     t.diagnostic('PROBE BASE-AGENT-004.8 unbound: a Business token before the first signed envelope -> 401 and no content or native effect')
     await c.adopt(null)
     await refused('policy_unset', { empty: true })
@@ -108,10 +109,14 @@ test('Specialist prompts and MCP transport agree under both policies without cha
       t.diagnostic(`PROBE BASE-AGENT-001 ${phase}: modern and legacy MCP -> deterministic private prompt lists, all registered jobs retrievable, unknown prompt refused; six transport acceptance points and undeclared-family conformance passed`)
       await c.adopt(document, { paused: true })
       await refused('agents_paused', { empty: true })
-      await c.adopt(document, { revoked: { agents: [], consents: [c.consent] } })
-      await refused(-32001, { unauthorized: true })
-      await c.adopt(document, { revoked: { agents: [c.agentId], consents: [] } })
-      await refused(-32001, { unauthorized: true })
+      // A revocation lasts, so each later policy carries the earlier ones and the agent comes back under a new identity.
+      const earlier = c.adoptedPolicy.revoked ?? { agents: [], consents: [] }, consents = [...earlier.consents, c.consent]
+      await c.adopt(document, { revoked: { agents: earlier.agents, consents } })
+      await refused('unauthenticated', { unauthorized: true })
+      c.consent = randomUUID()
+      await c.adopt(document, { revoked: { agents: [...earlier.agents, c.agentId], consents } })
+      await refused('unauthenticated', { unauthorized: true })
+      c.agentId = randomUUID()
       t.diagnostic(`PROBE BASE-AGENT-001 ${phase} authority: pause -> agents_paused; revoked consent and agent -> 401, no prompt content or native effect`)
     }
     const blocked = autonomousPolicy()

@@ -173,11 +173,15 @@ test('Record resources match native role fields, fence policy and scope, and rea
     const old = pending.body.error.data
     const expired = await h.send(`/agents/api/approvals/${old.approval.id}`, undefined, h.owner)
     assert.equal(expired.status, 200)
-    assert.equal(expired.value.approval.state, 'expired')
+    // Taking back the consent closes the request in the same write and says why.
+    assert.equal(expired.value.approval.state, 'refused')
+    assert.equal(expired.value.approval.code, 'approval_authority_lost')
     const refused = await c.mcp(readMethod, { uri: uri('homes', f.home.id), requestState: old.requestState })
     assert.equal(refused.status, 401)
     assert.ok(!refused.result?.contents)
     assert.ok(!JSON.stringify(refused.body).includes(f.home.ownerEmail))
+    // A withdrawn consent stays withdrawn, so the owner lets the agent in with a new one.
+    c.consent = randomUUID()
     await c.adopt(autonomousPolicy())
     const cleanerBefore = await cleaner.mcp(readMethod, { uri: uri('homes', f.home.id) })
     assert.ok(payload(cleanerBefore))

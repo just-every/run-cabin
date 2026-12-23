@@ -30,7 +30,14 @@ function scrub(value) {
  return result
 }
 export function exportRow(table, row) {
- if(table==='agent_door_approvals')return ['pending','executing'].includes(row.state)?{...row,state:'expired'}:row
+ if(table==='agent_door_approvals'){
+  const kept=['pending','executing'].includes(row.state)?{...row,state:'expired'}:row
+  const saved=JSON.parse(kept.saved)
+  // A request keeps the Business token it was asked under. That binding stays with the installation.
+  if(saved.businessAuthority===undefined)return kept
+  delete saved.businessAuthority
+  return {...kept,saved:JSON.stringify(saved)}
+ }
  if(table==='agent_door_reviews'){
   // Preserve attribution and the outcome, but an old review cannot authorize a new reversal.
   const saved=JSON.parse(row.saved);delete saved.undo

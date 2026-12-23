@@ -50,7 +50,7 @@ export function recordClasses(value: unknown): ClassAndFacts[] {
 
 export async function readRecord(env: Bindings, person: Person, kind: Collection, id: string) {
   const row = (await records(env, person, kind)).find(row => row.id === id)
-  if (!row) throw new ToolRefusal('record_not_found')
+  if (!row) throw new ToolRefusal('record_not_found', 'Cabin has no such record that this person can see.', { next: 'List the records of this kind and use an id from that list.' })
   return row
 }
 

@@ -17,15 +17,17 @@ const object = (properties: Record<string, JsonSchema>, required = Object.keys(p
 const kindSchema = { type: 'string', enum: Object.keys(collections) }
 const clauses = ['CONTROL-002', 'AUTH-002', 'AUDIT-001']
 
+const ownerRequired = () => new ToolRefusal('owner_required', 'Only an agent that acts for the owner of this Cabin can make this call.', { next: 'Ask the owner to let an agent in, or leave this work to a person.' })
+
 async function draftActor(env: Bindings, ctx: ToolContext) {
   const actor = await nativeActor(env, ctx.person)
   // The native draft-only bearer boundary is owned by the installation owner.
-  if (actor.role !== 'owner') throw new ToolRefusal('owner_required')
+  if (actor.role !== 'owner') throw ownerRequired()
   if (!ctx.agent.id.startsWith('cabin-key:')) return actor
   const keyId = ctx.agent.id.slice('cabin-key:'.length)
   const key = await env.DB.prepare('SELECT 1 FROM cb_agent_keys WHERE id=? AND owner_id=? AND owner_version=? AND revoked_at IS NULL AND expires_at>?')
     .bind(keyId, actor.id, actor.operatorVersion, Date.now()).first()
-  if (!key || actor.role !== 'owner') throw new ToolRefusal('local_credential_revoked')
+  if (!key || actor.role !== 'owner') throw new ToolRefusal('local_credential_revoked', 'This agent credential was revoked or has expired.', { next: 'Ask the owner for a new one under Agent access.' })
   return { ...actor, role: 'agent' as const, isAgent: true, keyId }
 }
 
@@ -37,7 +39,7 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
       classes: ['standard'], clauses, classify: () => [{ class: 'standard', facts: { measure: 1 } }],
       async run(_args, ctx) {
         const actor = await nativeActor(env, ctx.person)
-        if (actor.role !== 'owner') throw new ToolRefusal('owner_required')
+        if (actor.role !== 'owner') throw ownerRequired()
         const data = await load(env.DB)
         return { result: { version: data.version, sha256: await sha(JSON.stringify({ ...data, events: [] })) } }
       },
@@ -86,7 +88,7 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
       await commandScope(env.DB, actor, draft.command, args)
       const data = await load(env.DB), booking = data.bookings.find(row => row.id === args.bookingId)
       const home = data.properties.find(row => row.id === (args.propertyId ?? booking?.propertyId))
-      if (!home) throw new ToolRefusal('record_not_found')
+      if (!home) throw new ToolRefusal('record_not_found', 'Cabin has no such home or stay.', { next: 'List homes or stays with cabin.records.list and use an id from that list.' })
       return { target: { id: home.id, name: home.name }, items: [draft.command, String(args.month ?? args.bookingId ?? args.channel)] }
     },
     async run(args, ctx) {

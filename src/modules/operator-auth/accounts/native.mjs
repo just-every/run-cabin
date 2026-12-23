@@ -26,7 +26,7 @@ function validate(value, required, optional = []) {
   if (!value || typeof value !== 'object' || required.some(k => typeof value[k] !== 'function') || optional.some(k => value[k] !== undefined && typeof value[k] !== 'function')) throw new AuthError('invalid_native_adapter', 503);
 }
 
-export function createNativeAuth({ businessSettings, accounts, proofs, db, config, clock, hooks, mailSender, clientIp, fetch, waitUntil }) {
+export function createNativeAuth({ businessSettings, companyName, accounts, proofs, db, config, clock, hooks, mailSender, clientIp, fetch, waitUntil }) {
   accountsAdapter(accounts);
   validate(accounts, ACCOUNT_METHODS, OPTIONAL);
   validate(proofs, PROOF_METHODS);
@@ -62,10 +62,10 @@ export function createNativeAuth({ businessSettings, accounts, proofs, db, confi
     }
     return session;
   }
-  const email = createEmailLinkLifecycle({ config, clock, mailSender, clientIp, hash, hooks: { beforeMagicLink: hooks.beforeMagicLink }, afterConfirm: admission.afterConfirm, persistence: {
+  const email = createEmailLinkLifecycle({ config, companyName, clock, waitUntil, mailSender, clientIp, hash, hooks: { beforeMagicLink: hooks.beforeMagicLink }, afterConfirm: admission.afterConfirm, persistence: {
     limits: (...a) => proofs.limits(...a), authenticate, requiredProvider: email => accounts.requiredProvider(email),
-    byEmail: async email => visible(await accounts.findByEmail(email)),
-    token: input => proofs.token(input), revokeLink: (...a) => proofs.revokeLink(...a),
+    owner: () => accounts.owner(), byEmail: async email => visible(await accounts.findByEmail(email)),
+    token: input => proofs.token(input), ownerToken: proofs.ownerToken && (input => proofs.ownerToken(input)), revokeLink: (...a) => proofs.revokeLink(...a),
     async authorizedLink(request, digest) {
       const link = await proofs.preview(digest, clock());
       if (!link || !emailAllowed(link.email, config.allowList)) return null;
@@ -120,7 +120,7 @@ export function createNativeAuth({ businessSettings, accounts, proofs, db, confi
     ...Object.fromEntries(['invite', 'listOperators', 'cancelInvitation', 'setOperatorStatus', 'setRole', 'listSessions', 'revokeSession',
       'listDomainRules', 'setDomainRule', 'unlinkProvider', 'relinkProvider', 'mintCredential', 'authenticateCredential'].map(k => [k, unavailable])),
     native: true, presentation: config.branding, emailSignInAvailable: Boolean(mailSender), accounts, admission, providers,
-    requestMagicLink: email.requestMagicLink, previewLink: email.previewLink, confirmLink: email.confirmLink,
+    requestMagicLink: email.requestMagicLink, requestOwnerMagicLink: email.requestOwnerMagicLink, previewLink: email.previewLink, confirmLink: email.confirmLink,
     requestStepUp: email.requestStepUp, requireStepUp: email.requireStepUp,
     ...legacyAdmission({ admission, config, policyVersion }),
     getSession,

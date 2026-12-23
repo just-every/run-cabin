@@ -31,9 +31,13 @@ test('a Business owner claim and pending link confer no mail authority until nat
   assert.equal((await app.post('/auth/email',{email:'new-owner@birchwood.example'},cookie)).status,200)
   await app.assertProofCounts(0)
   await assertUnverified(app)
-  assert.equal((await app.post('/auth/email',{email:owner},cookie)).status,200)
+  // The relay reaches the old address, so its owner is told. It also reaches the
+  // address asked for next, so that one counts only once its link is opened.
+  assert.equal(app.deliveries.length,3)
+  assert.equal((await app.post('/auth/email',{email:owner},cookie)).status,202)
   await assertUnverified(app)
-  assert.equal(app.deliveries.length,2)
+  assert.equal(app.deliveries.length,4)
+  assert.equal(await app.db.prepare("SELECT email FROM oa_operators WHERE role='owner'").first('email'),'new-owner@birchwood.example')
 })
 
 test('approved dependency callback commits a verified IdP owner session and one-use mail proof', async t => {

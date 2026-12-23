@@ -8,7 +8,7 @@ import { fontHead } from './base/font-head'
 import { fontDocumentResponse } from './base/font-response'
 import { themeFrame } from './base/theme-frame'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig, type MailMessage, type MailSender } from './modules/operator-auth/index.mjs'
-import { operatorMail } from './mail.server.mjs'
+import { operatorMail, operatorMailHooks } from './mail.server.mjs'
 import branding from './branding.json'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
@@ -79,7 +79,7 @@ export function operatorAuth(env: Bindings, observeMail?: (status: MailStatus) =
    return result
   },
  } : sender
- return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender, hooks: operatorMailHooks(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
 const ownerMailProof = createOwnerMailProofHandler((env: Bindings) => ({
@@ -100,7 +100,7 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  const env = runtimeBindings(original), url = new URL(request.url)
  // A signed owner claim when its keys are configured; a missing part fails closed.
  if (env.RER_OWNER_CLAIM_PUBLIC_KEYS) {
-  const signed = await createOwnerClaimHandler({ db: env.DB, authConfig: authConfig(env), clientIp: req => req.headers.get('CF-Connecting-IP') ?? '', issuer: env.RER_OWNER_CLAIM_ISSUER ?? '', installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID ?? '', appOrigin: env.AUTH_ORIGIN, expectedEmail: env.OWNER_EMAIL, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) })(request)
+  const signed = await createOwnerClaimHandler({ db: env.DB, reviewBeforeClaim: true, authConfig: authConfig(env), clientIp: req => req.headers.get('CF-Connecting-IP') ?? '', issuer: env.RER_OWNER_CLAIM_ISSUER ?? '', installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID ?? '', appOrigin: env.AUTH_ORIGIN, expectedEmail: env.OWNER_EMAIL, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) })(request)
   if (signed) return signed
  }
  if (url.pathname.startsWith('/.well-known/rer-') || url.pathname.startsWith('/auth/dependencies/')) {

@@ -20,6 +20,8 @@ export function cabinPeople(env: Bindings): PeopleAdapter {
   }
   return {
     businessStopped: operators.businessStopped,
+    // The same durable Stop as SQL: a held Business write is bound to it.
+    businessRunningSql: operators.businessRunningSql,
     person: async id => admitted(await operators.person(id)),
     async sponsor(claims) {
       const settings = await env.DB.prepare('SELECT owner_id,stopped FROM bs_settings WHERE singleton=1').first<{ owner_id: string | null; stopped: number }>()
@@ -51,7 +53,7 @@ export function cabinPeople(env: Bindings): PeopleAdapter {
 export async function nativeActor(env: Bindings, person: Person): Promise<Actor> {
   const current = await cabinPeople(env).person(person.id)
   const actor = current?.active ? await memberActor(env.DB, person.id) : null
-  if (!actor) throw new ToolRefusal('native_access_revoked')
+  if (!actor) throw new ToolRefusal('native_access_revoked', 'The person this agent acts for no longer has access to this Cabin.', { next: 'Stop work here and tell the person you work for.' })
   await assertLive(env.DB, actor)
   return actor
 }
@@ -62,6 +64,8 @@ export function cabinTeam(env: Bindings): TeamAdapter {
     async ownerEmail() {
       return (await env.DB.prepare("SELECT email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY created_at,id LIMIT 1").first<{ email: string }>())?.email ?? null
     },
+    // The Business keeps signing with the address the owner claimed with, also after they changed it here.
+    ownerEmails: () => operatorAuth(env).businessTeam!.ownerEmails(),
     async prepare({ members, managed, guard }) {
       const people = cabinPeople(env), rows = [], statements = []
       for (const email of new Set([...members.map(member => member.email), ...managed.map(member => member.email)])) {

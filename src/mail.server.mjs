@@ -2,9 +2,22 @@ import { createMailSender } from './modules/mail/index.mjs'
 
 const mailOff = { async send() { return { status: 'rejected', provider: 'none', providerMessageId: null, code: 'mail_off' } } }
 
+/** A demo and a local copy use the development sender: it accepts a message and sends nothing. */
+const silentMail = env => env.RER_DEMO === '1' || env.AUTH_LOCAL === 'true'
+
+/** The Business relay delivers to the Business owner only. */
+const ownerOnlyMail = env => env.MAIL_PROVIDER === 'rer' && !silentMail(env)
+
+/** On the relay another address is answered like an unknown one: no link, no send, and nothing that says who is a teammate. */
+export function operatorMailHooks(env) {
+ if (!ownerOnlyMail(env)) return {}
+ const toOwner = ({ email }) => email === env.OWNER_EMAIL.trim().toLowerCase()
+ return { beforeMagicLink: toOwner, mailReaches: toOwner }
+}
+
 export function operatorMail(env) {
  if (env.MAIL_PROVIDER === 'none') return mailOff
- if (env.RER_DEMO === '1' || env.AUTH_LOCAL === 'true') {
+ if (silentMail(env)) {
   return createMailSender({ provider: 'development', mode: 'development' })
  }
  if (!env.MAIL_PROVIDER || env.MAIL_PROVIDER === 'later' || env.MAIL_PROVIDER === 'development') return undefined

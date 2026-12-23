@@ -3,9 +3,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { webcrypto } from 'node:crypto';
 import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from './crypto.mjs';
 import { errorCode, VERSION } from './protocol.mjs';
+import { advertisedLifetime, longBearer, SHORT_BEARER_SECONDS } from './day-bearer.mjs';
 
 export async function negativePhase(c) {
  await c.adopt(autonomousPolicy());
+ const adoptedSecond = seconds(c.now);
  await c.prepare('negative');
  const before = await c.witness(), iat = seconds(c.now);
  const unavailable = await c.mcp('resources/read', { uri: `unregistered://${crypto.randomUUID()}` });
@@ -15,9 +17,11 @@ export async function negativePhase(c) {
  for (const [name, overrides] of [
   ['audience', { aud: 'https://sibling.invalid/mcp' }],
   ['expired', { iat: iat - 600, exp: iat - 1 }],
-  ['lifetime', { iat, exp: iat + 901 }],
+  ['lifetime', {}],
  ]) {
-  const answer = await c.mcp('tools/list', {}, { token: await accessToken(c, overrides) });
+  // One second over what the door says it admits, issued late enough that only its lifetime can refuse it.
+  const token = name === 'lifetime' ? await longBearer(c, (await advertisedLifetime(c) ?? SHORT_BEARER_SECONDS) + 1, adoptedSecond) : await accessToken(c, overrides);
+  const answer = await c.mcp('tools/list', {}, { token });
   c.add(`BASE-AGENT-004.${name === 'audience' ? '2' : '3'}.${name}`, answer.status === 401, `${name} token returned HTTP ${answer.status}, expected 401.`);
  }
  const sponsorProbes = [

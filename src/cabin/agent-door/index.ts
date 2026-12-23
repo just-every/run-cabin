@@ -1,4 +1,4 @@
-import { createAgentDoor, type Trust, type AgentDoorOptions } from '../../modules/agent-door/index.ts'
+import { createAgentDoor, isAgentDoorPath, type Trust, type AgentDoorOptions } from '../../modules/agent-door/index.ts'
 import { createBusinessSettings } from '../../modules/business-settings/index.ts'
 import { runtimeBindings, type Bindings } from '../../auth.server'
 import { principal } from '../credentials'
@@ -63,8 +63,7 @@ export function cabinAgentDoor(env: Bindings) {
 export async function cabinAgentResponse(request: Request, env: Bindings): Promise<Response | null> {
   const path = new URL(request.url).pathname
   if (path === '/docs/agents') return agentDocs(request, cabinAgentOptions(env))
-  if (!['/mcp', '/agents', '/api/rer/agent-policy', '/api/rer/agent-decisions', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)
-    && !path.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(path)) return null
+  if (!isAgentDoorPath(path)) return null
   return cabinAgentDoor(env).handle(request)
 }
 
