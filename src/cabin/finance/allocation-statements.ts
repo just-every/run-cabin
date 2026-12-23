@@ -4,6 +4,7 @@ import { carriedLines, statementRefunds } from './guest-refunds'
 import { contextTaxBook } from './lodging-tax'
 import { dollars, type StatementDetails } from './statement-notes'
 import { splitTaxNotes } from './statement-tax'
+import { listed,payoutLine } from './blockers'
 import type { Payout } from './types'
 import type { FinancialAllocation } from './allocation-types'
 /** An approved split has no line for a refund or a carried balance, so the statement names it instead of quietly leaving it out. */
@@ -21,7 +22,8 @@ export async function allocatedStatement(c:Context,p:Record<string,unknown>,prop
  need(p.expenses===undefined||Array.isArray(p.expenses)&&!p.expenses.length,'Add evidenced costs through Shared invoice approval; do not enter the same cost twice.',409)
  const allocations=c.data.financialAllocations.filter(a=>a.propertyId===prop.id&&a.status==='approved'&&(a.kind==='cost'?a.period===month:a.kind==='revenue'&&a.sourceIds.some(id=>payouts.some(p=>p.id===id))))
  const revenue=allocations.filter(a=>a.kind==='revenue'),ids=revenue.flatMap(a=>a.sourceIds)
- need(payouts.length&&payouts.every(p=>p.match==='matched'&&ids.filter(id=>id===p.id).length===1)&&ids.every(id=>payouts.some(p=>p.id===id)),'Approve exact revenue allocations for every matched payout in this month before preparing its statement.',409)
+ const open=payouts.filter(p=>p.match!=='matched'||ids.filter(id=>id===p.id).length!==1)
+ need(!open.length&&ids.every(id=>payouts.some(p=>p.id===id)),`Approve exact revenue allocations for every matched payout in this month before preparing its statement${open.length?`: ${listed(open,payoutLine)}`:''}.`,409)
  const lines:StatementLine[]=allocations.flatMap(a=>a.parts.flatMap(part=>[
   ...(part.grossCents?[{description:`${part.ownerName} · receipts · allocation ${a.id}`,amountCents:part.grossCents,category:'gross' as const,bookingId:a.bookingId||undefined,managementAgreementId:a.agreementId,commissionBps:a.terms.commissionBps}]:[]),
   ...(part.channelFeeCents?[{description:`${part.ownerName} · channel fees`,amountCents:-part.channelFeeCents,category:'channelFee' as const}]:[]),

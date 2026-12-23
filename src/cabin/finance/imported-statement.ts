@@ -1,6 +1,7 @@
 import { type Context,type Property,type Statement,type StatementLine,need,text,integer,newId,sha } from '../model'
 import { allocationTerms,managerPaysFee } from '../properties/terms'
 import { carriedLines,refundOwners,statementRefunds } from './guest-refunds'
+import { bookingLine,listed,payoutLine,unmatchedLines,unpaidStays } from './blockers'
 import { contextTaxBook } from './lodging-tax'
 import { ownPayments } from './own-payments'
 import { commission,correctableOwners,payoutTaxLine,refundTaxLines,taxCorrection,taxNote,unknownTaxNote } from './statement-tax'
@@ -25,16 +26,19 @@ const open=(c:Context,propertyId:string,month:string)=>c.data.payouts.filter(r=>
 
 export async function importedStatement(c:Context,p:Record<string,unknown>,prop:Property,month:string):Promise<Statement>{
  const all=open(c,prop.id,month),correct=p.correctTax==='yes'
- need(all.every(r=>r.match==='matched'&&r.bookingId),'Match every imported payout in this home and month before preparing a statement',409)
+ const unmatched=unmatchedLines(all)
+ need(!unmatched.length,`Match every imported payout in this home and month before preparing a statement: ${listed(unmatched,payoutLine)}.`,409)
+ const unpaid=unpaidStays(c.data.bookings,prop.id,month,b=>c.data.payouts.some(p=>p.bookingId===b.id&&p.match==='matched'))
+ const nothing=`Import payouts for this home and month first.${unpaid.length?` No payout is on record for ${listed(unpaid,bookingLine)}.`:''}`
  const ownedBy=(email:string)=>all.filter(r=>termsOf(c,r.bookingId!).ownerEmail===email)
  const correctable=correct?correctableOwners(c,await contextTaxBook(c),prop.id):[]
  const owners=[...new Set([...all.map(r=>termsOf(c,r.bookingId!).ownerEmail),...await refundOwners(c,prop.id,ownedBy),...correctable])],selected=String(p.statementOwnerEmail??'').trim().toLowerCase()
  need(owners.length<=1||selected,`This month has stays for different owners (${owners.join(', ')}). Enter the statement owner email to prepare each separately.`,409)
  const ownerEmail=selected||owners[0]
  need(!correct||correctable.some(email=>email===ownerEmail),'No earlier statement for this home and owner still counts lodging tax as owner money. Clear that choice.',409)
- need(ownerEmail,'Import payouts for this home and month first')
+ need(ownerEmail,nothing)
  const payouts=ownedBy(ownerEmail),{refunds,carried,tax,taxLines,taxCents,taxNotes,returnedCents,baseline}=await sources(c,prop.id,ownerEmail,payouts,correct)
- need(payouts.length>0||refunds.lines.length>0||correct,'Import payouts for this home and month first')
+ need(payouts.length>0||refunds.lines.length>0||correct,nothing)
  need(p.expenses===undefined||Array.isArray(p.expenses)&&p.expenses.length<=100,'Provide up to 100 paid owner expenses')
  const expenses:StatementLine[]=((p.expenses??[]) as any[]).map(e=>({description:text(e?.description,'expense description',300),amountCents:-integer(e?.amountCents,'expense cents',1,100_000_000),category:'expense'}))
  const damage=new Set((await ownPayments(c.db)).filter(o=>o.kind==='damage').map(o=>o.paymentId))
@@ -77,6 +81,6 @@ export async function approveImportedStatement(c:Context,row:Statement){
  // The draft was prepared with or without the correction of earlier statements. Its sources must still read the same way.
  const current=[await sources(c,row.propertyId,row.ownerEmail,payouts,false),await sources(c,row.propertyId,row.ownerEmail,payouts,true)]
  need(current.some(s=>s.baseline===row.sourceBaseline),'Payouts, refunds or the lodging tax inside them changed. Prepare and review a new statement.',409)
- need(payouts.every(r=>r.match==='matched'),'Match every imported payout before approval',409)
+ const unmatched=unmatchedLines(payouts);need(!unmatched.length,`Match every imported payout before approval: ${listed(unmatched,payoutLine)}.`,409)
  for(const payout of payouts)payout.statementId=row.id
 }
