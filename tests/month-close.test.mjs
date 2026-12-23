@@ -89,6 +89,13 @@ test('FIN-004: a direct-booking month pays each owner what is due after damage c
   let fixed=await statement(fern,next);traced(fixed);assert.equal(fixed.netCents,0,'nothing is corrected unasked');assert.match(fixed.taxNotes.join(' '),/Not corrected here/)
   fixed=await h.cmd('statement.prepare',{propertyId:fern.propertyId,month:next,correctTax:'yes'});traced(fixed);assert.equal(saved.netCents+fixed.netCents,71200-14240-2597,'both statements together give the owner the right total')
   await h.cmd('statement.approve',{id:fixed.id,revision:fixed.revision});assert.equal((await counted()).status,'corrected');assert.equal(await csv(),early,'the sent statement keeps its bytes')
+
+  // A telephone stay paid in two parts and closed from the ledger: the tax agreed between them still totals 100.00.
+  const cove=await h.cmd('property.save',{name:'Cove House',ownerName:'Ada Reed',ownerEmail:'ada@stay.example',commissionBps:2000});await h.cmd('ledger.configure',{propertyId:cove.id,legalEntity:'Owner trust'})
+  const phoned=await h.cmd('reservation.create',{propertyId:cove.id,channel:'direct',method:'phone',sourceId:'PHONE1',guestName:'Avery Cole',guestEmail:'avery@stay.example',start:day(5),end:day(7),rentCents:100000,feesCents:0,taxCents:0,policyName:'Flexible',retainedBps:0,noShowBps:0})
+  const receive=(id,amount,date=day(0))=>h.cmd('payout.import',{propertyId:cove.id,source:'stripe',evidenceReference:'Reviewed settlement',csv:`Transaction ID,Payout ID,Reservation ID,Date,Currency,Gross amount,Fee amount,Net amount,Type\ntxn_${id},po_${id},PHONE1,${date},USD,${amount},0.00,${amount},${amount<0?'refund':'payment'}\n`})
+  await receive('one','500.00');await h.cmd('reservation.amend',{id:phoned.id,revision:phoned.revision,start:phoned.start,end:phoned.end,guestName:'Avery Cole',rentCents:90000,feesCents:0,taxCents:10000,reason:'Tax agreed with the guest'});await receive('two','500.00')
+  s=await h.cmd('statement.close.prepare',{propertyId:cove.id,month});assert.deepEqual([s.grossCents,s.taxCents,s.netCents],[100000,10000,90000])
  }finally{await h.close()}
 })
 
