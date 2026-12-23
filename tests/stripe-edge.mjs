@@ -9,6 +9,7 @@ export function stripeEdge(clock = () => Date.now()) {
   if (url.hostname !== 'api.stripe.com') return new Response('{}', { status: 502 })
   const form = new URLSearchParams(request.method === 'POST' ? await request.text() : '')
   calls.push(request.method + ' ' + path)
+  if (path === '/v1/balance') return Response.json({ object: 'balance', livemode: false })
   if (path === '/v1/checkout/sessions') {
    let amount = 0
    for (const [key, value] of form) if (key.endsWith('[unit_amount]')) amount += Number(value)

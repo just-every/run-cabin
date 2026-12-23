@@ -7,6 +7,8 @@ import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { harness } from './harness.mjs'
+import prepareMonth from './prepare-agent-month.mjs'
+import { stripeEdge } from './stripe-edge.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
 import { createProtocol, errorCode } from '../src/modules/agent-door/conformance/protocol.mjs'
 
@@ -16,7 +18,9 @@ const templatesMethod = ['resources', 'templates', 'list'].join('/')
 const discoverMethod = ['server', 'discover'].join('/')
 const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
 const uri = (kind, id) => `cabin://${kind}/${encodeURIComponent(id)}`
-const kinds = { homes: 'properties', people: 'members', stays: 'bookings', guests: 'guests', tasks: 'tasks', readiness: 'readinessRecords', statements: 'statements', cases: 'recoveries', calendars: 'calendarDrafts', turnovers: 'turnovers' }
+const kinds = { homes: 'properties', people: 'members', stays: 'bookings', guests: 'guests', tasks: 'tasks', readiness: 'readinessRecords', statements: 'statements', cases: 'recoveries', calendars: 'calendarDrafts', turnovers: 'turnovers', arrivals: 'homeSettings', payouts: 'payouts' }
+// These read the booking pages, card payments and ledger, which the app keeps outside its record list.
+const nested = ['listings', 'payments', 'journals']
 const payload = answer => {
   assert.equal(answer.status, 200)
   assert.equal(errorCode(answer), null, JSON.stringify(answer.body))
@@ -92,7 +96,7 @@ test('Record resources match native role fields, fence policy and scope, and rea
     const templates = await c.mcp(templatesMethod), again = await c.mcp(templatesMethod)
     assert.deepEqual(templates.result, again.result)
     assert.deepEqual(templates.result.resourceTemplates.map(row => row.uriTemplate).sort(), [...surface.resources].sort())
-    assert.deepEqual(templates.result.resourceTemplates.map(row => row.uriTemplate).sort(), Object.keys(kinds).map(kind => `cabin://${kind}/{id}`).sort())
+    assert.deepEqual(templates.result.resourceTemplates.map(row => row.uriTemplate).sort(), [...Object.keys(kinds), ...nested].map(kind => `cabin://${kind}/{id}`).sort())
     const noRead = await accessToken(c, { scope: 'drafts:write' })
     assert.deepEqual((await c.mcp(templatesMethod, {}, { token: noRead })).result.resourceTemplates, [])
     assert.equal((await c.mcp(readMethod, { uri: uri('homes', f.home.id) }, { token: noRead })).status, 403)
@@ -183,6 +187,52 @@ test('Record resources match native role fields, fence policy and scope, and rea
     assert.ok(payload(await c.mcp(readMethod, { uri: uri('homes', f.home.id) })))
     t.diagnostic('PROBE BASE-AGENT-003 authority: revoke consent after classification while approval is pending -> old read returns 401 with no content; native offboarding fences cleaner while owner remains admitted')
     assert.ok(c.points.every(point => point.ok), JSON.stringify(c.points.filter(point => !point.ok)))
+  } finally { await h.close() }
+})
+
+test('An agent’s job is checked, held, done once and recorded like the same job on a person’s screen', { timeout: 120000 }, async () => {
+  const edge = stripeEdge(), { h, c, pair, protocol } = await resourceHarness({ outbound: edge.fetch, auth: { STRIPE_TEST_SECRET_KEY: 'sk_test_synthetic' } })
+  try {
+    const cleaner = await h.person('Synthetic-cleaner')
+    await pair([{ id: 'synthetic-cabin-cleaner', email: cleaner.email, name: cleaner.name, role: 'member', invite: 0 }])
+    await c.adopt(autonomousPolicy())
+    const { month } = (await prepareMonth({ request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner, phase: 'held' })).values
+    const call = (client, tool, args, options) => client.tool(tool, { idempotency_key: randomUUID(), ...args }, options), refusal = answer => answer.result?._meta?.['com.runeditrun/error']
+    const home = { propertyId: month.channelHome, commissionBps: 0 }, before = await h.state()
+
+    const helper = protocol({ sub: 'synthetic-cabin-cleaner', email: cleaner.email, cookie: cleaner.cookie }, 'synthetic-cabin-cleaner-agent')
+    assert.equal(refusal(await call(helper, 'cabin.homes.save', home)).message, 'Manager access required')
+    const local = await h.cmd('agent.create', { label: 'Synthetic draft-only key' })
+    assert.equal((await call(c, 'cabin.homes.save', home, { token: local.token })).status, 403)
+    assert.deepEqual((await h.state()).properties, before.properties)
+
+    // A manager of one home learns nothing about another: its records answer like missing ones.
+    const manager = await h.cmd('member.save', { name: 'Synthetic manager', email: address('synthetic-cabin-manager'), pmsRole: 'manager', propertyIds: [month.channelHome], actions: ['reservations:read', 'reservation.returned'], active: true })
+    await h.cmd('member.invite', { id: manager.id }); manager.cookie = await h.signIn(manager.email)
+    await pair([{ id: 'synthetic-cabin-manager', email: manager.email, name: manager.name, role: 'member', invite: 1 }])
+    const limited = protocol({ sub: 'synthetic-cabin-manager', email: manager.email, cookie: manager.cookie }, 'synthetic-cabin-manager-agent')
+    for (const [tool, args] of [['cabin.deposits.release', {}], ['cabin.refunds.prepare', { kind: 'full', reason: 'Look', evidence: 'none' }], ['cabin.stays.record_return', { back: true }]]) {
+      const hidden = refusal(await call(limited, tool, { ...args, bookingId: month.damageBooking })), missing = refusal(await call(limited, tool, { ...args, bookingId: 'missing' }))
+      assert.equal(hidden.code, 'cabin_refused'); assert.deepEqual(hidden, missing)
+    }
+
+    // The refusal of one home's month names its booking, in the words a person reads.
+    const close = { propertyId: month.channelHome, month: '2026-05' }, screen = await h.cmd('statement.close.prepare', close, h.owner, 409)
+    const refused = refusal(await call(c, 'cabin.statements.close', close))
+    assert.equal(refused.code, 'cabin_refused'); assert.equal(refused.message, screen.error); assert.match(refused.message, /2026-05-10/)
+
+    // Company policy holds money: nothing moves until the owner decides, then it moves once.
+    await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'all', class: '*', do: 'autonomous' }, { id: 'money', class: 'money', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }], reviewers: ['sponsor'] })
+    const args = { bookingId: month.damageBooking, amountCents: 5000, reason: 'Broken lamp', evidence: 'photo:lamp', idempotency_key: randomUUID() }
+    const deposit = async () => (await h.state()).direct.stays.find(row => row.bookingId === month.damageBooking).deposit
+    const pending = await c.tool('cabin.deposits.charge', args), captures = () => edge.calls.filter(call => call.endsWith('/capture')).length
+    assert.equal(pending.result.resultType, 'input_required'); assert.equal((await deposit()).status, 'requires_capture'); assert.equal(captures(), 0)
+    assert.ok((await c.decideApproval(pending)).ok)
+    const options = { requestState: pending.result.requestState }, done = await c.tool('cabin.deposits.charge', args, options)
+    assert.equal(done.result.structuredContent.takenCents, 5000); assert.equal((await deposit()).capturedCents, 5000)
+    assert.deepEqual((await c.tool('cabin.deposits.charge', args, options)).result.structuredContent, done.result.structuredContent); assert.equal(captures(), 1)
+    const event = await h.db.prepare("SELECT actor_kind,actor_key_id FROM cb_events WHERE action='direct.deposit.capture.completed' ORDER BY at DESC LIMIT 1").first()
+    assert.deepEqual(event, { actor_kind: 'agent', actor_key_id: 'synthetic-cabin-owner-agent' })
   } finally { await h.close() }
 })
 

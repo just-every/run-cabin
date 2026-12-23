@@ -64,13 +64,14 @@ test('Public agent documentation matches MCP and computed class journeys without
       for (const [key, value] of Object.entries(metadata['com.runeditrun/limits'])) assert.ok(response.text.includes(`data-limit="${key}">${value}</dd>`))
       for (const value of metadata['com.runeditrun/capabilities'].refused) assert.ok(response.text.includes(value))
       c.listed = new Map(listed.result.tools.map(tool => [tool.name, tool]))
+      await c.prepare(phase)
       await runJourney(c, phase, { held: phase === 'held' })
       assert.deepEqual(c.points.filter(point => !point.ok), [], 'Every documented class is checked against a real MCP decision')
       for (const tool of docs.tools) for (const cls of tool.classes) assert.ok(surface.journey.some(step => step.tool === tool.name && step.expect.some(expected => expected.class === cls)
         && c.points.some(point => point.ok && point.id === `BASE-AGENT-006.2.${phase}.${step.id}`)))
       assert.equal((await h.send('/docs/agents')).text, response.text, 'Public metadata is independent of policy and private effects')
     }
-    t.diagnostic('MCP discovery: unauthenticated HTTP 401 with the protected-resource challenge; authenticated HTTP 200 with all six declared tools')
+    t.diagnostic('MCP discovery: unauthenticated HTTP 401 with the protected-resource challenge; authenticated HTTP 200 with every declared tool')
     t.diagnostic('PROBE BASE-AGENT-013 1: GET /docs/agents and authenticated MCP listings under autonomous and held policies -> exact tool names, schemas, scopes, templates and capacity; no private values')
     t.diagnostic('PROBE BASE-AGENT-013 2: declared specialist journey under both policies -> every documented class witness matches its actual nonempty native decision')
 

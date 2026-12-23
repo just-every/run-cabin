@@ -9,6 +9,7 @@ import { verificationPolicyFields,verificationQueue } from '../verification/ui'
 import { agreementPanel } from '../agreements/ui'
 import { settlementPanel } from '../direct/settlement-ui'
 import { latePanel } from '../direct/late-ui'
+import { NEW_LISTING } from '../direct/new-listing'
 import { dateLabel,timeLabel,identityLabel,depositLabel,activeDeposit,arrival,weekdayList,weekdayNames } from '../direct/presentation'
 import { holdKept } from '../direct/deposit-watch'
 import { homeSettings as homeSettingsOf } from '../homes'
@@ -54,10 +55,7 @@ function datedRates(home:any){
 function homeSettings(state: any, property: any, plannerSaved: boolean) {
   const saved = state.direct.homes.find((home: any) => home.propertyId === property.id)
   const home = saved ?? {
-    enabled: false, slug: '', description: '', nightlyCents: '', cleaningCents: 0,
-    extraGuestCents: 0, includedGuests: 2, maxGuests: 4, minNights: 2, maxNights: 30,
-    minGapNights: 0, depositCents: 0, releaseHours: 24, taxLabel: '', taxBps: 0,
-    countyTaxLabel: '', countyTaxBps: 0, agreement: '', requireIdentity: false,
+    ...NEW_LISTING, slug: '', description: '', nightlyCents: '', agreement: '',
   }
   const publicUrl = saved?.slug ? state.origin + '/book/' + saved.slug : ''
   const fields = hidden('propertyId', property.id) + hidden('revision', saved?.revision ?? '')

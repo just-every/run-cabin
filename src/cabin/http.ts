@@ -2,29 +2,25 @@ import { workspace } from './customization'
 import { filterTasks, maintenanceCsv } from './work-orders/register'
 import { answerQuestion } from './questions/read'
 import { readPageData } from './pages'
-import { backupEntryCommand } from './readiness/backup'
-import { approveBackupEntry, lockReadinessAction, reportLockFailure } from './locks/backup'
+import { execute } from './execute'
+import { approveBackupEntry, reportLockFailure } from './locks/backup'
 import { reportSharingState,downloadReportArtifact } from './reports/sharing'
 import { rentalOwnerResponse } from './permissions/rental-owner'
-import { ownerAction } from './owners/actions'
 import { commandScope } from './permissions/commands'
 import { chargebackCases,chargebackDownload,chargebackPath } from './direct/chargebacks'
 import type { ChargebackForm } from './direct/chargeback-ui'
 import { readScope } from './permissions/reads'
 import { hasAction } from './permissions/policy'
-import { reservationApiActor,reservationApiCredentialCommand,reservationApiCredentials } from './permissions/reservation-api'
+import { reservationApiActor,reservationApiCredentials } from './permissions/reservation-api'
 import { readReport } from './reports/read'
 import { reportCsv } from './reports/export'
 import { filterProperties, propertyQuery, propertyRegisterCsv } from './properties/register'
-import { staffQuoteCommand } from './reservations/quotes'
 import { reservationApi,reservationApiPath } from './reservations/api'
-import { channelAgentCommand } from './channel-agent/commands'
 import { runnerOperation,evidence } from './channel-agent/runner'
 import { sweepClosureExceptions } from './channel-agent/closures'
 import { promotionRows } from './promotions/store'
 import { unseal } from './seal'
 import { approveGapAction,type PromotionOffer } from './promotions/types'
-import { promotionCommand } from './promotions/commands'
 import { promotionGuestResponse } from './promotions/guest'
 import { stayFeedbackResponse } from './guests/feedback'
 import { bodyBytes } from './request-body'
@@ -33,74 +29,52 @@ import { ordinaryOutput } from './connections/redaction'
 import { accessSecrets,ordinaryState,accessDetails } from './connections/access'
 import { approvedStatement } from './statements'
 import { privacyDownload } from './privacy/download'
-import { restoreCommand } from './archive/review'
-import { sharingCommand } from './connections/store'
 import { load } from './storage'
 import { documentDownload } from './agreements/ui'
 import { agreementOf } from './agreements/records'
-import { taxCommand } from './taxes/commands'
 import { taxExport } from './taxes/export'
 import type { WorkpaperForm } from './taxes/workpapers-ui'
-import { canReadWorkpapers, downloadWorkpaper, readWorkpapers, requireWorkpapers, workpaperCommand, workpaperPage } from './taxes/workpapers'
-import { importHistory } from './audit/imports'
+import { canReadWorkpapers, downloadWorkpaper, readWorkpapers, requireWorkpapers, workpaperPage } from './taxes/workpapers'
 import { history, exportHistory } from './audit/read'
 import { record } from './audit/write'
 import { assertLive } from './storage'
 import { ledgerState } from './ledger/store'
 import { isPayoutBatchPreview, type PayoutBatchPreview } from './finance/banking/payout-batch'
 import { csvCell } from './statements'
-import { recoveryWording } from './recovery/wording'
 import { authResponse } from '../auth.server'
-import { qboCommand, callback as qboCallback, qboState } from './finance/qbo'
-import { quickBooksCommand } from './finance/quickbooks'
-import { booksCommand, exportBooks } from './finance/books'
+import { callback as qboCallback, qboState } from './finance/qbo'
+import { exportBooks } from './finance/books'
 import { portalState } from './owners/access'
 import { portalPage } from './owners/ui'
 import { ownersResponse } from './owners/http'
-import { financeImport } from './finance/import'
-import { resendStatement } from './finance/delivery'
 import { runtimeBindings,type Bindings } from '../auth.server'
-import { command,snapshot,turnoverPhoto } from './domain'
+import { snapshot,turnoverPhoto } from './domain'
 import { statementCsv } from './statements'
-import { importCommand } from './movein'
 import { principal,credentialCommand } from './credentials'
-import { channelCommand } from './channels'
-import { listingCommand, listingDownload, listingPage, listingPhoto } from './listings/review'
+import { listingDownload, listingPage, listingPhoto } from './listings/review'
 import { icalExportResponse } from './ical-export'
-import { settle } from './settle'
 import { guestStayResponse } from './guest'
 import { fail,need,type Actor } from './model'
 import { renderApp,type Extras } from './ui'
 import { readyMessage } from './ui/turnovers'
 import { bookingResponse } from './direct/http'
 import { rateFileLimit } from './pricing/planner'
-import { directCommand } from './direct/admin'
 import { readRateComparison } from './pricing/comparison'
 import { stay } from './direct/store'
 import { signedAgreement } from './direct/public-ui'
 import { manager } from './model'
-import { inboxCommand } from './inbox/commands'
 import { downloadMessageAttachment } from './inbox/attachments'
 import { smsResponse } from './inbox/sms'
 import { propertyName } from './ui/shared'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow'}
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers})
 const pages=new Set(['/app','/app/reports','/app/questions','/app/calendar','/app/readiness','/app/turnovers','/app/maintenance','/app/statements','/app/people','/app/guests','/app/import','/app/agent','/app/direct','/app/direct/rates','/app/books','/app/taxes',workpaperPage,'/app/ledger','/app/activity','/app/inbox','/app/reservations','/app/channels','/app/listing-reviews','/app/recovery','/app/recovery/setup','/app/signin'])
-const AGENT_COMMANDS=['calendar.prepare','turnover.prepare','statement.prepare']
-async function execute(request:Request,env:Bindings,who:Actor,name:string,input:Record<string,unknown>){
- if(name.startsWith('tax.workpaper.'))return workpaperCommand(env.DB,who,name,input)
- if(name==='rentalOwner.perform')name='rentalOwner.'+String(input.action??'')
+/** Credentials and invitations are issued to this browser session, so they stay out of the shared command path. */
+async function submit(request:Request,env:Bindings,who:Actor,name:string,input:Record<string,unknown>):Promise<any>{
+ if(!name.startsWith('agent.')&&name!=='member.invite')return execute(env,who,name,input)
  await commandScope(env.DB,who,name,input)
- if(name.startsWith('rentalOwner.'))return ownerAction(env,who.email,name.slice('rentalOwner.'.length),input,who)
- if(who.isAgent)need(AGENT_COMMANDS.includes(name),'Agents may only prepare drafts. Human approval is required.',403)
- if(name.startsWith('listing.'))return listingCommand(env.DB,who,name,input)
- if(name==='question.ask')return answerQuestion(env.DB,{actor:who},input)
- if(name==='reservationApi.issue'||name==='reservationApi.revoke')return reservationApiCredentialCommand(env.DB,who,name,input)
- if(name.startsWith('agent.')||name==='member.invite')return credentialCommand(request,env,who,name,input)
- if(name.startsWith('import.'))return importHistory(env.DB,who,name,input,()=>importCommand(env.DB,who,name,input))
- const result=name.startsWith('qbo.')?await qboCommand(env,who,name,input):name.startsWith('quote.')?await staffQuoteCommand(env,who,name,input):name.startsWith('channelAgent.')?await channelAgentCommand(env,who,name,input):name.startsWith('promotion.')?await promotionCommand(env,who,name,input):name.startsWith('restore.')?await restoreCommand(env,who,name,input):name==='provider.sharing'?await sharingCommand(env,who,input):name.startsWith('tax.')?await taxCommand(env,who,name,input):name==='recovery.wording'||name==='recovery.ai.test'?await recoveryWording(env,who,name,input):name==='books.export.prepare'?await quickBooksCommand(env,who,input):name.startsWith('books.')?await booksCommand(env,who,name,input):name.startsWith('payout.')?await financeImport(env,who,name,input):name==='statement.deliver'?await resendStatement(env,who,input):name.startsWith('direct.')?await directCommand(env,who,name,input):name.startsWith('channel.')?await channelCommand(env,who,name,input):name.startsWith('message.')||name.startsWith('inbox.')||name.startsWith('thread.')?await inboxCommand(env,who,name,input):lockReadinessAction(name)?await backupEntryCommand(env,who,name,input):await command(env.DB,who,name,input)
- if(name==='privacy.review'||name==='privacy.hold.read'||name.startsWith('direct.chargeback.')||isPayoutBatchPreview(name,input))return result
- await settle(env);return result
+ need(!who.isAgent,'Agents may only prepare drafts. Human approval is required.',403)
+ return credentialCommand(request,env,who,name,input)
 }
 async function renderCabinApp(env:Bindings,state:any,path:string,extras:Extras){
  if(path==='/app/people')extras.reservationApiCredentials=await reservationApiCredentials(env.DB,state.actor)
@@ -397,7 +371,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    const input=await inputBody(request),name=url.searchParams.get('name')??''
    if(name.startsWith('tax.workpaper.'))workpaperForm={name,input}
    if(name.startsWith('direct.chargeback.'))chargebackForm={name,input}
-   const result=await execute(request,env,who,name,input)
+   const result=await submit(request,env,who,name,input)
    if(name==='import.provider.columns')return json(result)
    if(name.startsWith('tax.workpaper.'))return new Response(null,{status:303,headers:{...headers,location:workpaperPage+'?year='+encodeURIComponent((result as {year:string}).year)}})
    if(isPayoutBatchPreview(name,input))return renderApp(await snapshot(env,who),'/app/ledger',{payoutBatchPreview:result as PayoutBatchPreview})
@@ -420,7 +394,7 @@ export async function cabinResponse(request:Request,original:Bindings):Promise<R
    const state=await snapshot(env,who,undefined,back==='/app/direct');return renderCabinApp(env,state,back,{rateComparison:back==='/app/direct/rates'?await readRateComparison(env.DB,who,returnParams):undefined,report:back==='/app/reports'?await readReport(env.DB,who,new URLSearchParams()):undefined,reportSharing:back==='/app/reports'?await reportSharingState(env.DB,who):undefined,activity:back==='/app/activity'?await history(env.DB,who,new URLSearchParams()):undefined,message:actionMessage(name,result,env.AUTH_LOCAL==='true',state),reservationApiToken:name==='reservationApi.issue'?(result as {token:string}).token:undefined,result,thread,from})
   }else if(path==='/api/cabin/command'||path==='/api/cabin/agent/command'){
    const body=await inputBody(request);need(typeof body.name==='string'&&body.input&&typeof body.input==='object'&&!Array.isArray(body.input),'Provide a command name and input object')
-   const result=await execute(request,env,who,body.name,body.input as Record<string,unknown>)
+   const result=await submit(request,env,who,body.name,body.input as Record<string,unknown>)
    return json({result:['agent.create','export.publish','promotion.create','channelAgent.runner.create','reservationApi.issue'].includes(body.name)?result:ordinaryOutput(result,accessSecrets(await load(env.DB)))})
   }
   return json({error:'Not found'},404)

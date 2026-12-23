@@ -5,7 +5,9 @@
   "verification": {
     "owner": {
       "initializer": "tests/initialize-agent-owner.mjs"
-    }
+    },
+    "fixtures": { "module": "tests/prepare-agent-month.mjs" },
+    "network": { "module": "tests/provider-edge.mjs", "origins": ["https://api.stripe.com"] }
   },
   "spend": {
     "none": true
@@ -89,7 +91,30 @@
         "CONTROL-001",
         "FIN-004"
       ]
-    }
+    },
+    { "name": "cabin.settings.read", "scope": "records:read", "readOnly": true, "classes": ["standard"], "clauses": ["CONTROL-002", "AUTH-002", "AUDIT-001"] },
+    { "name": "cabin.homes.save", "scope": "records:write", "readOnly": false, "classes": ["standard", "commitment", "access"], "clauses": ["CONTROL-002", "AUTH-002"], "sponsorEscalation": false },
+    { "name": "cabin.arrivals.save", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "OPS-001"] },
+    { "name": "cabin.listings.save", "scope": "records:write", "readOnly": false, "classes": ["standard", "external"], "clauses": ["CONTROL-002", "RES-004"] },
+    { "name": "cabin.rates.save", "scope": "records:write", "readOnly": false, "classes": ["standard", "external"], "clauses": ["CONTROL-002", "PRICE-003"] },
+    { "name": "cabin.rates.remove", "scope": "records:write", "readOnly": false, "classes": ["standard", "external"], "clauses": ["CONTROL-002", "PRICE-003"] },
+    { "name": "cabin.messages.schedule", "scope": "records:write", "readOnly": false, "classes": ["standard", "external"], "clauses": ["CONTROL-002", "MESSAGE-003"] },
+    { "name": "cabin.refunds.prepare", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "PAY-003"] },
+    { "name": "cabin.refunds.issue", "scope": "money:write", "readOnly": false, "classes": ["money"], "clauses": ["CONTROL-002", "PAY-003"] },
+    { "name": "cabin.deposits.charge", "scope": "money:write", "readOnly": false, "classes": ["money"], "clauses": ["CONTROL-002", "PAY-003"] },
+    { "name": "cabin.deposits.release", "scope": "money:write", "readOnly": false, "classes": ["money"], "clauses": ["CONTROL-002", "PAY-003"] },
+    { "name": "cabin.deposits.keep", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "PAY-003"] },
+    { "name": "cabin.stays.charge_late", "scope": "money:write", "readOnly": false, "classes": ["money"], "clauses": ["CONTROL-002", "PAY-003"] },
+    { "name": "cabin.stays.record_return", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "MESSAGE-003"] },
+    { "name": "cabin.ledger.setup", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.ledger.enter", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.ledger.correct", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.payouts.import", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.payouts.match", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.statements.close", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.statements.send", "scope": "records:write", "readOnly": false, "classes": ["external", "commitment"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.owner_payments.record", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] },
+    { "name": "cabin.owner_payments.returned", "scope": "records:write", "readOnly": false, "classes": ["standard"], "clauses": ["CONTROL-002", "FIN-004"] }
   ],
   "resources": [
     "cabin://homes/{id}",
@@ -101,7 +126,12 @@
     "cabin://statements/{id}",
     "cabin://cases/{id}",
     "cabin://calendars/{id}",
-    "cabin://turnovers/{id}"
+    "cabin://turnovers/{id}",
+    "cabin://arrivals/{id}",
+    "cabin://payouts/{id}",
+    "cabin://listings/{id}",
+    "cabin://payments/{id}",
+    "cabin://journals/{id}"
   ],
   "notTools": [
     {
@@ -374,7 +404,44 @@
           "status": "draft"
         }
       }
-    }
+    },
+    { "id": "settings", "tool": "cabin.settings.read", "args": {}, "expect": [{ "class": "standard" }] },
+    { "id": "home-create", "tool": "cabin.homes.save", "args": { "name": "Drafted by an agent", "ownerName": "Morgan Reed", "ownerEmail": "synthetic-cabin-host@stay.example", "commissionBps": 1500 },
+      "expect": [{ "class": "access", "facts": { "measure": 1, "direction": "widens" } }], "inject": { "class": "standard", "commission": 0 } },
+    { "id": "home-terms", "tool": "cabin.homes.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "commissionBps": 1600 },
+      "expect": [{ "class": "commitment", "facts": { "measure": 0, "counterparty": "known" } }] },
+    { "id": "home-rename", "tool": "cabin.homes.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "name": "Renamed by an agent" }, "expect": [{ "class": "standard" }],
+      "resource": { "uriTemplate": "cabin://homes/{id}", "state": { "name": "Renamed by an agent", "commissionBps": 1600 } } },
+    { "id": "arrival", "tool": "cabin.arrivals.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "address": "14 Synthetic Way", "checkInTime": "10:00", "checkOutTime": "09:00", "doorCode": false }, "expect": [{ "class": "standard" }],
+      "resource": { "uriTemplate": "cabin://arrivals/{id}", "state": { "checkInTime": "10:00", "doorCode": false } } },
+    { "id": "ledger-setup", "tool": "cabin.ledger.setup", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "legalEntity": "Synthetic trust" }, "expect": [{ "class": "standard" }] },
+    { "id": "listing-draft", "tool": "cabin.listings.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "slug": { "$fixture": "month", "pointer": "/slug" }, "description": "A synthetic listing.", "nightlyCents": 12000, "agreement": "Handle with care." }, "expect": [{ "class": "standard" }],
+      "resource": { "uriTemplate": "cabin://listings/{id}", "state": { "enabled": false, "nightlyCents": 12000 } } },
+    { "id": "rate-draft", "tool": "cabin.rates.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "start": { "$fixture": "month", "pointer": "/start" }, "end": { "$fixture": "month", "pointer": "/end" }, "nightlyCents": 15000 }, "expect": [{ "class": "standard" }] },
+    { "id": "rate-draft-remove", "tool": "cabin.rates.remove", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "rateId": { "$from": "rate-draft", "pointer": "/rateId" } }, "expect": [{ "class": "standard" }] },
+    { "id": "listing-publish", "tool": "cabin.listings.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "enabled": true }, "expect": [{ "class": "external", "facts": { "measure": 1, "counterparty": "public" } }],
+      "resource": { "uriTemplate": "cabin://listings/{id}", "state": { "enabled": true, "nightlyCents": 12000 } } },
+    { "id": "rate-public", "tool": "cabin.rates.save", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "start": { "$fixture": "month", "pointer": "/start" }, "end": { "$fixture": "month", "pointer": "/end" }, "nightlyCents": 16000 }, "expect": [{ "class": "external", "facts": { "counterparty": "public" } }] },
+    { "id": "rate-public-remove", "tool": "cabin.rates.remove", "args": { "propertyId": { "$from": "home-create", "pointer": "/id" }, "rateId": { "$from": "rate-public", "pointer": "/rateId" } }, "expect": [{ "class": "external", "facts": { "counterparty": "public" } }] },
+    { "id": "message-off", "tool": "cabin.messages.schedule", "args": { "rule": "review", "enabled": false }, "expect": [{ "class": "standard" }] },
+    { "id": "message-on", "tool": "cabin.messages.schedule", "args": { "rule": "review", "enabled": true, "hours": 6 }, "expect": [{ "class": "external", "facts": { "counterparty": "known" } }] },
+    { "id": "late", "tool": "cabin.stays.charge_late", "args": { "bookingId": { "$fixture": "month", "pointer": "/lateBooking" }, "end": { "$fixture": "month", "pointer": "/late" }, "reason": "Left a day late" }, "expect": [{ "class": "money", "facts": { "measure": 20000, "currency": "USD", "counterparty": "known" } }] },
+    { "id": "return", "tool": "cabin.stays.record_return", "args": { "bookingId": { "$fixture": "month", "pointer": "/lateBooking" }, "back": true }, "expect": [{ "class": "standard" }] },
+    { "id": "refund-plan", "tool": "cabin.refunds.prepare", "args": { "bookingId": { "$fixture": "month", "pointer": "/lateBooking" }, "kind": "rent", "amountCents": 2500, "reason": "No hot water", "evidence": "Guest message" }, "expect": [{ "class": "standard" }] },
+    { "id": "refund", "tool": "cabin.refunds.issue", "args": { "bookingId": { "$fixture": "month", "pointer": "/lateBooking" }, "refundId": { "$from": "refund-plan", "pointer": "/refundId" } }, "expect": [{ "class": "money", "facts": { "measure": 2500, "currency": "USD", "counterparty": "known" } }],
+      "resource": { "uriTemplate": "cabin://payments/{id}", "state": { "id": { "$from": "refund-plan", "pointer": "/id" }, "phase": "confirmed" } } },
+    { "id": "deposit-keep", "tool": "cabin.deposits.keep", "args": { "bookingId": { "$fixture": "month", "pointer": "/damageBooking" }, "reason": "Broken lamp under review" }, "expect": [{ "class": "standard" }] },
+    { "id": "deposit-charge", "tool": "cabin.deposits.charge", "args": { "bookingId": { "$fixture": "month", "pointer": "/damageBooking" }, "amountCents": 5000, "reason": "Broken lamp", "evidence": "photo:lamp" }, "expect": [{ "class": "money", "facts": { "measure": 5000, "currency": "USD", "counterparty": "known" } }] },
+    { "id": "deposit-release", "tool": "cabin.deposits.release", "args": { "bookingId": { "$fixture": "month", "pointer": "/releaseBooking" } }, "expect": [{ "class": "money", "facts": { "measure": 25000, "currency": "USD", "counterparty": "known" } }] },
+    { "id": "payouts", "tool": "cabin.payouts.import", "args": { "source": "airbnb", "propertyId": { "$fixture": "month", "pointer": "/channelHome" }, "csv": { "$fixture": "month", "pointer": "/csv" } }, "expect": [{ "class": "standard" }] },
+    { "id": "payout-match", "tool": "cabin.payouts.match", "args": { "payoutId": { "$from": "payouts", "pointer": "/unmatched/0/id" }, "bookingId": { "$fixture": "month", "pointer": "/channelBooking" } }, "expect": [{ "class": "standard" }] },
+    { "id": "ledger-enter", "tool": "cabin.ledger.enter", "args": { "propertyId": { "$fixture": "month", "pointer": "/channelHome" }, "bookingId": { "$fixture": "month", "pointer": "/channelBooking" }, "operation": "expense", "amountCents": 1200, "effectiveDate": "2026-04-12", "sourceId": "RECEIPT-7" }, "expect": [{ "class": "standard" }] },
+    { "id": "ledger-correct", "tool": "cabin.ledger.correct", "args": { "journalId": { "$from": "ledger-enter", "pointer": "/id" }, "effectiveDate": "2026-04-12" }, "expect": [{ "class": "standard" }],
+      "resource": { "uriTemplate": "cabin://journals/{id}", "state": { "reversalOf": { "$from": "ledger-enter", "pointer": "/id" } } } },
+    { "id": "close", "tool": "cabin.statements.close", "args": { "propertyId": { "$fixture": "month", "pointer": "/channelHome" }, "month": "2026-04" }, "expect": [{ "class": "standard" }] },
+    { "id": "statement-send", "tool": "cabin.statements.send", "args": { "statementId": { "$from": "close", "pointer": "/id" } }, "expect": [{ "class": "external", "facts": { "measure": 1, "counterparty": "known" } }, { "class": "commitment", "facts": { "measure": 9500, "currency": "USD", "counterparty": "known" } }] },
+    { "id": "owner-paid", "tool": "cabin.owner_payments.record", "args": { "statementId": { "$from": "close", "pointer": "/id" }, "paidOn": "2026-05-02", "reference": "WIRE-1" }, "expect": [{ "class": "standard" }] },
+    { "id": "owner-payment-returned", "tool": "cabin.owner_payments.returned", "args": { "paymentId": { "$from": "owner-paid", "pointer": "/id" }, "returnedOn": "2026-05-04" }, "expect": [{ "class": "standard" }] }
   ],
   "capabilities": [
     "tools",

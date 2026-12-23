@@ -22,6 +22,7 @@ const errors = [
     'approval_evidence_changed', 'self_escalation', 'idempotency_key_required', 'idempotency_conflict', 'revision_conflict',
     'invalid_arguments', 'output_invalid', 'owner_required', 'native_access_revoked', 'local_credential_revoked', 'record_not_found']
     .map(code => [code, 'tool refusal', 'No successful effect is reported. Inspect the decision and error metadata.']),
+  ['cabin_refused', 'tool refusal', 'Cabin’s own check refused the job, as it would on a person’s screen. The error metadata carries its message and status.'],
 ].map(([code, response, meaning]) => ({ code, response, meaning }))
 
 /** Project definitions only. Never call a classifier, a resource reader or a tool. */
@@ -56,5 +57,5 @@ export type AgentCatalogue = ReturnType<typeof agentCatalogue>
 
 /** A stranger can locate the documentation using authenticated discovery alone. */
 export function catalogueInstructions(catalogue: AgentCatalogue) {
-  return `Documentation: /docs/agents. Registered jobs: ${catalogue.tools.map(tool => `${tool.name} (${tool.scope}; ${tool.classes.join(', ')})`).join('; ')}. Only the installation owner can prepare drafts; no provider actions are exposed.`
+  return `Documentation: /docs/agents. Registered jobs: ${catalogue.tools.map(tool => `${tool.name} (${tool.scope}; ${tool.classes.join(', ')})`).join('; ')}. Each job runs the command a person’s screen runs, with the sponsor’s own grants; company policy decides what waits for a person. The prompt cabin.month.run explains a month.`
 }

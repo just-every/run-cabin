@@ -8,8 +8,17 @@ import { nativeActor } from './people'
 export const collections = {
   homes: 'properties', people: 'members', stays: 'bookings', guests: 'guests', tasks: 'tasks',
   readiness: 'readinessRecords', statements: 'statements', cases: 'recoveries',
-  calendars: 'calendarDrafts', turnovers: 'turnovers',
+  calendars: 'calendarDrafts', turnovers: 'turnovers', arrivals: 'homeSettings', payouts: 'payouts',
+  listings: (state: State) => state.direct.homes.map(home => ({ ...home, id: home.propertyId })),
+  payments: (state: State) => state.direct.stays.map(paymentRecord), journals: (state: State) => 'ledger' in state ? state.ledger.journals : [],
 } as const
+type State = Awaited<ReturnType<typeof snapshot>>
+/** The money of a booking, without the guest's links, signature or saved card. */
+function paymentRecord(stay: State['direct']['stays'][number]) {
+  const { id, revision, bookingId, propertyId, guestName, start, end, phase, checkedOutAt, paymentId, quote, deposit, depositWatch, depositKeep, refunds, lateCharges, error } = stay
+  return { id, revision, bookingId, propertyId, guestName, start, end, phase, checkedOutAt, paymentId, rentCents: quote.rentCents, feesCents: quote.cleaningCents + quote.extraGuestCents, taxes: quote.taxes, totalCents: quote.totalCents, depositCents: quote.depositCents,
+    ...(deposit ? { deposit: { status: deposit.status, amountCents: deposit.amountCents, capturedCents: deposit.capturedCents, expiresAt: deposit.expiresAt, reason: deposit.reason } } : {}), depositWatch, depositKeep, refunds, lateCharges, error }
+}
 export type Collection = keyof typeof collections
 export const recordUri = (kind: Collection, id: string) => `cabin://${kind}/${encodeURIComponent(id)}`
 
@@ -17,7 +26,8 @@ export async function records(env: Bindings, person: Person, kind: Collection) {
   const actor = await nativeActor(env, person)
   // The same native projection used by the app fences roles, properties and field visibility.
   const state = await snapshot(env, actor)
-  const rows = state[collections[kind]] as unknown as Array<Record<string, unknown>>
+  const source = collections[kind]
+  const rows = (typeof source === 'string' ? state[source] : source(state)) as unknown as Array<Record<string, unknown>>
   const secrets = accessSecrets(state)
   return rows.map(row => ordinaryOutput(row, secrets) as Record<string, unknown>)
 }
