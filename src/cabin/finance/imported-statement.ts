@@ -3,23 +3,23 @@ import { allocationTerms,managerPaysFee } from '../properties/terms'
 import { carriedLines,refundOwners,statementRefunds } from './guest-refunds'
 import { contextTaxBook } from './lodging-tax'
 import { ownPayments } from './own-payments'
-import { commission,payoutTaxLine,refundTaxLines,taxCorrection,taxNote,unknownTaxNote } from './statement-tax'
+import { commission,correctableOwners,payoutTaxLine,refundTaxLines,taxCorrection,taxNote,unknownTaxNote } from './statement-tax'
 import type { StatementDetails } from './statement-notes'
 import type { Payout } from './types'
 
 const sum=(rows:{amountCents:number}[])=>rows.reduce((n,r)=>n+r.amountCents,0)
 const termsOf=(c:Context,bookingId:string)=>allocationTerms(c.data,c.data.bookings.find(b=>b.id===bookingId)!)
-const corrects=(row:Pick<Statement,'lines'>)=>row.lines.some(l=>l.category==='tax'&&l.statementId)
 
 /** Payouts, refunds, lodging tax and carried balances of one owner, read the same way at preparation and approval. */
 async function sources(c:Context,propertyId:string,email:string,payouts:Payout[],correct:boolean){
- const refunds=await statementRefunds(c,propertyId,email,payouts),carried=carriedLines(c,propertyId,email),book=await contextTaxBook(c),earlier=taxCorrection(c,book,propertyId,email)
- const tax={payouts:new Map(payouts.map(p=>[p.id,payoutTaxLine(book,p)])),rest:[...refundTaxLines(book,refunds.lines),...(correct?earlier.lines:[])]}
- const taxLines=[...[...tax.payouts.values()].flat(),...tax.rest],taxCents=0-sum(taxLines)
- const taxNotes=[...taxNote(taxCents),...(correct?earlier.corrected:earlier.open),...unknownTaxNote(book,payouts)]
+ const refunds=await statementRefunds(c,propertyId,email,payouts),carried=carriedLines(c,propertyId,email),book=await contextTaxBook(c)
+ const byPayout=new Map(payouts.map(p=>[p.id,payoutTaxLine(book,p)])),returned=refundTaxLines(book,refunds.lines),earlier=taxCorrection(c,book,propertyId,email,[...[...byPayout.values()].flat(),...returned],correct)
+ const tax={payouts:byPayout,rest:[...returned,...earlier.lines]}
+ const taxLines=[...[...byPayout.values()].flat(),...tax.rest],taxCents=0-sum(taxLines)
+ const taxNotes=[...taxNote(taxCents),...earlier.notes,...unknownTaxNote(book,payouts)]
  const extra={refunds:refunds.lines,carried,uncertain:refunds.uncertain,taxLines,taxNotes}
  const baseline=await sha(JSON.stringify(Object.values(extra).some(rows=>rows.length)?{payouts,...extra}:payouts))
- return {refunds,carried,tax,taxLines,taxCents,taxNotes,returnedCents:correct?earlier.commissionCents:0,baseline}
+ return {refunds,carried,tax,taxLines,taxCents,taxNotes,returnedCents:earlier.commissionCents,baseline}
 }
 const open=(c:Context,propertyId:string,month:string)=>c.data.payouts.filter(r=>r.propertyId===propertyId&&r.date.startsWith(month)&&!r.statementId)
 
@@ -27,7 +27,7 @@ export async function importedStatement(c:Context,p:Record<string,unknown>,prop:
  const all=open(c,prop.id,month),correct=p.correctTax==='yes'
  need(all.every(r=>r.match==='matched'&&r.bookingId),'Match every imported payout in this home and month before preparing a statement',409)
  const ownedBy=(email:string)=>all.filter(r=>termsOf(c,r.bookingId!).ownerEmail===email)
- const correctable=correct?taxCorrection(c,await contextTaxBook(c),prop.id).owners:[]
+ const correctable=correct?correctableOwners(c,await contextTaxBook(c),prop.id):[]
  const owners=[...new Set([...all.map(r=>termsOf(c,r.bookingId!).ownerEmail),...await refundOwners(c,prop.id,ownedBy),...correctable])],selected=String(p.statementOwnerEmail??'').trim().toLowerCase()
  need(owners.length<=1||selected,`This month has stays for different owners (${owners.join(', ')}). Enter the statement owner email to prepare each separately.`,409)
  const ownerEmail=selected||owners[0]
@@ -67,12 +67,16 @@ export async function importedStatement(c:Context,p:Record<string,unknown>,prop:
   ...(netCents<0?{carriesForward:true as const}:{}),...(refunds.uncertain.length?{uncertain:refunds.uncertain}:{}),
  }
  const first=termsOf(c,(payouts[0]??refunds.lines[0]??taxLines[0]).bookingId!)
+ // A correction alone goes to the owner of the statement it corrects, even when the stay has moved to another owner since.
+ const owner=payouts.length||refunds.lines.length?first:c.data.statements.find(s=>s.id===taxLines[0].statementId)!
  // The saved tax total, zero included, marks a statement that sets lodging tax apart.
- return {id:newId(),revision:newId(),propertyId:prop.id,propertyRevision:prop.revision,propertyName:prop.name,ownerName:first.ownerName,ownerEmail:first.ownerEmail,month,lines,source:'imported',payoutIds:payouts.map(r=>r.id),sourceBaseline:baseline,...details,taxCents,channelFeeCents,settlementCents,expenseCents,commissionBps:first.commissionBps,grossCents,managementFeeCents,netCents,status:'draft',preparedBy:c.actor.id,preparedAt:c.now}
+ return {id:newId(),revision:newId(),propertyId:prop.id,propertyRevision:prop.revision,propertyName:prop.name,ownerName:owner.ownerName,ownerEmail:owner.ownerEmail,month,lines,source:'imported',payoutIds:payouts.map(r=>r.id),sourceBaseline:baseline,...details,taxCents,channelFeeCents,settlementCents,expenseCents,commissionBps:first.commissionBps,grossCents,managementFeeCents,netCents,status:'draft',preparedBy:c.actor.id,preparedAt:c.now}
 }
 export async function approveImportedStatement(c:Context,row:Statement){
  const payouts=open(c,row.propertyId,row.month).filter(r=>r.bookingId&&termsOf(c,r.bookingId).ownerEmail===row.ownerEmail)
- need((await sources(c,row.propertyId,row.ownerEmail,payouts,corrects(row))).baseline===row.sourceBaseline,'Payouts, refunds or the lodging tax inside them changed. Prepare and review a new statement.',409)
+ // The draft was prepared with or without the correction of earlier statements. Its sources must still read the same way.
+ const current=[await sources(c,row.propertyId,row.ownerEmail,payouts,false),await sources(c,row.propertyId,row.ownerEmail,payouts,true)]
+ need(current.some(s=>s.baseline===row.sourceBaseline),'Payouts, refunds or the lodging tax inside them changed. Prepare and review a new statement.',409)
  need(payouts.every(r=>r.match==='matched'),'Match every imported payout before approval',409)
  for(const payout of payouts)payout.statementId=row.id
 }

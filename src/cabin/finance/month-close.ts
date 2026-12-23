@@ -5,6 +5,9 @@ import { allocationTerms,managerPaysFee } from '../properties/terms'
 import { payoutStays } from './import'
 import { ownPayments } from './own-payments'
 import { closeQuestions } from './guest-refunds'
+import { contextTaxBook } from './lodging-tax'
+import { unknownTaxNote } from './statement-tax'
+import { openPayoutTax } from '../ledger/payout-tax'
 import { splitCents } from './allocation-calculation'
 import type { MonthClose } from './close-types'
 const net=(j:MonthClose['journals'][number],account:string)=>j.lines.filter(l=>l.account===account).reduce((n,l)=>n+l.creditCents-l.debitCents,0)
@@ -13,6 +16,7 @@ export function closeMonth(value:unknown){const m=text(value,'statement month',7
 /** One close is a frozen, owner-scoped selection of immutable journals, never a second accounting system. */
 export async function closeSnapshot(c:Context,propertyId:string,month:string,email:string,adjustmentOf?:string){
  need(c.data.ledgerSettings.some(s=>s.propertyId===propertyId),'Configure this home’s ledger legal entity before closing.',409)
+ await openPayoutTax(c)
  const ownerKey=await sha(email.toLowerCase()),all=(await contextJournals(c)).filter(j=>j.propertyId===propertyId&&j.ownerKey===ownerKey),from=month+'-01',until=nextMonth(month)+'-01'
  const prior=c.data.statements.filter(s=>s.propertyId===propertyId&&s.ownerEmail===email&&s.month===month&&s.status==='approved'&&s.source!=='recovery')
  need(prior.every(s=>s.close),'This month already has a legacy frozen statement. Use a later open period for corrections.',409)
@@ -56,7 +60,9 @@ export async function prepareClose(c:Context,p:Record<string,unknown>){
  const owners=c.data.managementTerms.filter(t=>t.propertyId===prop.id).flatMap(t=>t.allocation?.owners??[{name:t.ownerName,email:t.ownerEmail,bps:10000}]),ownerName=owners.find(o=>o.email.toLowerCase()===email)?.name??(email===prop.ownerEmail?prop.ownerName:email)
  const all=await contextJournals(c),expense=(j:typeof all[number])=>{const original=j.reversalOf?all.find(o=>o.id===j.reversalOf):undefined;return ['expense','maintenance-expense','agreement-expense','owner-use-cleaning'].includes(original?.sourceType??j.sourceType)}
  const fees=(rows:typeof close.receipts)=>rows.reduce((n,p)=>n+p.feeCents,0),managerFeeCents=fees(close.receipts.filter(p=>p.feePaidBy)),ownerCardFeeCents=fees(close.receipts.filter(p=>p.source==='stripe'&&!p.feePaidBy))
- const row:Statement={...(ownerCardFeeCents?{ownerCardFeeCents}:{}),...(managerFeeCents?{managerFeeCents}:{}),...(uncertain.length?{uncertain}:{}),id:newId(),revision:newId(),propertyId:prop.id,propertyRevision:prop.revision,propertyName:prop.name,ownerName,ownerEmail:email,month,source:'ledger',close,sourceBaseline:baseline,payoutIds:close.receipts.map(p=>p.id),lines:close.journals.map(j=>({description:`${j.effectiveDate} · ${j.sourceType} · ${j.sourceId} · journal ${j.id}${j.reversalOf?' · reverses '+j.reversalOf:''}${j.correctionOf?' · corrects '+j.correctionOf:''} · ${j.lines.map(l=>`${accounts[l.account]} D${l.debitCents} C${l.creditCents}`).join('; ')}`,amountCents:net(j,'ownerLiability'),bookingId:j.bookingId})),grossCents:close.receipts.reduce((n,p)=>n+p.grossCents,0),channelFeeCents:fees(close.receipts.filter(p=>!p.feePaidBy)),expenseCents:-close.journals.filter(j=>expense(j)).reduce((n,j)=>n+net(j,'ownerLiability'),0),managementFeeCents:close.journals.reduce((n,j)=>n+net(j,'managerRevenue'),0),taxCents:close.journals.reduce((n,j)=>n+net(j,'taxes'),0),reserveCents:close.reservesCents,commissionBps:prop.commissionBps,netCents:close.closingCents,status:'draft',preparedBy:c.actor.id,preparedAt:c.now}
+ // A split states its own tax. Any other receipt whose tax Cabin cannot know is named.
+ const split=new Set(c.data.financialAllocations.filter(a=>a.kind==='revenue'&&a.status==='approved').flatMap(a=>a.sourceIds)),received=new Set(close.receipts.map(p=>p.id)),taxNotes=unknownTaxNote(await contextTaxBook(c),c.data.payouts.filter(p=>received.has(p.id)&&!split.has(p.id)))
+ const row:Statement={...(ownerCardFeeCents?{ownerCardFeeCents}:{}),...(managerFeeCents?{managerFeeCents}:{}),...(uncertain.length?{uncertain}:{}),...(taxNotes.length?{taxNotes}:{}),id:newId(),revision:newId(),propertyId:prop.id,propertyRevision:prop.revision,propertyName:prop.name,ownerName,ownerEmail:email,month,source:'ledger',close,sourceBaseline:baseline,payoutIds:close.receipts.map(p=>p.id),lines:close.journals.map(j=>({description:`${j.effectiveDate} · ${j.sourceType} · ${j.sourceId} · journal ${j.id}${j.reversalOf?' · reverses '+j.reversalOf:''}${j.correctionOf?' · corrects '+j.correctionOf:''} · ${j.lines.map(l=>`${accounts[l.account]} D${l.debitCents} C${l.creditCents}`).join('; ')}`,amountCents:net(j,'ownerLiability'),bookingId:j.bookingId})),grossCents:close.receipts.reduce((n,p)=>n+p.grossCents,0),channelFeeCents:fees(close.receipts.filter(p=>!p.feePaidBy)),expenseCents:-close.journals.filter(j=>expense(j)).reduce((n,j)=>n+net(j,'ownerLiability'),0),managementFeeCents:close.journals.reduce((n,j)=>n+net(j,'managerRevenue'),0),taxCents:close.journals.reduce((n,j)=>n+net(j,'taxes'),0),reserveCents:close.reservesCents,commissionBps:prop.commissionBps,netCents:close.closingCents,status:'draft',preparedBy:c.actor.id,preparedAt:c.now}
  c.data.statements.push(row);c.entityId=row.id;return row
 }
 export async function approveClose(c:Context,row:Statement){

@@ -1,7 +1,6 @@
 import { promotionPayout } from '../promotions/settlement'
 import { type Context, sha } from '../model'
-import { contextTaxBook,type TaxBook } from '../finance/lodging-tax'
-import { payoutTax,payoutTaxSources } from './payout-tax'
+import { openPayoutTax,payoutTaxSources } from './payout-tax'
 import { post, contextJournals } from './store'
 import { debit as dr, credit as cr } from './types'
 import { stays } from '../direct/store'
@@ -19,7 +18,7 @@ export async function postRecovery(c:Context,statement:{id:string;revision:strin
 }
 /** Reconcile provider-confirmed records only. Nothing manufactures a bank receipt. */
 export async function syncLedger(c:Context) {
- const configured=new Set(c.data.ledgerSettings.map(s=>s.propertyId));let book:TaxBook|undefined
+ const configured=new Set(c.data.ledgerSettings.map(s=>s.propertyId))
  const direct=await stays(c.db),postedKeys=new Set((await contextJournals(c)).map(j=>j.sourceKey))
  for(const s of direct)await paymentLedger(c,s)
  for(const s of c.data.statements.filter(s=>s.source==='recovery'&&s.status==='approved'))await postRecovery(c,s)
@@ -33,10 +32,9 @@ export async function syncLedger(c:Context) {
   const collected=!own&&!!p.paymentId&&(await contextJournals(c)).some(j=>j.sourceKey.startsWith('collection:')&&j.sourceId===p.paymentId&&j.bookingId===p.bookingId)
   const booking=c.data.bookings.find(b=>b.id===p.bookingId),bearer=booking&&managerPaysFee(allocationTerms(c.data,booking),p.source)?'managerExpenses':'ownerLiability'
   const lines=[...signed('cash',p.netCents,'dr'),...signed('channelFees',p.feeCents,'dr'),...signed(own||collected?'processorFunds':'ownerLiability',p.grossCents,'cr'),...signed(bearer,p.feeCents,'dr'),...signed('channelFees',p.feeCents,'cr')]
-  const effectiveDate=await openDate(c,p.date)
-  await post(c,{sourceKey:'payout:'+p.id,propertyId:p.propertyId!,bookingId:p.bookingId!,effectiveDate,sourceType:'payout',sourceId:p.id,sourceRevision:p.revision,lines})
-  if(!own&&!collected&&!direct.some(s=>s.bookingId===p.bookingId&&s.paymentId))await payoutTax(c,p,book??=await contextTaxBook(c),effectiveDate)
+  await post(c,{sourceKey:'payout:'+p.id,propertyId:p.propertyId!,bookingId:p.bookingId!,effectiveDate:await openDate(c,p.date),sourceType:'payout',sourceId:p.id,sourceRevision:p.revision,lines})
  }
+ await openPayoutTax(c)
  await payoutTaxSources(c)
 }
 /** Late provider evidence posts now if its original period has closed, retaining the original source date in the provider record. */
