@@ -21,9 +21,10 @@ export async function dueStays(db:D1Database):Promise<DirectStay[]> {
  // Completed settlements have no automatic financial action left. Keep interrupted effects,
  // active authorizations and future initial holds; a guest/host can still refresh any stay.
  const pendingRefund="EXISTS(SELECT 1 FROM json_each(cb_direct_stays.data,'$.refunds') WHERE json_extract(value,'$.status') IN ('requested','pending','uncertain'))"
+ const pendingLate="EXISTS(SELECT 1 FROM json_each(cb_direct_stays.data,'$.lateCharges') WHERE json_extract(value,'$.status') IN ('requested','uncertain'))"
  const activeHold="json_extract(data,'$.deposit.status') IN ('requires_capture','capturing','releasing')"
  const rows=await db.prepare(`SELECT data FROM cb_direct_stays WHERE
-  json_extract(data,'$.phase') IN ('held','paid') OR json_extract(data,'$.previousDeposit.id') IS NOT NULL OR ${pendingRefund}
+  json_extract(data,'$.phase') IN ('held','paid') OR json_extract(data,'$.previousDeposit.id') IS NOT NULL OR ${pendingRefund} OR ${pendingLate}
   OR (json_extract(data,'$.phase') IN ('confirmed','cancelled') AND ${activeHold})
   OR (json_extract(data,'$.phase')='confirmed' AND json_extract(data,'$.quote.depositCents')>0 AND json_extract(data,'$.deposit.id') IS NULL AND json_extract(data,'$.end')>=date('now'))
   ORDER BY CASE WHEN ${activeHold} AND (json_extract(data,'$.phase')='cancelled' OR json_extract(data,'$.checkedOutAt') IS NOT NULL) THEN 0 ELSE 1 END,json_extract(data,'$.createdAt') LIMIT 100`).all<{data:string}>()

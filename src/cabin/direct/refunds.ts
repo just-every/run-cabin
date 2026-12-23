@@ -11,6 +11,7 @@ import { refundReceipt } from './settlement-receipts'
 import { deliverGuestMessages } from '../inbox/deliver'
 import { REFUND_RESULT,type Refund } from './refund-types'
 import { refundEffects } from './refund-effects'
+import { keepRecordedWork } from './settlement-revision'
 function amount(input:Record<string,unknown>){return input.amountDollars!==undefined?decimalUnits(input.amountDollars,'refund amount'):integer(Number(input.amountCents),'refund amount cents',1)}
 export async function refundCommand(env:Bindings,actor:Actor,name:string,input:Record<string,unknown>){
  if(!name.startsWith('direct.refund.'))return undefined
@@ -60,11 +61,7 @@ async function acceptRefund(env:Bindings,id:string,refundId:string,p:any){
   r.providerId=p.id;r.providerStatus=p.status
   if(p.status==='succeeded'){
    r.status='succeeded';r.completedAt=c.now;delete r.error;await refundLedger(c,s,r);refundReceipt(c,s,r)
-   if(['rent','full'].includes(r.kind)){const b=c.data.bookings.find(b=>b.id===s.bookingId);if(b?.lifecycle?.price&&!b.lifecycle.outcome){const price=b.lifecycle.price;price.rentCents=Math.max(0,price.rentCents-r.amounts.rentCents);price.feesCents=Math.max(0,price.feesCents-r.amounts.feesCents);price.taxCents=Math.max(0,price.taxCents-r.amounts.taxes.reduce((n,t)=>n+t.amountCents,0));price.totalCents=price.rentCents+price.feesCents+price.taxCents
-    // Money back changes nothing on site: departures and cleanings recorded for this stay stay valid.
-    const revision=b.revision;b.revision=newId()
-    if(b.guestCheckout?.bookingRevision===revision)b.guestCheckout.bookingRevision=b.revision
-    for(const t of c.data.turnovers)if(t.bookingId===b.id&&t.bookingRevision===revision)t.bookingRevision=b.revision}}
+   if(['rent','full'].includes(r.kind)){const b=c.data.bookings.find(b=>b.id===s.bookingId);if(b?.lifecycle?.price&&!b.lifecycle.outcome){const price=b.lifecycle.price;price.rentCents=Math.max(0,price.rentCents-r.amounts.rentCents);price.feesCents=Math.max(0,price.feesCents-r.amounts.feesCents);price.taxCents=Math.max(0,price.taxCents-r.amounts.taxes.reduce((n,t)=>n+t.amountCents,0));price.totalCents=price.rentCents+price.feesCents+price.taxCents;keepRecordedWork(c,b)}}
   }else if(['failed','canceled'].includes(p.status)){r.status='failed';r.error='Stripe did not complete this refund. Review the provider outcome before preparing a new plan.'}
   else r.status='pending'
   saveStay(c,s);return r

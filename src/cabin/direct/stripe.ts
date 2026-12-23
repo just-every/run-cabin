@@ -74,7 +74,7 @@ async function call(env: StripeEnv, path: string, method: string, fields?: Recor
   // Keep provider text out of logs/errors: it can contain email, card or credential input.
   const code = result?.error?.code || result?.error?.type
   const messages: Record<string, string> = {
-   authentication_required: 'The saved card needs the guest to authenticate before Stripe can place this deposit hold.',
+   authentication_required: 'The saved card needs the guest to authenticate before Stripe can take this payment or hold.',
    card_declined: 'Stripe declined the card. Ask the guest to use another card.',
    expired_card: 'The saved card has expired. Ask the guest to use another card.',
    insufficient_funds: 'Stripe could not authorize the amount because the card has insufficient funds.',
@@ -139,6 +139,16 @@ export async function createDeposit(env: StripeEnv, input: { id: string; custome
  }, requestKey(env, 'deposit', input.attempt??input.id))
 }
 
+/** Rent for a late day: an ordinary payment by the card saved at checkout, separate from the damage hold. */
+export async function createLatePayment(env: StripeEnv, input: { id: string; chargeId: string; customer: string; paymentMethod: string; amountCents: number }) {
+ return stripe(env, '/payment_intents', 'POST', {
+  amount: amount(input.amountCents), currency: 'usd', customer: input.customer, payment_method: input.paymentMethod,
+  off_session: 'true', confirm: 'true', ...CARD_ONLY,
+  'metadata[stayId]': input.id, 'metadata[purpose]': 'late_rent', 'metadata[lateChargeId]': input.chargeId,
+ }, requestKey(env, 'late', input.chargeId))
+}
+export const customerPayments = (env: StripeEnv, customer: string) => everyRow(env, '/payment_intents', { customer })
+
 export async function readPayment(env: StripeEnv, id: string) {
  return stripe(env, objectPath('payment_intents', id), 'GET', { 'expand[0]': 'latest_charge' })
 }
@@ -156,9 +166,10 @@ export function createRefund(env:StripeEnv,input:{id:string;stayId:string;paymen
 }
 export function readRefund(env:StripeEnv,id:string){return stripe(env,objectPath('refunds',id))}
 /** Search all pages, including after Stripe's idempotency retention window. Never blindly resubmit an uncertain refund. */
-export async function paymentRefunds(env:StripeEnv,paymentId:string){
+export const paymentRefunds=(env:StripeEnv,paymentId:string)=>everyRow(env,'/refunds',{payment_intent:paymentId})
+async function everyRow(env:StripeEnv,path:string,filter:Record<string,string>){
  const rows:any[]=[];let after=''
- for(;;){const page=await stripe(env,'/refunds','GET',{payment_intent:paymentId,limit:'100',...(after?{starting_after:after}:{})});need(Array.isArray(page.data),'Stripe returned an invalid refund list',502);rows.push(...page.data);if(!page.has_more)return rows;need(page.data.length&&page.data.at(-1).id!==after,'Stripe refund pagination did not advance',502);after=page.data.at(-1).id}
+ for(;;){const page=await stripe(env,path,'GET',{...filter,limit:'100',...(after?{starting_after:after}:{})});need(Array.isArray(page.data),'Stripe returned an invalid list',502);rows.push(...page.data);if(!page.has_more)return rows;need(page.data.length&&page.data.at(-1).id!==after,'Stripe pagination did not advance',502);after=page.data.at(-1).id}
 }
 
 /** Uses Stripe Identity's hosted verification flow. */

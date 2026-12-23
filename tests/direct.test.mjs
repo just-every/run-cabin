@@ -98,6 +98,34 @@ test('a damage hold outlives its release time only while a return or claim is op
  }finally{await h.close()}
 })
 
+test('a late day on a paid booking is charged as rent: own payment, taxes, commission and receipt, with the deposit and signature untouched',{timeout:120000},async()=>{
+ const at=(d,time='15:00')=>`2027-01-${d}T${time}:00Z`;let now=at('02'),cookie
+ const edge=stripeEdge(()=>Date.parse(now)),h=await harness({now,auth:{STRIPE_TEST_SECRET_KEY:'sk_test_fake'},outbound:edge.fetch});cookie=h.owner
+ const go=async to=>{now=to;await h.restart({now});cookie=await h.signIn(h.auth.OWNER_EMAIL)}
+ const stay=async s=>(await h.state(cookie)).direct.stays.find(row=>row.id===s.id),journals=async type=>(await h.state(cookie)).ledger.journals.filter(j=>j.sourceType===type)
+ try{
+  const cfg=await home(h,{requireIdentity:false,releaseHours:48});await h.cmd('ledger.configure',{propertyId:cfg.propertyId,legalEntity:'Owner trust'})
+  const r=await h.send('/book/pine-ridge/checkout',{start:'2027-01-04',end:'2027-01-07',guests:1,homeRevision:cfg.revision,guestName:'Lee Late',email:'alex@stay.example',signature:'Lee Late',consent:'yes'});assert.equal(r.status,200,r.text);await h.send(`/book/stay/${r.value.token}/refresh`,{})
+  const s=await stay(r.value),charge={id:s.id,end:'2027-01-08',reason:'Returned a day late'}
+  await h.cmd('direct.late.charge',charge,cookie,409);await go(at('04','23:00'));await h.cmd('direct.refresh',{id:s.id},cookie);await go(at('08'))
+  const signed=async()=>(await h.state(cookie)).rentalAgreements.find(a=>a.bookingId===s.bookingId)?.documents.length,before=await signed()
+  edge.state.decline=true;await h.cmd('direct.late.charge',charge,cookie,402);edge.state.decline=false;assert.equal((await stay(s)).lateCharges[0].status,'failed')
+  // Stripe took the money but its answer was lost: the refresh finds that payment instead of charging again.
+  edge.state.loseAnswer=true;await h.cmd('direct.late.charge',charge,cookie,502);assert.equal((await journals('direct-late')).length,0)
+  await h.cmd('direct.refresh',{id:s.id},cookie);await h.cmd('direct.late.charge',charge,cookie,409)
+  const late=(await stay(s)).lateCharges.find(l=>l.status==='succeeded');assert.deepEqual([late.rentCents,late.totalCents,late.nights],[18000,19800,1])
+  assert.equal([...edge.payments.values()].filter(p=>p.metadata?.purpose==='late_rent').length,1)
+  const state=await h.state(cookie),booking=state.bookings.find(b=>b.id===s.bookingId);assert.equal(booking.lifecycle.price.totalCents,s.quote.totalCents+19800);assert.equal((await stay(s)).deposit.status,'requires_capture');assert.equal(await signed(),before)
+  assert.match(state.messages.find(m=>m.subject.includes('late day')).text,/This is rent/)
+  const [journal]=await journals('direct-late');assert.equal(journal.lines.find(l=>l.account==='ownerLiability').creditCents,18000);assert.equal(journal.lines.find(l=>l.account==='taxes').creditCents,1800)
+  edge.payouts.push({id:'po_jan',status:'paid',currency:'usd',automatic:true,arrival_date:Date.parse(at('08'))/1000,rows:[edge.row('charge',s.paymentId,s.quote.totalCents,0),edge.row('charge',late.paymentId,19800,0)]})
+  assert.equal((await h.cmd('payout.stripe',{},cookie)).matched,2)
+  const close=await h.cmd('statement.close.prepare',{propertyId:cfg.propertyId,month:'2027-01'},cookie);assert.equal(close.netCents,s.quote.rentCents+s.quote.cleaningCents+18000)
+  // The original payment can still be refunded in full; the late day stays paid.
+  const refund=await h.cmd('direct.refund.prepare',{id:s.id,kind:'full',reason:'Goodwill',evidence:'Call'},cookie);assert.equal(refund.amounts.totalCents,s.quote.totalCents)
+ }finally{await h.close()}
+})
+
 test('rental agreements work without outside accounts: versioned property terms, guest signing, changed dates, retained downloads and access gates',async()=>{
  const h=await harness({outbound:()=>assert.fail('Rental agreements must not need an outside provider')})
  try{

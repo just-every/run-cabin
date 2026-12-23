@@ -4,6 +4,7 @@ import { type Booking,type Context,newId,sha,need } from '../model'
 import { homeSettings } from '../homes'
 import type { DirectStay } from '../direct/types'
 import { REFUND_RESULT } from '../direct/refund-types'
+import { LATE_RESULT } from '../direct/late-types'
 import type { RentalAgreement,RentalDocument,RentalTemplate } from './types'
 import { accessMessage } from './access'
 
@@ -42,9 +43,9 @@ export async function recordCheckout(c:Context,s:DirectStay){
  a.documents.push(d);a.currentVersion=d.id
 }
 /** Runs before dispatch in every commit, so a changed stay cannot release access under old consent.
- * A confirmed refund lowers the saved price but asks nothing new of the guest, so the signature stands. */
+ * A confirmed refund or late day changes the saved price but asks nothing new of the guest, so the signature stands. */
 export async function synchronizeAgreements(c:Context,name:string){
- const refund=name===REFUND_RESULT
+ const refund=name===REFUND_RESULT||name===LATE_RESULT
  for(const b of c.data.bookings){
   if(b.restorePaused)continue
   if((b.kind??'stay')!=='stay'||b.guestErasedAt||b.status!=='confirmed')continue

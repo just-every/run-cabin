@@ -44,6 +44,12 @@ The configured state and county percentages apply to rent and fees, appear as se
 Other remaining payment work includes ACH and installment schedules. Processor test acceptance does not establish live bank settlement.
 
 
+## A late day is rent, not damage
+
+When a paid booking runs past its end, use **Direct bookings → Late days → Charge a late day as rent** (`direct.late.charge` with `id`, `end`, `reason` and optionally `rentCents`). Cabin charges the guest’s saved card for the days after the booked end at the listing’s rate for those dates, or the rent you agreed, plus the taxes of the original booking. It is its own payment: the damage deposit is not touched, the owner’s statement carries it as rent with the usual commission, and the guest gets a receipt that calls it rent. The price of the booking grows by the same amount. The signed agreement, booked dates and scheduled messages stay as they are; record the real return in the reservation.
+
+A declined card leaves nothing charged and can be tried again. If Stripe’s answer is lost, Cabin looks for that exact payment at Stripe and never sends it twice; another late charge waits until the result is known. Refund a late charge in the Stripe Dashboard: Cabin’s refunds cover the original booking payment and captured damage money.
+
 ## Reviewed refunds and saved cancellation settlement
 
 In **Direct bookings → Refunds and settlement**, choose a partial rent refund, full remaining booking payment, saved cancellation/price change, or refund of already captured damage money. Set the home’s ledger legal entity first. Enter the reason and retained evidence reference; **Calculate refund for review** saves an exact plan without contacting Stripe to move funds. A partial rent amount is before tax: Cabin returns the proportionate original state/county tax, retaining cumulative cents so a later full refund returns the exact remainder. An uncharged authorization is released rather than refunded; captured damage payments stay separate from rent and lodging tax.

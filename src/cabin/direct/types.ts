@@ -28,6 +28,7 @@ export interface DirectStay {
  embedReturnUrl?:string;
  depositReconciliations?:{id:string;at:string;actorId:string;reference:string;prior:NonNullable<DirectStay['deposit']>;provider:{id:string;status:string;amount:number;amount_received:number;amount_capturable:number;currency:string}}[];
  refunds?:import('./refund-types').Refund[];
+ lateCharges?:import('./late-types').LateCharge[];
  depositReceipts?:{key:string;messageId:string}[];
  restored?:boolean;
  id:string; propertyId:string; bookingId:string; revision:string; homeRevision:string; phase:'held'|'paid'|'confirmed'|'expired'|'cancelled';

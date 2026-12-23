@@ -1,5 +1,6 @@
 import { need,sha,type Booking,type Context } from '../model'
 import type { DirectStay } from './types'
+import { lateCents,paidLate } from './late-types'
 import type { Refund,RefundAmounts } from './refund-types'
 export const unsettled=(s:DirectStay)=>(s.refunds??[]).some(r=>['requested','uncertain','pending'].includes(r.status))
 export const refunded=(s:DirectStay)=>(s.refunds??[]).filter(r=>r.status==='succeeded'&&r.kind!=='deposit').reduce((n,r)=>n+r.amounts.totalCents,0)
@@ -25,7 +26,9 @@ export function calculateRefund(s:DirectStay,b:Booking,kind:Refund['kind'],amoun
   need(amount&&amount<=left.rentCents,'Choose a rent refund within the remaining paid rent');a.rentCents=amount
  }else{
   const l=b.lifecycle;need(l?.price&&l.policy.known!==false,'Save and review the reservation’s changed price or cancellation terms first',409)
-  const target=l.settledChargeCents??l.price.totalCents,refund=Math.max(0,left.totalCents-target)
+  // Late days were paid on their own, so what the original payment must cover leaves them out.
+  const late=paidLate(s),lateRent=late.reduce((n,x)=>n+x.rentCents,0),lateTax=lateCents(s)-lateRent
+  const target=l.settledChargeCents??l.price.totalCents-lateCents(s),refund=Math.max(0,left.totalCents-target)
   need(refund>0,'The saved terms do not leave a refundable overpayment. Any additional balance remains due.',409)
   if(l.outcome){
    // The saved policy states the total cancellation charge. Return tax first; the retained charge is assigned to rent/fees.
@@ -34,8 +37,8 @@ export function calculateRefund(s:DirectStay,b:Booking,kind:Refund['kind'],amoun
    const base=refund-tax;a.rentCents=Math.min(left.rentCents,base);a.feesCents=base-a.rentCents
    terms=`${l.policy.name}; saved ${l.outcome} charge USD ${(target/100).toFixed(2)}. ${l.cancellationReason??''}`
   }else{
-   a.rentCents=Math.max(0,left.rentCents-l.price.rentCents);a.feesCents=Math.max(0,left.feesCents-l.price.feesCents)
-   const tax=Math.max(0,left.taxes.reduce((n,t)=>n+t.amountCents,0)-l.price.taxCents);let rest=tax
+   a.rentCents=Math.max(0,left.rentCents-(l.price.rentCents-lateRent));a.feesCents=Math.max(0,left.feesCents-l.price.feesCents)
+   const tax=Math.max(0,left.taxes.reduce((n,t)=>n+t.amountCents,0)-(l.price.taxCents-lateTax));let rest=tax
    a.taxes=left.taxes.map((t,i)=>{const value=i===left.taxes.length-1?rest:Math.floor(tax*t.amountCents/Math.max(1,left.taxes.reduce((n,x)=>n+x.amountCents,0)));rest-=value;return {...t,amountCents:value}})
    need(a.rentCents+a.feesCents+tax===refund,'This amendment moves money between charge categories. Save a price with separately refundable rent, fees and tax before settlement.',409)
    terms=`Saved amendment ${b.revision}; retained reservation price USD ${(target/100).toFixed(2)}.`

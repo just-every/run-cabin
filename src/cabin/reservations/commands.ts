@@ -10,7 +10,7 @@ import { managementFor } from '../properties/terms'
 import { stays,saveStay } from '../direct/store'
 import { unsettled } from '../direct/refund-calculation'
 import { price,policy } from './finance'
-import { lifecycle } from './history'
+import { lifecycle,quotedPrice } from './history'
 import { assignRoom, automaticAssignment, noAvailableRoom } from './assignment'
 const commands=new Set(['reservation.create','reservation.amend','reservation.end','reservation.reconcile'])
 const apiCreate='reservation.create'
@@ -94,7 +94,7 @@ export async function lifecycleCommand(c:Context,name:string,p:Record<string,unk
  need(!direct||!unsettled(direct),'A refund is awaiting Stripe reconciliation. Resolve it before changing the stay.',409)
  need(!direct||!direct.deposit?.action||['succeeded','canceled'].includes(direct.deposit.status),'A damage settlement is awaiting Stripe reconciliation.',409)
  need(!direct||direct.phase==='confirmed','Finish or expire the checkout before amending the confirmed stay',409)
- if(direct&&!l.price){l.price={rentCents:direct.quote.rentCents,feesCents:direct.quote.cleaningCents+direct.quote.extraGuestCents,taxCents:direct.quote.taxes.reduce((n,t)=>n+t.amountCents,0),totalCents:direct.quote.totalCents}}
+ if(direct&&!l.price){l.price=quotedPrice(direct)}
  if(b.source==='feed'){l.sourceReview=true;l.sourceOrigin??={propertyId:b.propertyId,channel:b.channel,uid:b.uid,connectionId:b.connectionId,snapshot:{start:b.start,end:b.end,summary:b.summary}}}
  if(p.policyName&&(name==='reservation.amend'||l.policy.known===false))l.policy=policy(p)
  if(name==='reservation.end'){
