@@ -7,11 +7,13 @@ import { load } from '../storage'
 import { journals } from '../ledger/store'
 import { accounts } from '../ledger/types'
 import { ownerRecords, policyFor, sameEmail } from './records'
+import { taxInGross, withCountedTax } from '../finance/statement-tax'
 
 export function reportMonth(value?:string){const month=value??new Date().toISOString().slice(0,7);need(/^\d{4}-(0[1-9]|1[0-2])$/.test(month),'Use a YYYY-MM report month');return month}
 /** Historical grants expose exactly the frozen statement, never today's home, guest records or new owner's ledger. */
 export async function portalState(env:Bindings,email:string,requestedMonth?:string){
  const month=reportMonth(requestedMonth),[data,records,ledger,ownerKey]=await Promise.all([load(env.DB),ownerRecords(env.DB),journals(env.DB),sha(email.toLowerCase())])
+ await withCountedTax(env.DB,data)
  const interests=await authorizedRentalInterests(env.DB,email,data),current=data.properties.filter(p=>interests.some(i=>i.propertyId===p.id)).map(p=>{const i=interests.find(i=>i.propertyId===p.id)!;return {...p,ownerName:i.name,ownerEmail:i.email}}),ids=new Set(current.map(p=>p.id))
  const statements=data.statements.filter(s=>s.status==='approved'&&sameEmail(s.ownerEmail,email)&&(ids.has(s.propertyId)||records.grants.some(g=>g.statementId===s.id&&sameEmail(g.email,email)&&!g.revokedAt)))
  const properties=current.map(p=>({id:p.id,name:p.name,ownerName:p.ownerName,access:'current',policy:policyFor(records.policies,p)}))
@@ -27,7 +29,7 @@ export async function portalState(env:Bindings,email:string,requestedMonth?:stri
    for(let t=Date.parse(start);t<Date.parse(end);t+=86400000)occupied.add(new Date(t).toISOString().slice(0,10))
   }
   const approved=statements.filter(s=>s.propertyId===p.id&&s.month===month),regular=approved.filter(s=>s.source!=='recovery')
-  return {propertyId:p.id,month,occupiedNights:occupied.size,calendarNights:days,occupancyPercent:Math.round(occupied.size/days*1000)/10,approvedGrossCents:regular.reduce((n,s)=>n+s.grossCents,0),approvedOwnerPayableCents:approved.filter(s=>s.close).at(-1)?.netCents??approved.reduce((n,s)=>n+s.netCents,0),hasApprovedStatement:regular.length>0}
+  return {propertyId:p.id,month,occupiedNights:occupied.size,calendarNights:days,occupancyPercent:Math.round(occupied.size/days*1000)/10,approvedGrossCents:regular.reduce((n,s)=>n+s.grossCents,0),approvedTaxCents:regular.reduce((n,s)=>n+taxInGross(s),0),approvedOwnerPayableCents:approved.filter(s=>s.close).at(-1)?.netCents??approved.reduce((n,s)=>n+s.netCents,0),hasApprovedStatement:regular.length>0}
  })
  const scoped=<T extends {propertyId:string;email:string}>(rows:T[])=>rows.filter(r=>ids.has(r.propertyId)&&sameEmail(r.email,email))
  const documents=scoped(records.documents).filter(d=>!d.withdrawnAt).map(({content:_,createdBy:__,email:___,...r})=>r)

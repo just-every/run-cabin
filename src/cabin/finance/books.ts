@@ -45,11 +45,13 @@ function frozenStatement(statement: Statement | undefined, revision: unknown): a
  need(statement.revision === revision, 'The statement revision changed. Review it again.', 409)
  need(statement.source === 'imported', 'Books posting requires a statement prepared from matched imported payouts', 409)
 }
-export function journal(s: Statement, payouts: Payout[], clearing: Account, owner: Account, income: Account) {
- const refunds = s.lines.filter(l => l.category === 'refund'), managerFees = payouts.filter(p => p.feeCents && s.managerFeeCents !== undefined && !s.lines.some(l => l.payoutId === p.id && l.category === 'channelFee'))
- need(s.payoutIds && (s.payoutIds.length || refunds.length) && new Set(s.payoutIds).size === s.payoutIds.length && payouts.length === s.payoutIds.length, 'The statement payout evidence is incomplete', 409)
+/** Lodging tax a statement set apart. It needs its own liability account, because it is neither owner funds nor income. */
+export const taxLines = (s: Statement) => s.lines.filter(l => l.category === 'tax')
+export function journal(s: Statement, payouts: Payout[], clearing: Account, owner: Account, income: Account, tax?: Account) {
+ const taxes = taxLines(s), refunds =s.lines.filter(l => l.category === 'refund'), managerFees = payouts.filter(p => p.feeCents && s.managerFeeCents !== undefined && !s.lines.some(l => l.payoutId === p.id && l.category === 'channelFee'))
+ need(s.payoutIds && (s.payoutIds.length || refunds.length || taxes.length) &&new Set(s.payoutIds).size === s.payoutIds.length && payouts.length === s.payoutIds.length, 'The statement payout evidence is incomplete', 409)
  need(payouts.every(p => p.statementId === s.id && p.propertyId === s.propertyId && p.match === 'matched' && p.bookingId && p.grossCents - p.feeCents === p.netCents), 'Statement payouts changed or do not reconcile', 409)
- need(sumCents(payouts.map(p => p.grossCents)) === s.grossCents && sumCents(payouts.map(p => p.feeCents)) === s.channelFeeCents! + (s.managerFeeCents ?? 0) && sumCents(managerFees.map(p => p.feeCents)) === (s.managerFeeCents ?? 0) && sumCents(payouts.map(p => p.netCents)) === s.settlementCents && sumCents(refunds.map(l => l.amountCents)) === (s.refundCents ?? 0) && sumCents([s.grossCents, -s.channelFeeCents!, -s.managementFeeCents, -(s.expenseCents ?? 0), s.refundCents ?? 0, s.carriedCents ?? 0]) === s.netCents, 'The approved statement totals do not match its payout evidence', 409)
+ need(sumCents(payouts.map(p => p.grossCents)) === s.grossCents && sumCents(payouts.map(p => p.feeCents)) === s.channelFeeCents! + (s.managerFeeCents ?? 0) && sumCents(managerFees.map(p => p.feeCents)) === (s.managerFeeCents ?? 0) && sumCents(payouts.map(p => p.netCents)) === s.settlementCents && sumCents(refunds.map(l => l.amountCents)) === (s.refundCents ?? 0) && sumCents([s.taxCents ?? 0, ...taxes.map(l => l.amountCents)]) === 0 && sumCents([s.grossCents, -(s.taxCents ?? 0), -s.channelFeeCents!, -s.managementFeeCents, -(s.expenseCents ?? 0), s.refundCents ?? 0, s.carriedCents ?? 0]) === s.netCents, 'The approved statement totals do not match its payout evidence', 409)
  const lines: JournalLine[] = []
  const add = (a: Account, signedDebit: number, memo: string) => {
   need(Number.isSafeInteger(signedDebit), 'Journal amount must be an integer number of cents')
@@ -61,6 +63,11 @@ export function journal(s: Statement, payouts: Payout[], clearing: Account, owne
   add(owner, -p.grossCents, `Owner gross · ${ref}`)
   if (managerFees.includes(p)) add(income, p.feeCents, `Card processing fee paid by the manager, against management income · ${ref}`)
   else add(owner, p.feeCents, `Imported channel fees borne by owner · ${ref}`)
+ }
+ for (const line of taxes) {
+  need(tax, 'Choose a lodging tax liability account. This statement sets lodging tax apart from the owner’s money.')
+  add(owner, -line.amountCents, `Not owner funds · ${line.description}`)
+  add(tax, line.amountCents, `Lodging tax payable · ${line.description}`)
  }
  // A carried balance was journaled with the statement it comes from; only this statement's movements post here.
  for (const refund of refunds) {
@@ -132,18 +139,20 @@ export async function booksCommand(env: Bindings, actor: Actor, name: string, in
  frozenStatement(s, input.revision)
  const [remote, csv] = await Promise.all([context(env, conn), statementCsv(env.DB, actor, s.id)])
  const clearing = mappedAccount(remote, input.clearingAccountId, 'asset', 'payout clearing'), owner = mappedAccount(remote, input.ownerAccountId, 'liability', 'owner funds liability'), income = mappedAccount(remote, input.managementAccountId, 'income', 'management income')
+ const tax = taxLines(s).length ? mappedAccount(remote, input.taxAccountId, 'liability', 'lodging tax liability') : undefined
+ need(tax?.id !== owner.id, 'Keep lodging tax in its own liability account, apart from owner funds')
  const payouts = data.payouts.filter(p => s!.payoutIds?.includes(p.id)).sort((a, b) => a.id.localeCompare(b.id))
  const matchedBookings = payouts.map(p => {
   const booking = data.bookings.find(b => b.id === p.bookingId && b.propertyId === s!.propertyId)
   need(booking && booking.kind !== 'block', 'A matched booking is missing from this statement evidence', 409)
   return { id: booking.id, revision: booking.revision, channel: booking.channel, reference: booking.channelRef ?? booking.uid, start: booking.start, end: booking.end }
  })
- const lines = journal(s, payouts, clearing, owner, income)
+ const lines = journal(s, payouts, clearing, owner, income, tax)
  const date = new Date(Date.UTC(Number(s.month.slice(0, 4)), Number(s.month.slice(5, 7)), 0)).toISOString().slice(0, 10)
  const marker = `cabin:${s.id}:${s.revision}`
  // Put the stable marker first so long property names cannot truncate it.
  const memo = `${marker} · ${s.propertyName} ${s.month} · owner funds; ${s.managerFeeCents ? 'card fees borne by manager' : 'channel fees borne by owner'}`.slice(0, 500)
- const evidence = JSON.stringify({ format: 'cabin-approved-statement-v1', marker, statement: s, approvedStatementCsv: csv, matchedPayouts: payouts, matchedBookings, journal: { date, memo, lines }, accounting: 'Payout proceeds belong to owner; channel fees and approved expenses reduce owner funds; management fee is management income.' })
+ const evidence = JSON.stringify({ format: 'cabin-approved-statement-v1', marker, statement: s, approvedStatementCsv: csv, matchedPayouts: payouts, matchedBookings, journal: { date, memo, lines }, accounting: `Payout proceeds belong to owner${tax ? ' except the lodging tax inside them, which is owed to the tax office' : ''}; channel fees and approved expenses reduce owner funds; management fee is management income.` })
  need(new TextEncoder().encode(evidence).length <= 1_500_000, 'This statement evidence exceeds Pantry’s document limit', 409)
  const sourceSha256 = await sha(evidence), payloadSha256 = await sha(JSON.stringify({ date, memo, lines })), credentialSha256 = await sha(conn.token)
  const claimed = await mutate(env.DB, actor, name, async c => {

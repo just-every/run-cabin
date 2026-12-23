@@ -1,5 +1,5 @@
 import { closePdf } from '../finance/close-pdf'
-import { statementExtras, statementNotes } from '../finance/statement-notes'
+import { statementExtras, statementNotes, statementTax } from '../finance/statement-notes'
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import fontData from './inter-font.json'
@@ -28,7 +28,7 @@ export async function statementPdf(s:Statement) {
  if(s.source!=='recovery') {
   line(`Gross: ${usd(s.grossCents)}`);line(`Channel fees: ${usd(s.channelFeeCents??0)}`)
   line(`Paid owner expenses: ${usd(s.expenseCents??0)}`);line(`Management fee: ${usd(s.managementFeeCents)}`)
-  for(const [label,cents] of statementExtras(s))line(`${label}: ${usd(cents)}`)
+  for(const [label,cents] of [...statementTax(s),...statementExtras(s)])line(`${label}: ${usd(cents)}`)
  }
  line(`${s.source==='recovery'?'Owner balance adjustment':'Owner payable'}: ${usd(s.netCents)}`,15,green);for(const note of statementNotes(s))line(note,10);y-=12
  line(`Approved by ${s.approval?.actorName??'Recorded operator'} at ${s.approval?.at}`,9,muted)
