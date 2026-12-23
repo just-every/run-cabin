@@ -28,9 +28,9 @@ test('FIN-004: a direct-booking month pays each owner what is due after damage c
   const day=n=>homeDay(n,'America/New_York'),month=day(0).slice(0,7),next=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),5)).toISOString().slice(0,7)
   const row=(type,intent,amount,fee)=>({id:'txn_'+type+intent,type,currency:'usd',amount,fee,net:amount-fee,source:{id:type+intent,payment_intent:intent}})
   const settle=async(id,date,rows)=>{payouts.push({id,status:'paid',currency:'usd',automatic:true,arrival_date:Date.parse(date+'T12:00Z')/1000,rows});await h.cmd('payout.stripe',{})}
-  const home=async(name,slug)=>{
+  const home=async(name,slug,taxed={})=>{
    const p=await h.cmd('property.save',{name,ownerName:'Morgan Example',ownerEmail:slug+'@stay.example',commissionBps:2000});await h.cmd('ledger.configure',{propertyId:p.id,legalEntity:'Owner trust'})
-   return h.cmd('direct.configure',{propertyId:p.id,enabled:true,slug,description:'A quiet cabin.',nightlyCents:20000,cleaningCents:0,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:1,maxNights:14,minGapNights:0,depositCents:25000,releaseHours:0,taxLabel:'',taxBps:0,countyTaxLabel:'',countyTaxBps:0,agreement:'No smoking. Quiet hours after 10 pm.',requireIdentity:false})
+   return h.cmd('direct.configure',{propertyId:p.id,enabled:true,slug,description:'A quiet cabin.',nightlyCents:20000,cleaningCents:0,extraGuestCents:0,includedGuests:2,maxGuests:4,minNights:1,maxNights:14,minGapNights:0,depositCents:25000,releaseHours:0,taxLabel:'',taxBps:0,countyTaxLabel:'',countyTaxBps:0,agreement:'No smoking. Quiet hours after 10 pm.',requireIdentity:false,...taxed})
   }
   const stay=async id=>(await h.state()).direct.stays.find(s=>s.id===id)
   const book=async(cfg,n,nights)=>{const r=await h.send(`/book/${cfg.slug}/checkout`,{start:day(n),end:day(n+nights),guests:2,homeRevision:cfg.revision,guestName:'Alex Example',email:'alex@stay.example',signature:'Alex Example',consent:'yes'});assert.equal(r.status,200,r.text);await h.send(`/book/stay/${r.value.token}/refresh`,{});return stay(r.value.id)}
@@ -71,6 +71,24 @@ test('FIN-004: a direct-booking month pays each owner what is due after damage c
   const agreed=async()=>{const v=await h.state();return {documents:v.rentalAgreements.find(a=>a.bookingId===later.bookingId)?.documents,arrival:v.messages.filter(m=>m.bookingId===later.bookingId&&m.source==='scheduled'),scheduled:v.scheduled.filter(m=>m.bookingId===later.bookingId)}}
   const before=await agreed(),plan=await refund(later,'rent',2500);assert.equal(before.documents.length,1);assert.match(plan.effects.join(' '),/The stay goes on/)
   assert.deepEqual(await agreed(),before);assert.equal((await h.state()).bookings.find(b=>b.id===later.bookingId).lifecycle.price.totalCents,17500)
+
+  // Lodging tax is owed to the tax office: 812.00 of rent with 73.08 tax, of which 100.00 and 9.00 go back.
+  const fern=await home('Fern Hut','fern-hut',{nightlyCents:40600,taxLabel:'State lodging tax',taxBps:900}),taxedStay=await book(fern,10,2)
+  await refund(taxedStay,'rent',10000);await settle('po_tax',day(0),[row('charge',taxedStay.paymentId,88508,2597)])
+  s=await statement(fern,month);traced(s);assert.equal(s.grossCents,88508);assert.equal(s.taxCents,7308-900);assert.equal(s.managementFeeCents,14240,'commission on 712.00 of rent, never on tax');assert.equal(s.netCents,71200-14240-2597)
+  await h.cmd('statement.approve',{id:s.id,revision:s.revision})
+  const books={id:s.id,revision:s.revision,clearingName:'Payout clearing',ownerName:'Owner funds',managementName:'Management income'};assert.match((await h.cmd('books.export.prepare',books,h.owner,400)).error,/taxName/)
+  const journal=(await h.cmd('books.export.prepare',{...books,taxName:'Lodging tax'})).lines,credited=name=>journal.filter(l=>l.accountName===name).reduce((n,l)=>n+l.creditCents-l.debitCents,0)
+  assert.equal(credited('Lodging tax'),6408);assert.equal(credited('Owner funds'),s.netCents)
+
+  // An earlier version counted the tax as owner money. What was sent stays; the manager chooses the correction, once.
+  const saved=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(s.id).first()).data);for(const key of ['taxCents','taxNotes'])delete saved[key]
+  Object.assign(saved,{lines:saved.lines.filter(l=>l.category!=='tax'),managementFeeCents:15522,netCents:59489});await h.db.prepare('UPDATE cb_records SET data=? WHERE id=?').bind(JSON.stringify(saved),s.id).run()
+  const early=await csv(),counted=async()=>(await h.state()).statements.find(r=>r.id===saved.id).countedTax;assert.equal((await counted()).status,'open');assert.match((await counted()).text,/USD 64\.08 of lodging tax/)
+  await settle('po_tax_refund',next+'-07',[row('refund',taxedStay.paymentId,-10900,0)])
+  let fixed=await statement(fern,next);traced(fixed);assert.equal(fixed.netCents,0,'nothing is corrected unasked');assert.match(fixed.taxNotes.join(' '),/Not corrected here/)
+  fixed=await h.cmd('statement.prepare',{propertyId:fern.propertyId,month:next,correctTax:'yes'});traced(fixed);assert.equal(saved.netCents+fixed.netCents,71200-14240-2597,'both statements together give the owner the right total')
+  await h.cmd('statement.approve',{id:fixed.id,revision:fixed.revision});assert.equal((await counted()).status,'corrected');assert.equal(await csv(),early,'the sent statement keeps its bytes')
  }finally{await h.close()}
 })
 
