@@ -13,6 +13,7 @@ import { docsHead, docsPages } from './docs/pages'
 import { Landing } from './landing/Landing'
 import { STAGE_SCRIPT } from './landing/stages/StageRail'
 import run from './run.json'
+import { links } from './shell/links'
 import { runPricing } from '../base/run-pricing'
 
 // Code cards get their Copy button only when script runs; without it the command is still there to select.
@@ -34,7 +35,9 @@ const MANAGED_NOT_YET = 'Not on Managed yet: live channel calendars, card paymen
 function cabinRunPage(html: string): string {
   const from = html.indexOf(MANAGED), end = html.indexOf('</p>', from)
   if (from < 0) throw new Error('The Run page has no Managed door.')
-  return after(html, html.slice(from, end + 4), `<p class="door-body">${MANAGED_NOT_YET}</p>`)
+  const page = after(html, html.slice(from, end + 4), `<p class="door-body">${MANAGED_NOT_YET}</p>`)
+  const facts = page.slice(page.indexOf('<footer class="facts">'), page.indexOf('</footer>'))
+  return after(page, facts, `<p><a href="${links.maker}">Part of JustEvery</a></p>`)
 }
 
 export function sitePages({ styles, contract }: SiteContext): SiteBuild {

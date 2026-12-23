@@ -30,6 +30,7 @@ test('the run site builds, its primary action opens /run, and every link and fil
   for (const file of all) {
     const html = readFileSync(file, 'utf8'), where = relative(site, file)
     const refs = [...attrs(html, 'href'), ...attrs(html, 'src'), ...attrs(html, 'srcSet').concat(attrs(html, 'srcset')).flatMap(set => set.split(',').map(part => part.trim().split(/\s+/)[0]))]
+    if (!['contract.html', '404.html'].includes(where)) assert.equal(html.split('<a href="https://justevery.com/cabin/">Part of JustEvery</a>').length, 2, `${where} says once in its footer who makes Cabin`)
     for (const ref of refs.filter(ref => ref.startsWith('/') && !ref.startsWith('//'))) {
       const path = decodeURIComponent(ref.split(/[?#]/)[0])
       assert.doesNotMatch(path, /^\/(signin|login|sign-in|setup|app|auth)(\/|$)/, `${where} links the instance-only ${path}`)

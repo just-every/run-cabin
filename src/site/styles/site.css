@@ -36,6 +36,7 @@ i { font-style: normal; }
 .site-footer nav { display: flex; gap: 40px; font-size: 17px; color: #4b5560; }
 .site-footer nav a { text-decoration: none; }
 .site-footer nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.site-footer-maker { padding: 0 0 22px; font-size: 15px; color: #4b5560; }
 
 .skip-link { position: absolute; left: 16px; top: -64px; z-index: 10; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 12px; }
