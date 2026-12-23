@@ -1,13 +1,14 @@
 import type { Bindings } from '../../auth.server'
 import type { Booking, Data, GuestMessage } from '../model'
 import { times } from '../inbox/schedule'
+import { guestCheckoutAt } from '../portal/checkout'
 
 export const FEEDBACK_DAYS = 14
 const encoder = new TextEncoder()
 
 export function completedStay(data: Pick<Data, 'homeSettings'>, booking: Booking, now: number) {
  return booking.status === 'confirmed' && (booking.kind ?? 'stay') === 'stay' &&
-  !booking.restorePaused && !booking.guestErasedAt && times({ data }, booking).checkout <= now
+  !booking.restorePaused && !booking.guestErasedAt && !booking.notBack && (!!guestCheckoutAt(booking) || times({ data }, booking).checkout <= now)
 }
 
 // The capability is scoped to the dispatched request, stay dates and current recipient.

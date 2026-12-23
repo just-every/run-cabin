@@ -11,6 +11,7 @@ import { lifecycleHome } from './lifecycle-settings'
 import { withoutCode } from './settings'
 import { facts, fill } from './render'
 import { stays } from '../direct/store'
+import { messagePast, returnedAt } from '../reservations/return-state'
 /** Quiet hours alter the eligible due instant; the original schedule stays visible. */
 export function quietUntil(data: Pick<Data, 'inbox' | 'homeSettings'>, b: Booking, ms: number) {
  const p = lifecycleHome(data, b.propertyId)
@@ -45,11 +46,11 @@ export async function lifecycleContent(c: Pick<Context, 'db' | 'data'>, b: Booki
  const f = { ...facts(c.data, origin, {...b,guestName:b.guestName??direct?.guestName}), action_link: 'Reply to your host to resolve the outstanding payment.' }
  const ready = releaseReady(c.data, b) && (balance.balanceCents === null || balance.balanceCents <= 0) && (!direct || !!direct.paymentId)
  if (!ready) { const code=c.data.codes.find(code=>code.bookingId===b.id&&code.holder==='guest'&&code.status==='issued'); f.code = 'Withheld until payment, verification and readiness checks pass'+(code?'. Expected access window: '+between(code.validFrom,code.validUntil):''); f.stay_link = 'Your host will release access after the required checks pass' }
- let eligible = true
+ let eligible = !messagePast(rule, b, returnedAt(c.data, b, direct))
  if (rule === 'payment') { eligible = direct ? !direct.paymentId && direct.phase === 'held' : (balance.balanceCents ?? 0) > 0; if (direct?.checkoutUrl) f.action_link = direct.checkoutUrl }
  if (rule === 'signature') { const a = agreementOf(c.data, b.id); eligible = !!a?.required && !currentDocument(a).signature; if (a?.token) f.action_link = `${a.origin}/book/stay/agreement/${a.token}` }
  if (rule === 'identity') { const v = verificationOf(c.data, b.id); eligible = !!v && !resolved(v) && v.status !== 'erased'; if (v?.token) f.action_link = `${v.policy.origin}/book/verification/${v.token}` }
- if (rule === 'repeat') { const guest = c.data.guests.find(g => g.bookingId === b.id); eligible = !!guest && consent(c.data, guest.id, b.propertyId, 'offers') && c.data.guestPolicies.some(p => p.propertyId === b.propertyId && p.allowRepeatOffers) }
+ if (rule === 'repeat') { const guest = c.data.guests.find(g => g.bookingId === b.id); eligible = eligible && !!guest && consent(c.data, guest.id, b.propertyId, 'offers') && c.data.guestPolicies.some(p => p.propertyId === b.propertyId && p.allowRepeatOffers) }
  if (rule === 'confirmation' && direct?.confirmationMessageId) eligible = false // The paid booking workflow already sent its definitive confirmation.
  return { eligible, subject: fill(set.subject, f), text: fill(set.template, f), ready }
 }

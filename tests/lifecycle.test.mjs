@@ -68,6 +68,33 @@ test('MESSAGE-003: a listing without a door code tells its guest about neither a
   assert.match(own.text,/^Hi Rowan\. Collect it from Sam\.\nBring your receipt\./)
  }finally{await h.close()}
 })
+test('MESSAGE-003: messages follow the actual return and the moved dates, not the plan',async()=>{
+ const at=(d,time)=>`2026-12-${d}T${time}:00Z`,h=await harness({now:at('10','20:00')})
+ const cron=async now=>{await h.restart({now});await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})}
+ const subjects=async email=>(await mail(h,email)).map(m=>m.subject)
+ try{
+  const p=await home(h,'Tile saw'),q=await home(h,'Cement mixer')
+  for(const one of [p,q])await configure(h,one,['checkout','review'],{checkoutHours:18})
+  const stay=(one,name,email)=>h.cmd('reservation.request',{propertyId:one.id,channel:'direct',guestName:name,guestEmail:email,start:'2026-12-09',end:'2026-12-14'})
+  const early=await stay(p,'Sam Early','early@stay.example'),late=await stay(q,'Lee Late','late@stay.example')
+  await h.cmd('reservation.notBack',{id:early.bookingId,note:'No answer'},h.owner,409)
+  await h.cmd('reservation.returned',{id:early.bookingId,at:'2026-12-10T14:30'})
+  await h.cmd('reservation.returned',{id:early.bookingId},h.owner,409)
+  assert.equal((await state(h)).scheduled.find(r=>r.bookingId===early.bookingId&&r.rule==='checkout').status,'cancelled')
+  const moved=(await state(h)).bookings.find(b=>b.id===late.bookingId)
+  await h.cmd('reservation.move',{id:moved.id,revision:moved.revision,start:'2026-12-09',end:'2026-12-15'})
+  await cron(at('13','22:00'))
+  assert.deepEqual(await subjects('early@stay.example'),['Thank you for staying at Tile saw'],'no checkout reminder after an early return')
+  assert.deepEqual(await subjects('late@stay.example'),[],'the reminder waits for the new date')
+  await cron(at('14','22:00'))
+  assert.deepEqual(await subjects('late@stay.example'),['Checkout tomorrow at Cement mixer'])
+  await h.restart({now:at('15','15:30')});await h.cmd('reservation.notBack',{id:late.bookingId,note:'The renter does not answer'})
+  await cron(at('17','16:00'))
+  assert.equal((await subjects('late@stay.example')).length,1,'no thanks while it is not back')
+  await h.cmd('reservation.returned',{id:late.bookingId})
+  assert.deepEqual(await subjects('late@stay.example'),['Checkout tomorrow at Cement mixer','Thank you for staying at Cement mixer'])
+ }finally{await h.close()}
+})
 test('MESSAGE-003: local quiet hours, restart-due submission, late visibility, cancellation and explicit channel failures',async()=>{
  const day = n => homeDay(n, 'America/Phoenix')
  const h=await harness()

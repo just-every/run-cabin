@@ -18,7 +18,7 @@ export function departures(s: any, day: string) {
     const turnover: Turnover | undefined = s.turnovers.find((t: Turnover) => t.bookingId === b.id && t.propertyId === b.propertyId && t.status !== 'cancelled' && t.status !== 'draft' && t.bookingRevision === b.revision)
     const guestAt = guestCheckoutAt(b), out = turnover?.checkedOut, at = guestAt ?? out?.at
     const actual = at && Number.isFinite(Date.parse(at)) ? `Checked out · <time datetime="${h(at)}">${h(atHome(s, b.propertyId, at))}</time>` : 'Unknown · no current check-out recorded'
-    const source = guestAt ? 'Guest portal' : out?.source === 'cleaner' ? 'Cleaner observation' : out?.source === 'staff' ? 'Staff entry' : 'Unknown'
+    const source = guestAt ? (b.guestCheckout?.by ? 'Staff entry' : 'Guest portal') : out?.source === 'cleaner' ? 'Cleaner observation' : out?.source === 'staff' ? 'Staff entry' : 'Unknown'
     const reservation = `/app/calendar?from=${encodeURIComponent(day)}&amp;reservation=${encodeURIComponent(b.id)}`
     return `<article class="record"><h3>${h(propertyName(s, b.propertyId))}</h3><p>${h(guestOf(b))} · ${h(channelName(b.channel))}</p>
       <dl class="facts"><dt>Scheduled check-out</dt><dd><time datetime="${h(scheduled)}">${h(when(scheduled))}</time> · ${h(settings.timeZone)}</dd>
