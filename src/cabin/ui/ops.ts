@@ -2,18 +2,19 @@ import { h, propertyName, memberName, manager } from './shared'
 import { between, wall, when, zoneAbbr, ZONES } from '../clock'
 import { codeState } from '../codes'
 import { lockLine } from '../locks'
-import { homeSettings } from '../homes'
+import { homeSettings, usesDoorCode } from '../homes'
 // Pieces the turnover, maintenance and readiness pages share.
 export const chip = (label: string, tone: 'good' | 'bad' | 'wait' | '' = '') => `<span class="chip ${tone ? 'chip-' + tone : ''}"><span class="dot"></span>${h(label)}</span>`
 export const TURNOVER: Record<string, [string, 'good' | 'bad' | 'wait' | '']> = { unassigned: ['No cleaner yet', 'bad'], approved: ['Cleaning scheduled', 'wait'], completed: ['Ready ✓', 'good'], cancelled: ['Cancelled', ''], draft: ['Draft for review', ''] }
 export const turnoverChip = (t: any) => chip(...TURNOVER[t.status] ?? [t.status, ''])
 const CODE: Record<string, [string, 'good' | 'bad' | 'wait' | '']> = { active: ['active', 'good'], scheduled: ['scheduled', 'wait'], expired: ['expired', ''], revoked: ['revoked', 'bad'] }
 export function codeLine(s: any, code: any, label: string) {
+  if (!usesDoorCode(homeSettings(s, code.propertyId))) return ''
   const [state, tone] = CODE[codeState(code)]
   return `<div class="door"><span class="door-label">${h(label)}</span><strong class="door-code">${h(code.code)}</strong>${chip(`${state}`, tone)}<span class="muted">${code.status === 'revoked' ? h(code.reason ?? '') : `Works ${h(between(code.validFrom, code.validUntil))}`}</span></div>`
 }
 /** Lock status for whoever is looking: setup advice is the manager's, a cleaner only learns whether to expect the code at the door. */
-export const lockNote = (s: any, code: any) => code ? `<p class="muted lock-line">${h(manager(s) ? lockLine({ managed: s.managed, lockAccount: s.lockAccount }, code) : code.lock.state === 'set' ? 'The smart lock has this code.' : 'Your manager sets this code on the door’s keypad. If it does not open the door, contact your manager.')}</p>` : ''
+export const lockNote = (s: any, code: any) => code && usesDoorCode(homeSettings(s, code.propertyId)) ? `<p class="muted lock-line">${h(manager(s) ? lockLine({ managed: s.managed, lockAccount: s.lockAccount }, code) : code.lock.state === 'set' ? 'The smart lock has this code.' : 'Your manager sets this code on the door’s keypad. If it does not open the door, contact your manager.')}</p>` : ''
 export const windowText = (t: any) => t.windowStart ? between(t.windowStart, t.windowEnd) : `Due ${new Date(t.dueDate + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}`
 export const zoneName = (zone: string) => ZONES.find(([z]) => z === zone)?.[1] ?? zone
 export const address = (s: any, propertyId: string) => { const a = homeSettings(s, propertyId).address; return a ? `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(a)}" rel="noreferrer" target="_blank">${h(a)}</a>` : '<span class="muted">No address entered yet</span>' }

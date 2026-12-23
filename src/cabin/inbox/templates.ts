@@ -19,6 +19,7 @@ export function templateDraft(f: Facts | null, question: string) {
   return needsHost('The saved stay facts do not answer this question.', 'Thanks for your question. I will check the details and get back to you.')
  const access = /\b(code|door|lock|key|keys|get in|check[ -]?in|arriv\w*|address|directions)\b/i.test(question)
  const checkout = /\b(check[ -]?out|leave|leaving|depart\w*)\b/i.test(question)
+ if (access && !f.code) return { text: fill('Hi {guest},\n\nCheck-in at {home} is {checkin}.\n\nAddress: {address}\n\nYour stay page has the details: {stay_link}', f), grounds: ['check-in time', 'address', 'stay page'], detail: null }
  if (access) return { text: fill('Hi {guest},\n\nCheck-in at {home} is {checkin}.\n\nAddress: {address}\nDoor code: {code}\n\nYour stay page has the code and directions: {stay_link}', f), grounds: ['check-in time', 'address', 'door code', 'stay page'], detail: null }
  if (checkout) return { text: fill('Hi {guest},\n\nCheck-out from {home} is {checkout}.', f), grounds: ['check-out time'], detail: null }
  return needsHost('The saved stay facts do not answer this message.', 'Thanks for your message. I will check your question and get back to you.')

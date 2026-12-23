@@ -9,6 +9,7 @@ Open **Turnovers** and, under **Turnover settings by home**, open a home:
 - **Maintenance person**: who gets the home's maintenance tasks.
 - **Checklist**, one item per line, and **Photos to mark ready** (1 to 12).
 - **Smart-lock device ID** (optional): see [Door codes](#door-codes).
+- **Do guests need a door code?** Choose **No** for a listing without a keypad or lock, such as equipment or a home where you meet the guest. Messages and pages then mention no code or lock.
 - **Email the property owner**: off unless you choose it. The owner then gets an email with the dates whenever a guest stay at this home is booked, moved or cancelled. It never names the guest, and nothing is sent while the owner agreement keeps the calendar private.
 
 Checklist and photo settings apply immediately to every unfinished turnover, including jobs already assigned. The cleaner gets an updated email and must reload an open form to use the new checklist. Completed jobs retain the requirements and photos they were completed with. Setting a default cleaner also assigns the home's turnovers that have no cleaner yet.
