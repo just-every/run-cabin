@@ -121,6 +121,21 @@ test('a late day on a paid booking is charged as rent: own payment, taxes, commi
   edge.payouts.push({id:'po_jan',status:'paid',currency:'usd',automatic:true,arrival_date:Date.parse(at('08'))/1000,rows:[edge.row('charge',s.paymentId,s.quote.totalCents,0),edge.row('charge',late.paymentId,19800,0)]})
   assert.equal((await h.cmd('payout.stripe',{},cookie)).matched,2)
   const close=await h.cmd('statement.close.prepare',{propertyId:cfg.propertyId,month:'2027-01'},cookie);assert.equal(close.netCents,s.quote.rentCents+s.quote.cleaningCents+18000)
+  // The tax of both payments is set apart once: in the close, in a statement from payouts and in the report.
+  const rent=s.quote.rentCents+s.quote.cleaningCents,tax=s.quote.taxes.reduce((n,t)=>n+t.amountCents,0),commission=n=>Math.round(n*(state.properties.find(p=>p.id===cfg.propertyId).commissionBps)/10000)
+  const books=async()=>{
+   const [closed,paid]=[await h.cmd('statement.close.prepare',{propertyId:cfg.propertyId,month:'2027-01'},cookie),await h.cmd('statement.prepare',{propertyId:cfg.propertyId,month:'2027-01'},cookie)]
+   const read=async basis=>{const r=await h.send('/api/cabin/reports.json?from=2027-01-01&until=2027-02-01&basis='+basis,undefined,cookie);assert.equal(r.status,200,r.text);const t=r.value.totals;return [t.grossCents,t.refundsCents,t.taxCents,t.netCents]}
+   return {close:[closed.taxCents,closed.netCents,closed.close.refundsCents],unknown:[closed,paid].map(v=>/not known/.test((v.taxNotes??[]).join(' '))),paid:[paid.taxCents,paid.managementFeeCents,paid.netCents],accrual:await read('accrual'),payable:(await h.state(cookie)).ledger.journals.flatMap(j=>j.lines).filter(l=>l.account==='taxes').reduce((n,l)=>n+l.creditCents-l.debitCents,0)}
+  }
+  assert.deepEqual(await books(),{close:[tax+1800,rent+18000,0],unknown:[false,false],paid:[tax+1800,commission(rent+18000),rent+18000-commission(rent+18000)],accrual:[rent+tax+19800,0,tax+1800,rent+18000],payable:tax+1800})
+  // A late day goes back at Stripe. Part of it names no tax, so it counts in full; the rest completes the return with all its tax.
+  const back=async(n,cents)=>{edge.payouts.push({id:'po_back_'+n,status:'paid',currency:'usd',automatic:true,arrival_date:Date.parse(at('1'+n))/1000,rows:[{...edge.row('refund',late.paymentId,-cents,0),id:'txn_back_'+n}]});await h.cmd('payout.stripe',{},cookie)}
+  await back(1,5000)
+  assert.deepEqual(await books(),{close:[tax+1800,rent+13000,5000],unknown:[true,true],paid:[tax+1800,commission(rent+18000)-commission(5000),rent+13000-commission(rent+18000)+commission(5000)],accrual:[rent+tax+19800,5000,tax+1800,rent+13000],payable:tax+1800})
+  await back(2,14800);await h.restart({now});cookie=await h.signIn(h.auth.OWNER_EMAIL)
+  assert.deepEqual(await books(),{close:[tax,rent,18000],unknown:[true,true],paid:[tax,commission(rent),rent-commission(rent)],accrual:[rent+tax+19800,19800,tax,rent],payable:tax})
+  assert.equal((await journals('direct-late-refund')).length,2)
   // The original payment can still be refunded in full; the late day stays paid.
   const refund=await h.cmd('direct.refund.prepare',{id:s.id,kind:'full',reason:'Goodwill',evidence:'Call'},cookie);assert.equal(refund.amounts.totalCents,s.quote.totalCents)
  }finally{await h.close()}

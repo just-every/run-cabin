@@ -96,6 +96,8 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
  })
  const family=(j:Journal):string=>{const type=j.reversalOf?journalsById.get(j.reversalOf)?.sourceType??j.sourceType:j.sourceType;return type==='settlement-correction'?'payout':type}
  const hasEarn=new Set(all.filter(j=>['earn','direct-payment'].includes(j.sourceType)).map(j=>j.bookingId))
+ // The payout line of a refund whose own journal counted it only moves processor money.
+ const refundKey=(j:Journal,cents:number)=>j.bookingId+':'+cents,ownRefunds=new Set(all.filter(j=>['direct-refund','direct-late-refund'].includes(j.sourceType)).map(j=>refundKey(j,net(j,'processorFunds'))))
  const financial=all.filter(j=>homeIds.has(j.propertyId)&&inside(j.effectiveDate)&&(!f.owner||j.ownerKey===f.owner)&&(!f.channel||byId.get(j.bookingId)?.channel===f.channel)).map(j=>{
   const original=j.reversalOf?journalsById.get(j.reversalOf)??j:j,type=family(j),payout=original.settlement??payoutsById.get(original.sourceId),cash=-net(j,'cash'),owner=net(j,'ownerLiability'),managerRevenue=net(j,'managerRevenue'),sign=j.reversalOf?-1:1
   const promotionOwner=type.startsWith('promotion-owner-'),promotionRefund=type.startsWith('promotion-refund-owner-'),tax=net(j,'taxes'),reserves=net(j,'ownerReserves'),vendor=net(j,'vendorPayable')
@@ -104,10 +106,10 @@ export async function readReport(db:D1Database,actor:Actor,params:URLSearchParam
   const included=f.basis==='accrual'||cash!==0
   // Supplement payouts move processor assets; their separate owner fee journals carry the accrual expense.
   let feesCents=included?(type==='payout'?(f.basis==='accrual'?(owner===0?0:(payout?.feeCents??0)*sign+net(j,'managerExpenses')):(payout?.feeCents??0)*sign):type==='channelFee'||type==='promotion-processor-fee'?-owner:0):0
-  let refundsCents=included?(promotionRefund?-(owner+reserves+tax+managerRevenue+vendor):type.includes('refund')?-owner-tax:type==='payout'&&payout&&payout.grossCents<0?-payout.grossCents*sign:0):0
+  let refundsCents=included?(promotionRefund?-(owner+reserves+tax+managerRevenue+vendor):type.includes('refund')?-owner-tax:type==='payout'&&payout&&payout.grossCents<0&&!(f.basis==='accrual'&&ownRefunds.has(refundKey(j,-payout.grossCents))&&net(j,'processorFunds')!==0)?-payout.grossCents*sign:0):0
   let expensesCents=included?promotionOwner||promotionRefund?vendor:['expense','maintenance-expense','agreement-expense','owner-use-cleaning','recovery'].includes(type)?-owner:0:0
   let commissionCents=included&&(type==='commission'||promotionOwner||promotionRefund)?managerRevenue:0
-  let taxCents=included&&(['direct-payment','direct-late','direct-refund'].includes(type)||type==='payout-tax'&&!hasEarn.has(j.bookingId)||promotionOwner||promotionRefund)?tax:0
+  let taxCents=included&&(['direct-payment','direct-late','direct-refund','direct-late-refund'].includes(type)||type==='payout-tax'&&!hasEarn.has(j.bookingId)||promotionOwner||promotionRefund)?tax:0
   const allocation=type==='agreement-allocation'?allocationsById.get(original.sourceId):undefined
   if(allocation){
    const source=original.sourceKey.endsWith(':source'),part=allocation.parts[Number(original.sourceKey.split(':').at(-1))]

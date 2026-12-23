@@ -6,10 +6,11 @@ import { sourceCommand } from '../taxes/sources'
 import type { TaxData,TaxLine } from '../taxes/types'
 import type { DirectStay } from './types'
 import type { Refund } from './refund-types'
-import { paidLate } from './late-types'
-export async function directJournal(c:Context,s:DirectStay,key:string,sourceType:string,lines:Leg[]){
+import type { Payout } from '../finance/types'
+import { paidLate,type LateCharge } from './late-types'
+export async function directJournal(c:Context,s:DirectStay,key:string,sourceType:string,lines:Leg[],effectiveDate=c.now.slice(0,10)){
  const original=(await contextJournals(c)).find(j=>j.sourceKey==='direct-payment:'+s.paymentId)
- return post(c,{sourceKey:key,propertyId:s.propertyId,bookingId:s.bookingId,...(original?{ownerKey:original.ownerKey,legalEntity:original.legalEntity}:{}),effectiveDate:c.now.slice(0,10),sourceType,sourceId:key,sourceRevision:key,lines})
+ return post(c,{sourceKey:key,propertyId:s.propertyId,bookingId:s.bookingId,...(original?{ownerKey:original.ownerKey,legalEntity:original.legalEntity}:{}),effectiveDate,sourceType,sourceId:key,sourceRevision:key,lines})
 }
 /** Processor funds are an asset, not a bank receipt. The payout later transfers them into trust cash. */
 export async function paymentLedger(c:Context,s:DirectStay){
@@ -25,6 +26,14 @@ export async function paymentLedger(c:Context,s:DirectStay){
 export async function lateLedger(c:Context,s:DirectStay){
  if(!c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId))return
  for(const l of paidLate(s))await directJournal(c,s,'direct-late:'+l.paymentId,'direct-late',[dr('processorFunds',l.totalCents),cr('ownerLiability',l.rentCents),...(l.totalCents>l.rentCents?[cr('taxes',l.totalCents-l.rentCents)]:[])])
+}
+/** Stripe returned money of a late day. The owner gives back the rent; the line that completes the whole return gives back its tax. */
+export async function lateRefundLedger(c:Context,s:DirectStay,l:LateCharge,p:Payout,effectiveDate:string){
+ const of='direct-late-refund:'+l.paymentId+':',key=of+p.id,journals=await contextJournals(c),back=-p.grossCents
+ if(p.grossCents>=0||!c.data.ledgerSettings.some(x=>x.propertyId===s.propertyId)||journals.some(j=>j.sourceKey===key))return
+ const before=journals.filter(j=>j.sourceKey.startsWith(of)).flatMap(j=>j.lines).filter(x=>x.account==='processorFunds').reduce((n,x)=>n+x.creditCents-x.debitCents,0)
+ const tax=before+back===l.totalCents?l.totalCents-l.rentCents:0,rent=back-tax
+ await directJournal(c,s,key,'direct-late-refund',[...(rent?[(rent>0?dr:cr)('ownerLiability',Math.abs(rent))]:[]),...(tax?[dr('taxes',tax)]:[]),cr('processorFunds',back)],effectiveDate)
 }
 export async function depositLedger(c:Context,s:DirectStay){
  if(!c.data.ledgerSettings.some(l=>l.propertyId===s.propertyId)||!s.deposit)return

@@ -5,10 +5,11 @@ import type { Payout } from './types'
 import type { Journal } from '../ledger/types'
 import { contextJournals } from '../ledger/store'
 import { stays } from '../direct/store'
+import { paidLate,type LateCharge } from '../direct/late-types'
 import { offers,promotionRows } from '../promotions/store'
 
 type Offer=Pick<PromotionOffer,'id'|'paymentId'|'bookingId'|'amountCents'|'taxCents'|'appliedAt'|'refund'>
-type Stay=Pick<DirectStay,'paymentId'|'bookingId'|'demoPayment'|'quote'|'refunds'|'deposit'>
+type Stay=Pick<DirectStay,'paymentId'|'bookingId'|'demoPayment'|'quote'|'refunds'|'deposit'|'lateCharges'>
 type Records=Pick<Data,'payouts'|'bookings'|'statements'>
 /** The lodging tax inside guest payments, read only from what Cabin holds itself: the quote a guest signed and
  * paid, an accepted paid extra, a refund made through Cabin, or a direct reservation's saved price.
@@ -51,6 +52,12 @@ export function taxBook(data:Records,direct:Stay[],extras:Offer[],posted:Map<str
   }
   return undefined
  }
+ /** A late day goes back at Stripe, which names no tax. The line that completes the return of the whole charge returns all of it. */
+ function returnedLate(p:Payout,late:LateCharge){
+  let back=0
+  for(const l of lines(l=>l.grossCents<0&&l.paymentId===p.paymentId&&l.bookingId===p.bookingId)){back-=l.grossCents;if(l.id===p.id)return back===late.totalCents?late.rentCents-late.totalCents:undefined}
+  return undefined
+ }
  const ownLines=(bookingId:string)=>lines(l=>l.bookingId===bookingId&&l.source==='stripe'&&!extras.some(o=>o.paymentId&&o.paymentId===l.paymentId))
  /** Only a payment of a direct reservation that went back whole is known: it returns all the tax it brought. */
  function returnedWhole(p:Payout){
@@ -85,6 +92,8 @@ export function taxBook(data:Records,direct:Stay[],extras:Offer[],posted:Map<str
   if(!stay)return fromPrice(p)
   // A damage charge is not rent and carries no lodging tax.
   if(p.paymentId&&p.paymentId===stay.deposit?.id)return 0
+  const late=p.paymentId?paidLate(stay).find(l=>l.paymentId===p.paymentId):undefined
+  if(late)return p.grossCents<0?returnedLate(p,late):p.grossCents===late.totalCents?late.totalCents-late.rentCents:undefined
   if(p.paymentId&&p.paymentId!==stay.paymentId)return undefined
   if(p.grossCents<0)return returned(p,stay.paymentId!)
   return p.grossCents===stay.quote.totalCents?sum(stay.quote.taxes):undefined

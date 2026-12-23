@@ -52,7 +52,7 @@ export async function postedPayoutTax(c:Context,book:TaxBook,payouts:Payout[]){
  const rows=await contextJournals(c),live=standing(rows),shares=postedShares(rows),extras=await offers(c)
  const announced=(p:Payout)=>{
   const extra=extras.find(o=>o.paymentId&&o.paymentId===p.paymentId)
-  return !!p.paymentId&&live.has('direct-payment:'+p.paymentId)||!!extra&&[...live.values()].some(j=>j.sourceId===extra.id&&j.sourceType.startsWith('promotion-owner-'))
+  return !!p.paymentId&&(live.has('direct-payment:'+p.paymentId)||live.has('direct-late:'+p.paymentId))||!!extra&&[...live.values()].some(j=>j.sourceId===extra.id&&j.sourceType.startsWith('promotion-owner-'))
  }
  return payouts.reduce((n,p)=>n+(shares.get(p.id)??(announced(p)?book.payout(p)??0:0)),0)
 }

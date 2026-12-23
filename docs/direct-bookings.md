@@ -50,6 +50,8 @@ When a paid booking runs past its end, use **Direct bookings → Late days → C
 
 A declined card leaves nothing charged and can be tried again. If Stripe’s answer is lost, Cabin looks for that exact payment at Stripe and never sends it twice; another late charge waits until the result is known. Refund a late charge in the Stripe Dashboard: Cabin’s refunds cover the original booking payment and captured damage money.
 
+The lodging tax of a late day is set apart like the tax of the booking: once, in the owner statement, the ledger close and the report. Commission is taken on the rent alone. When Stripe’s payout shows that money of a late day went back, the owner gives back the rent. Stripe does not name the tax inside such a refund, so a part refund counts in full and the statement names it as not known. The payout line that completes the return of the whole charge gives back all of its tax.
+
 ## Reviewed refunds and saved cancellation settlement
 
 In **Direct bookings → Refunds and settlement**, choose a partial rent refund, full remaining booking payment, saved cancellation/price change, or refund of already captured damage money. Set the home’s ledger legal entity first. Enter the reason and retained evidence reference; **Calculate refund for review** saves an exact plan without contacting Stripe to move funds. A partial rent amount is before tax: Cabin returns the proportionate original state/county tax, retaining cumulative cents so a later full refund returns the exact remainder. An uncharged authorization is released rather than refunded; captured damage payments stay separate from rent and lodging tax.

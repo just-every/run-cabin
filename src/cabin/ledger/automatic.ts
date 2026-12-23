@@ -4,7 +4,7 @@ import { openPayoutTax,payoutTaxSources } from './payout-tax'
 import { post, contextJournals } from './store'
 import { debit as dr, credit as cr } from './types'
 import { stays } from '../direct/store'
-import { paymentLedger,depositLedger,lateLedger } from '../direct/settlement-ledger'
+import { paymentLedger,depositLedger,lateLedger,lateRefundLedger } from '../direct/settlement-ledger'
 import { paidLate } from '../direct/late-types'
 import { allocationTerms,managerPaysFee } from '../properties/terms'
 /** Recovery is a payable credit, never invented cash movement. Undo reverses the exact original scope. */
@@ -30,6 +30,7 @@ export async function syncLedger(c:Context) {
   const own=p.source==='stripe'&&p.paymentId?direct.find(s=>s.bookingId===p.bookingId&&(s.paymentId===p.paymentId||s.deposit?.id===p.paymentId||paidLate(s).some(l=>l.paymentId===p.paymentId))):undefined
   // A captured damage charge credits the owner once, in its own journal; the payout only moves the processor's money.
   if(own&&own.deposit?.id===p.paymentId)await depositLedger(c,own)
+  const late=own&&paidLate(own).find(l=>l.paymentId===p.paymentId);if(late)await lateRefundLedger(c,own,late,p,await openDate(c,p.date))
   const collected=!own&&!!p.paymentId&&(await contextJournals(c)).some(j=>j.sourceKey.startsWith('collection:')&&j.sourceId===p.paymentId&&j.bookingId===p.bookingId)
   const booking=c.data.bookings.find(b=>b.id===p.bookingId),bearer=booking&&managerPaysFee(allocationTerms(c.data,booking),p.source)?'managerExpenses':'ownerLiability'
   const lines=[...signed('cash',p.netCents,'dr'),...signed('channelFees',p.feeCents,'dr'),...signed(own||collected?'processorFunds':'ownerLiability',p.grossCents,'cr'),...signed(bearer,p.feeCents,'dr'),...signed('channelFees',p.feeCents,'cr')]
