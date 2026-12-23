@@ -22,6 +22,21 @@ const COPY = "document.querySelectorAll('.docs-copy').forEach(b=>{b.hidden=false
 const siteIdentity: EditionIdentity = { ...identity, theme: '/site/theme.css', band: undefined }
 const SHARE_IMAGE = `${identity.runSite}/site/share.jpg`
 
+/** Base writes /run from shared words; Cabin's own line goes in after a place that must exist exactly once. */
+function after(html: string, place: string, line: string): string {
+  const [before, rest, ...more] = html.split(place)
+  if (rest === undefined || more.length) throw new Error(`The Run page needs exactly one ${place}`)
+  return before + place + line + rest
+}
+const MANAGED = '<p class="door-body">We run it for you. '
+const MANAGED_NOT_YET = 'Not on Managed yet: live channel calendars, card payments, incoming guest messages, AI drafts, smart locks and QuickBooks sync.'
+
+function cabinRunPage(html: string): string {
+  const from = html.indexOf(MANAGED), end = html.indexOf('</p>', from)
+  if (from < 0) throw new Error('The Run page has no Managed door.')
+  return after(html, html.slice(from, end + 4), `<p class="door-body">${MANAGED_NOT_YET}</p>`)
+}
+
 export function sitePages({ styles, contract }: SiteContext): SiteBuild {
   const data: RunData = { ...run, pricing: runPricing }
   const document = (title: string, description: string, body: ReactElement, script = '') => '<!doctype html>' + renderToStaticMarkup(
@@ -56,7 +71,7 @@ export function sitePages({ styles, contract }: SiteContext): SiteBuild {
   return {
     pages: [
       { path: '/', html: document('Cabin — Ready before they arrive', identity.tagline, <Landing />, STAGE_SCRIPT) },
-      { path: '/run', html: runPageHtml(siteIdentity, data, contract) },
+      { path: '/run', html: cabinRunPage(runPageHtml(siteIdentity, data, contract)) },
       ...(contract ? [{ path: '/contract', html: contractPageHtml(siteIdentity, data, contract) }] : []),
       { path: '/docs', html: document(...head(), <DocsIndex />) },
       ...docsPages.map(page => ({ path: `/docs/${page.slug}`, html: document(...head(page.slug), <DocsArticle slug={page.slug} />, COPY) })),

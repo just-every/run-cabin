@@ -7,11 +7,11 @@ import { Parts, StageHead, Whole } from '../parts'
 const STEPS: [string, string, ReactNode[], string][] = [
   ['9:12 am', 'bad', ['Maria Lopez canceled the 11:00 clean'], 'cleaners'],
   ['9:13 am', 'ok', ['Asked 3 nearby cleaners', <>Ana Diaz accepted, arrives <Whole>1:30 pm</Whole></>], 'cleaners'],
-  ['9:13 am', 'ok', ['Code 7102 for Ana', <Whole>1:30 – 4:00 pm</Whole>], 'locks'],
+  ['9:13 am', 'ok', ['Code 7102 for Ana', <Whole>11:00 am – 4:00 pm</Whole>], 'locks'],
   ['9:14 am', 'warn', [<>Megan’s 2&nbsp;pm early <Whole>check-in</Whole> no longer fits</>], 'messages'],
-  ['9:15 am', 'ok', ['Offered 10% off her next stay'], 'messages'],
+  ['9:15 am', 'ok', ['You approved: 10% off her next stay'], 'messages'],
   ['9:22 am', 'ok', ['Megan: Works for us, thanks!'], 'messages'],
-  ['3:31 pm', 'ok', [<Whole>Checklist 18 / 18</Whole>, <Whole>photos 14 / 14</Whole>], 'checklist'],
+  ['3:31 pm', 'ok', [<Whole>Checklist 18 / 18</Whole>, <Whole>photos 12 / 12</Whole>], 'checklist'],
   ['3:32 pm', 'done', [<Whole>Lake Loft ready</Whole>, <>code 4417 live at <Whole>4:00 pm</Whole></>], 'locks'],
 ]
 
@@ -19,11 +19,11 @@ const STEPS: [string, string, ReactNode[], string][] = [
 export function StayRecovery() {
   return <section id="stay-recovery" className="stage recovery" aria-labelledby="stay-recovery-title">
     <div className="s-wrap">
-      <StageHead id="stay-recovery" eyebrow={[<Whole>Stay recovery</Whole>, <Whole>Sat Oct 24</Whole>, <Whole>9:12 AM</Whole>]} title={<>When plans break, Cabin fixes them.</>}>
-        Cabin finds a new cleaner, resets the door codes and settles it with the guest before she arrives.
+      <StageHead id="stay-recovery" eyebrow={[<Whole>Stay recovery</Whole>, <Whole>Sat Oct 24</Whole>, <Whole>9:12 AM</Whole>]} title={<>When plans break, Cabin helps you fix them.</>}>
+        Cabin finds a new cleaner, resets the door codes and drafts the guest’s offer for you to approve.
       </StageHead>
       <div className="card recovery-log">
-        <div className="recovery-head"><h3>Lake Loft<i>·</i>Saturday</h3><p className="resolved">Resolved 3:32&nbsp;pm</p></div>
+        <div className="recovery-head"><h3>Lake Loft<i>·</i>Saturday</h3><p className="resolved">Ready 3:32&nbsp;pm</p></div>
         <ol>{STEPS.map(([time, tone, text, area], i) => <li key={i} className={`step-${tone}`}>
           <span className="step-time">{time}</span><span className="step-node" aria-hidden="true" /><span className="step-text"><Parts of={text} /></span><span className="step-area">{area}</span>
         </li>)}</ol>

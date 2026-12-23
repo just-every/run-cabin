@@ -14,7 +14,7 @@ export function TurnoverDay() {
   return <section id="turnover-day" className="stage side flip turnover" aria-labelledby="turnover-day-title">
     <div className="s-wrap side-row">
       <StageHead id="turnover-day" eyebrow={[<Whole>Turnover day</Whole>, <Whole>Sat Oct 24</Whole>]} title={<>Checkout sends<br />the cleaner.</>}>
-        Every checkout opens a turnover: the cleaner, the checklist, the photos and a fresh door code for the next guest.
+        Every checkout opens a turnover: the cleaner, the checklist, the photos and a fresh door code for the next guest. Codes reach the lock through your own Seam account, or you set them on the keypad.
       </StageHead>
       <div className="turnover-art">
         <div className="handset">
@@ -34,7 +34,7 @@ export function TurnoverDay() {
           <Icon name="padlock" className="violet" />
           <div>
             <p className="door-title"><Parts of={[<Whole>Desert Casita</Whole>, <Whole>front door</Whole>]} /></p>
-            <p className="door-line"><Parts of={['Luis', <Whole>code 3308</Whole>, <Whole>today 10:45 am – 3:15 pm</Whole>]} /></p>
+            <p className="door-line"><Parts of={['Luis', <Whole>code 3308</Whole>, <Whole>today 11:00 am – 3:00 pm</Whole>]} /></p>
             <p className="door-line"><Parts of={[<Whole>Next guest</Whole>, <Whole>code 5521</Whole>, <Whole>Sat 4 pm → Wed 10 am</Whole>]} /></p>
           </div>
         </div>

@@ -5,7 +5,7 @@
 .next .side-row { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 488); column-gap: calc(var(--u) * 92); }
 .next h2 { font-size: calc(var(--u) * 80); }
 .next-art { position: relative; }
-.next-closed { position: absolute; z-index: 1; left: calc(var(--u) * -86); top: calc(var(--u) * -56); max-width: none; margin: 0; padding-top: calc(var(--u) * 14); padding-bottom: calc(var(--u) * 14); font-size: calc(var(--u) * 17); }
+.next-closed { position: absolute; z-index: 1; right: 0; top: calc(var(--u) * -56); max-width: none; margin: 0; padding-top: calc(var(--u) * 14); padding-bottom: calc(var(--u) * 14); font-size: calc(var(--u) * 17); }
 .next-closed .status { width: calc(var(--u) * 46); height: calc(var(--u) * 46); }
 
 .checkout { padding: calc(var(--u) * 36) calc(var(--u) * 32) calc(var(--u) * 24); }

@@ -5,7 +5,7 @@ import { Status } from './parts'
 const TAGS = [
   { id: 'ready', tone: 'ok', title: 'Ready ✓', lines: ['Pine Ridge Cabin'] },
   { id: 'arriving', tone: 'arrive', title: 'Guest arriving 4\u00a0pm', lines: ['Airbnb · Lake Loft'] },
-  { id: 'code', tone: 'lock', title: 'Door code 4417 active', lines: ['Sat\u00a04\u00a0pm → Tue\u00a010\u00a0am'] },
+  { id: 'code', tone: 'lock', title: 'Door code 4417 scheduled', lines: ['Sat\u00a04\u00a0pm → Tue\u00a010\u00a0am'] },
   { id: 'checkout', tone: 'ok', title: 'Checked out 10:00\u00a0am', lines: ['Sandy Shores'] },
   { id: 'cleaning', tone: 'clean', title: 'Cleaning · Luis', lines: ['11:00\u00a0am – 3:00\u00a0pm', 'Desert Casita'] },
   { id: 'declined', tone: 'bad', title: 'Vrbo request declined', lines: ['overlaps Airbnb', 'Lake Loft'] },

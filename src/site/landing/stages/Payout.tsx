@@ -12,9 +12,9 @@ const STAYS = [
 ] as const
 const LINES = [['Gross rent', '$3,564.00'], ['Channel and card fees', '−$273.39'], ['Cleaning', '−$600.00'], ['Management 20%', '−$712.80'], ['Hot tub filter', '−$64.00']] as const
 const AFTER = [
-  ['ok', 'check', 'QuickBooks', 'synced Oct 31'],
+  ['ok', 'check', 'QuickBooks journal', 'exported Oct 31'],
   ['pine', 'eye', 'Owner portal', 'Karen viewed Nov 1'],
-  ['amber', 'doc', 'Lodging tax 9% · $172.44', 'filed Nov 1'],
+  ['amber', 'doc', 'Lodging tax 9% · $172.44', 'filing recorded Nov 1'],
 ] as const
 
 /**
@@ -30,7 +30,7 @@ export function Payout() {
   return <section id="payout" className="stage payout" aria-labelledby="payout-title">
     <div className="s-wrap">
       <StageHead id="payout" eyebrow={['Payout', <Whole>Sun Oct 25 → Sun Nov 1</Whole>]} title={<>Every payout, accounted for.</>}>
-        Airbnb’s payout matches Megan’s stay to the cent and lands on the owner’s October statement.
+        Airbnb’s payout report matches Megan’s stay to the cent and lands on the owner’s October statement.
       </StageHead>
       <div className="payout-art">
         <div className="card payout-card">
