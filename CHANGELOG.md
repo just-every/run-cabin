@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.1.12 — 2026-12-24
+
+An owner's statement now counts only the owner's money. Lodging tax has its own line, is not income and carries no commission. Your own agent can do the jobs of a rental month, and the first yes it needs no longer depends on mail.
+
+- **Lodging tax.** Cabin sets apart the tax it knows from the signed quote, the saved price, a paid extra or an approved refund. Statement, owner portal, owner email, CSV and PDF show it. Tax inside a channel payout stays unknown: the statement says so and counts the payout in full.
+- **A late day** on a paid booking can be charged to the saved card as rent, with its taxes and a receipt. The deposit is not touched.
+- **Returns and deposits.** Record that a stay ended early or that something is not back. A deposit hold stays while something is open, and the owner is told when Stripe ends it.
+- **Guest messages** for a listing marked as having no door code no longer mention a code or a lock.
+- **Your own agent.** Under **Agent access → Make or stop a key**, make a key that looks only, or looks and works. No Business account is needed. A working key can keep listings, record returns, charge late days, refund, close a month and record owner payments, within your agent policy. Without a policy, money waits for you, and so do its first owner statement and its first automatic guest message.
+- **Linked to a Business:** a request that waits reaches the owner there at once. Opening Cabin from the Business is enough to answer it, without mail. The owner can turn records brought in by agents off and on under **Agents**.
+- **Erasing a person** also closes agent requests that name them. Nobody can approve those afterwards.
+
+**Which past statements to look at again**
+
+- **Statements you already sent are unchanged.** Look again at each home's approved statements that contain payments from your booking page, direct reservations or paid extras with lodging tax. Beside each one Cabin shows how much tax it counted as the owner's money and the commission taken on it.
+- To put that right, choose **Correct lodging tax that earlier statements counted as owner money** when you prepare a later statement for the same home and owner. It takes the tax back, returns the commission and names the statement. The same tax is never corrected twice.
+- If a guest gets back tax that an old statement gave the owner, the statement with that refund corrects that part by itself.
+- Month closes approved before this update keep their balance and are not corrected automatically. Tax that an earlier split counted twice in the ledger stays there. Reverse it by hand.
+
+**What to know**
+
+- A draft statement from before the update that counted known tax cannot be approved. Prepare it again. Posting a statement with tax to Pantry or QuickBooks now needs a separate lodging tax account.
+- A late charge covers at most 30 days and does not move the calendar. Refund it in Stripe. A part refund counts in full until the rest is returned. Late-day tax is not in the tax filing register.
+- Everybody signs in once more before they answer an agent's request in a linked Cabin. The session that set Cabin up, or one from `rer signin`, reads and pauses but does not decide. Business requests that were still waiting are closed, so the agent asks again.
+- A signed agreement stays with the owner until the end date chosen at the erasure. A backup made before an erasure still holds the person. With a later backup given as `--journal`, Cabin refuses the older one (`staged_validation`): import the later one by itself. Without `--journal`, an older backup brings the person back. The hosted restore has no such check, so delete hosted backups made before an erasure.
+
+Nothing here is tax or accounting advice.
+
+Six migrations, 0073 to 0078, add four tables. They change no home, booking, payment or statement, and the update mails nobody.
+
+**Returning to v0.1.11.** v0.1.11 runs on the updated stores. Keep the six migrations. Before you go back, make a backup **with v0.1.12**, because v0.1.11 refuses `rer export` on the updated stores. Post approved statements that set lodging tax apart to Pantry or QuickBooks first, because v0.1.11 refuses them.
+
+- **Local copy:** stop the app, return to the v0.1.11 source and start it on the same stores.
+- **Hosted copy:** rer 0.2.282 refuses `rer deploy --put-back` across these migrations, and a deploy of v0.1.11 is refused for the same reason. The way back is to activate the recorded v0.1.11 Worker version in Cloudflare on the same database. Then make no further `rer deploy` until you serve v0.1.12 again. This was not tried on Cloudflare, so rehearse it on a separate environment before you update.
+- **Linked to a Business:** v0.1.11 answers the next renewal of the same policy with 409 `policy_stale`, and agents stop when the policy they have runs out. Run this once on the database after v0.1.11 is live:
+
+  ```sql
+  UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
+  ```
+- **Statements:** v0.1.11 counts lodging tax as the owner's money again, also in refunds and corrections. Do not approve statements with lodging tax there. Late-day payments stay unmatched. Statements sent by v0.1.12 keep their totals, but their CSV and PDF read differently until you return.
+- **Agents:** your own keys answer 401 until you update again. Erasing works, but it does not close agent requests that name the person.
+
 ## 0.1.11 — 2026-12-22
 
 Monthly statements now pay each owner the right amount after damage charges, refunds and card fees.
