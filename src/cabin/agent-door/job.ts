@@ -34,6 +34,8 @@ export interface Job {
   authority?: ToolDefinition['authority']
   /** Brings records in from another service, so the owner's switch for imports covers it. */
   imports?: true
+  /** Mail to people outside the company. The first one an owner's own key sends waits for their yes; `words` say what a lasting yes allows. */
+  mails?: { kind: `cabin.${string}`; words: string }
   /** The record to read back afterwards. */
   kind?: Collection
   plan(args: Record<string, any>, desk: Desk): Plan | Promise<Plan>
@@ -83,6 +85,10 @@ async function plain<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** A Business admits its agents under a policy its owner wrote. An own key may work before there is one, so the door asks first. */
+const firstMail = ({ kind, words }: NonNullable<Job['mails']>): ToolDefinition['standing'] => ({ words: { [kind]: words },
+  kind: (_args, ctx, classes) => ctx.agent.id.startsWith('own:') && classes.some(item => item.class === 'external') ? kind : null })
+
 export function jobTool(env: Bindings, job: Job): ToolDefinition {
   const prepare = (args: Record<string, unknown>, ctx: ToolContext) => plain(async () => {
     const desk = await open(env, ctx), plan = await job.plan(args, desk)
@@ -93,7 +99,7 @@ export function jobTool(env: Bindings, job: Job): ToolDefinition {
     name: job.name, title: job.title, description: job.description, scope: job.scope ?? 'records:write', readOnly: false,
     inputSchema: { type: 'object', properties: job.properties, required: job.required, additionalProperties: false },
     outputSchema: { type: 'object', properties: { id: string, ...job.output }, required: ['id'], additionalProperties: false },
-    classes: job.classes, clauses: job.clauses, ...(job.authority ? { authority: job.authority } : {}), ...(job.imports ? { imports: true } : {}),
+    classes: job.classes, clauses: job.clauses, ...(job.authority ? { authority: job.authority } : {}), ...(job.imports ? { imports: true } : {}), ...(job.mails ? { standing: firstMail(job.mails) } : {}),
     async classify(args, ctx, completed) {
       // A finished job may have used up what it was planned from; its own evidence stands.
       if (completed) { await plain(() => open(env, ctx)); return [...completed] }

@@ -8,7 +8,7 @@ If your assistant speaks MCP, give it a key. You need no Business account.
 2. Name the key and choose what it opens. **Look only** reads your records. **Look and work** also does the jobs of a rental month, such as closing a month or asking to refund a guest.
 3. Copy the key. It is shown once and never again.
 
-Your agent policy decides what it does by itself and what waits for you. Until you have a policy, money always waits. Pause applies to it too. To end it, choose **Stop** beside the key. Its next call is refused.
+Your agent policy decides what it does by itself and what waits for you. Until you have a policy, money always waits. So does the first owner statement and the first automatic guest message: say yes to that one only, or let later ones go too. You take a lasting yes back under **Agents**. Other changes, such as prices and booking pages, happen at once. Pause applies to it too. To end it, choose **Stop** beside the key. Its next call is refused.
 
 ## Create a token
 

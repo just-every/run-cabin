@@ -85,6 +85,7 @@ export const listingJobs: Job[] = [
   {
     name: 'cabin.messages.schedule', title: 'Set an automatic guest message', description: 'Turn one automatic guest message on or off, or change its hours, subject or wording for every home. Read the current ones with cabin.settings.read. checkin and checkout go out that many hours before the time, review after it.',
     classes: ['standard', 'external'], clauses: ['CONTROL-002', 'MESSAGE-003'],
+    mails: { kind: 'cabin.guest_message', words: 'Agents may turn on automatic guest messages and change their wording.' },
     properties: { rule: { type: 'string', enum: [...RULES] }, enabled: flag, hours: count(0, 2160), subject: long(200), template: long(4000) }, required: ['rule'], output: { enabled: flag, hours: count(0, 2160) },
     plan(args, desk) {
       const current = inboxSettings(desk), input: Record<string, unknown> = { revision: current.revision }

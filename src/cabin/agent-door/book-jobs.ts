@@ -65,6 +65,7 @@ export const bookJobs: Job[] = [
   {
     name: 'cabin.statements.send', title: 'Approve and send an owner statement', description: 'Freeze a statement draft and email the owner. For a statement that is already approved, send the email again.',
     classes: ['external', 'commitment'], clauses: ['CONTROL-002', 'FIN-004'], kind: 'statements',
+    mails: { kind: 'cabin.owner_statement', words: 'Agents may approve owner statements and email them to the owners of your homes.' },
     properties: { statementId: string }, required: ['statementId'], output: { status: string, delivery: string },
     plan(args, desk) {
       const row = statement(desk.data, args.statementId), draft = row.status === 'draft', owed = Math.max(0, row.netCents)

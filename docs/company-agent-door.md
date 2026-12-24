@@ -79,7 +79,10 @@ The owner makes a key for their own agent at `/agents/keys`, with or without a
 Business. "Look only" opens `records:read`, which no writing tool has. "Look and
 work" adds `drafts:write`, `records:write` and `money:write`, so it can do the
 jobs of a month above. The key is shown once and stored as a digest. Company
-policy, approvals, Pause and audit apply to it as to any agent. Stopping it, or a
+policy, approvals, Pause and audit apply to it as to any agent. Where no policy
+rule names `external` and lets it go, the first `cabin.statements.send` and the
+first `cabin.messages.schedule` that turns a message on wait for the owner, who
+can answer with a lasting yes. Stopping it, or a
 change of the owner's role or status, ends it on its next call. Backups leave
 these keys out.
 
