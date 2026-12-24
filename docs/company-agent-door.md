@@ -65,8 +65,33 @@ person's grant. Business owner maps to owner,
 Business team admin to policy editor, and member to no policy role; a local
 promotion does not create a Business role.
 
-The runtime is copied from Base `2135c394939f4a737adabdc8003b0e667b31ac5a`,
-with the released `@runeditrun/rer` 0.2.91 CLI. The production door and descriptor
+A call that company policy holds answers with `business_request`. The agent takes
+that to the Business, where the owner sees the question at once and answers it.
+The same question also waits under `/agents`. In a linked Cabin only a person who
+showed that they are there decides: a sign-in by email link or identity provider,
+or a signed Open of the Cabin from the Business. The session that set the
+installation up, or one from `rer signin`, reads what waits, pauses and stops
+agents, and does not decide. People signed in before this version sign in once
+more before they answer. A Business that sends no signed Open leaves the email
+link as the way to decide.
+
+The owner makes a key for their own agent at `/agents/keys`, with or without a
+Business. "Look only" opens `records:read`, which no writing tool has. "Look and
+work" adds `drafts:write`. The key is shown once and stored as a digest. Company
+policy, approvals, Pause and audit apply to it as to any agent. Stopping it, or a
+change of the owner's role or status, ends it on its next call. Backups leave
+these keys out.
+
+Imports are open in a Cabin linked to a Business. The owner turns them off and on
+under **Records coming in** on `/agents`. The switch covers
+`cabin.calendar.prepare` and `calendar.prepare` with a preparation token, because
+a calendar file brings stays in from another service. Pause closes them too, and
+`RER_IMPORT_DOOR=off` closes them for the whole installation. The refusal is
+`imports_closed`. The owner's own Move in and calendar review stay open.
+
+The runtime is copied from Base tag `rer-v0.2.282`
+(`a4492b07312521036c1ae6f57fa4bc959d7721fc`), with the released `@runeditrun/rer`
+0.2.282 CLI. The production door and descriptor
 declare tools, resources, prompts, policy, pause, audit and idempotency. Events
 and subscriptions remain undeclared: their lists are empty or absent
 and calls return `capability_not_declared`. Unknown tool names return
@@ -112,6 +137,19 @@ Backups retain door audit, events and historical decisions. They omit signed
 Business bindings, policy, agent admission and replay state; pending approvals
 expire and saved Undo payloads are removed. Restoring an archive requires fresh
 Business pairing and policy before any new agent action.
+
+An earlier Cabin runs on the updated store without a change to its rows. It does
+not know the receipt that this version saves beside the company policy, and
+answers a renewal of the same policy with 409 `policy_stale` until the Business
+sends a newer one. After going back to 0.1.11, run this once on the installation's
+database, after the earlier version is live:
+
+```sql
+UPDATE agent_door_state SET envelope=json_remove(envelope,'$.receipt_sha256') WHERE id=1;
+```
+
+The earlier version refuses the owner's own keys. They work again after the next
+update, unless they were stopped or ended meanwhile.
 
 The 30 October 2026 disposable production check used the normal CLI command
 `SEED_VERIFY_SHARD=runtime node node_modules/@runeditrun/rer/global/rer.mjs verify`.

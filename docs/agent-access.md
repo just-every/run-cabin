@@ -1,6 +1,18 @@
 If you already use an AI agent or a script, Cabin can give it a token to prepare work for you: calendar reviews, turnover assignments and owner statements. A person always approves each exact draft; the agent can never approve, complete a job or change your team.
 
+## Let your own assistant in
+
+If your assistant speaks MCP, give it a key. You need no Business account.
+
+1. As the owner, open **Agent access** and choose **Make or stop a key**.
+2. Name the key and choose what it opens. **Look only** reads your records. **Look and work** also prepares drafts.
+3. Copy the key. It is shown once and never again.
+
+Your company rules, the questions that wait for you and Pause apply to it. To end it, choose **Stop** beside the key. Its next call is refused.
+
 ## Create a token
+
+The preparation token below is for scripts that call Cabin's own command address.
 
 1. As the owner, open **Agent access**.
 2. Under **Create an agent credential**, give it an **Agent label**, such as "Operations assistant", and choose **Create preparation token**.
@@ -28,10 +40,11 @@ It may run three commands, each of which prepares a draft:
 
 The inputs for each are in the [Command reference](/docs/commands). Drafts appear in the app beside your own, for you or a manager to approve.
 
+In a Cabin linked to a Business you can turn off calendar files that agents bring in, under **Records coming in** at `/agents`. `calendar.prepare` then answers 403 until you turn it on again. Your own uploads are not affected.
+
 ## Revoke a token
 
 Under **Credentials**, choose **Revoke agent access**. The token stops working on its next request. **Approval history** lists the approvals people have made, with who approved what and when.
-
 
 Company agents use the [shared agent door](/docs/company-agent-door). Its current
 bounded registry and local-key scopes are documented separately from this
