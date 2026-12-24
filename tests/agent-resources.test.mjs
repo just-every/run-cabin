@@ -48,7 +48,7 @@ async function resourceHarness(options = {}) {
   const h = await harness({ ...options, auth })
   const business = 'synthetic-cabin-1'
   let settingsRevision = 0
-  const owner = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: h.owner }
+  const owner = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: options.owner ?? await h.signIn(h.auth.OWNER_EMAIL) }
   const protocol = (person, agentId) => createProtocol({ fetch: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, surface, signer,
     person, business, consent: agentId + '-consent', agentId, seq: 0, revision: 0, points: [], listed: new Map() })
   const c = protocol(owner, 'synthetic-cabin-owner-agent')

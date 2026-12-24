@@ -4,7 +4,7 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { harness } from './harness.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, signJws } from '../src/modules/agent-door/conformance/crypto.mjs'
-import { createProtocol, errorCode } from '../src/modules/agent-door/conformance/protocol.mjs'
+import { APPROVAL, createProtocol, errorCode } from '../src/modules/agent-door/conformance/protocol.mjs'
 
 const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
 const address = name => [name, 'stay.example'].join('@')
@@ -16,7 +16,7 @@ test('Native sponsor offboarding and configured admission exclusions fence fresh
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [signer.kid]: await webcrypto.subtle.exportKey('jwk', keys.publicKey) }) } })
   try {
     const business = 'synthetic-cabin-1'
-    const owner = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: h.owner }
+    const owner = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: await h.signIn(h.auth.OWNER_EMAIL) }
     const protocol = person => createProtocol({ fetch: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, surface, signer, person, business,
       consent: randomUUID(), agentId: randomUUID(), seq: 0, revision: 0, points: [], listed: new Map() })
     const c = protocol(owner)
@@ -41,6 +41,13 @@ test('Native sponsor offboarding and configured admission exclusions fence fresh
       assert.ok(native.tasks.some(row => row.id === task.id), 'native fixture contains the saved task')
       let read = await client.tool('cabin.records.list', { kind: 'tasks' })
       if (read.result?.resultType === 'input_required') {
+        if (client === c) {
+          // The session that only set the installation up reads what waits. It does not decide it.
+          const path = `/agents/api/approvals/${read.result._meta[APPROVAL].id}`, { approval } = (await h.send(path, undefined, h.owner)).value
+          const setup = await h.send(`${path}/approve`, { revision: approval.revision, summary_sha256: approval.summary_sha256 }, h.owner)
+          assert.equal(setup.status, 403, setup.text)
+          assert.equal(setup.value.code,'person_proof_required')
+        }
         assert.ok((await client.decideApproval(read)).ok, 'the native sponsor approves its exact held read')
         read = await client.tool('cabin.records.list', { kind: 'tasks' }, { requestState: read.result.requestState })
       }

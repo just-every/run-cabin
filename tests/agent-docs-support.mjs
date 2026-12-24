@@ -14,7 +14,7 @@ export async function docsHarness() {
   const signer = { privateKey: keys.privateKey, kid: 'synthetic-cabin-1', issuer: 'https://synthetic-business.example', installationId: 'synthetic-cabin-1' }
   const h = await harness({ assets: true, outbound: stripeEdge().fetch, auth: { STRIPE_TEST_SECRET_KEY: 'sk_test_synthetic', RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId,
     RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify({ [signer.kid]: await webcrypto.subtle.exportKey('jwk', keys.publicKey) }) } })
-  const person = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: h.owner }, business = 'synthetic-cabin-1'
+  const person = { sub: 'synthetic-cabin-owner', email: h.auth.OWNER_EMAIL, cookie: await h.signIn(h.auth.OWNER_EMAIL) }, business = 'synthetic-cabin-1'
   const c = createProtocol({ fetch: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, surface, signer, person, business,
     consent: 'synthetic-cabin-consent', agentId: 'synthetic-cabin-agent', seq: 0, revision: 0, points: [], listed: new Map(),
     prepare: ({ phase }) => prepareMonth({ request: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, cookie: h.owner, phase }) })
@@ -34,7 +34,7 @@ export async function docsHarness() {
     const paired = await h.send('/api/rer/business-settings', { settings })
     assert.equal(paired.status, 200, paired.text)
     return { h, c, privateValues: [home.id, home.name, home.ownerName, home.ownerEmail, cleaner.id, cleaner.name, cleaner.email,
-      booking.id, 'Private synthetic stay', 'Synthetic private business', local.token, h.auth.SESSION_SECRET, h.auth.SETUP_TOKEN, person.cookie, settings] }
+      booking.id, 'Private synthetic stay', 'Synthetic private business', local.token, h.auth.SESSION_SECRET, h.auth.SETUP_TOKEN, h.owner, person.cookie, settings] }
   } catch (error) { await h.close(); throw error }
 }
 

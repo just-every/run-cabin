@@ -3,6 +3,8 @@ import { nativeHistory } from './cabin/audit/native'
 import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
+import { businessOpenProof } from './modules/owner-claim/business-open.mjs'
+import { trust } from './cabin/agent-door/trust'
 import { firstRunResponse } from './base/setup'
 import { fontHead } from './base/font-head'
 import { fontDocumentResponse } from './base/font-response'
@@ -79,7 +81,11 @@ export function operatorAuth(env: Bindings, observeMail?: (status: MailStatus) =
    return result
   },
  } : sender
- return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender, hooks: operatorMailHooks(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ const link = trust(env)
+ return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender, hooks: operatorMailHooks(env),
+  // A signed Open of the linked Business shows that its owner is there, without a mail.
+  ...(link ? { businessOpenProof: businessOpenProof({ db: env.DB, trust: link }) } : {}),
+  clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
 const ownerMailProof = createOwnerMailProofHandler((env: Bindings) => ({

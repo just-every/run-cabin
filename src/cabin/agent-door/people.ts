@@ -4,13 +4,17 @@ import { authConfig, operatorAuth, type Bindings } from '../../auth.server'
 import { memberActor } from '../permissions/authority'
 import { assertLive, authority } from '../storage'
 import type { Actor } from '../model'
+import { trust } from './trust'
 
 /** Operator IDs are durable. Cabin's current member grant remains the admission authority. */
 export function cabinPeople(env: Bindings): PeopleAdapter {
   const operators = operatorAuthPeople({ db: env.DB, allowList: authConfig(env).allowList,
     session: request => operatorAuth(env).getSession(request),
     // An owner whom mail reaches signs in again shortly before making a key.
-    provenNow: request => operatorAuth(env).provenWhereMailReaches!(request) })
+    provenNow: request => operatorAuth(env).provenWhereMailReaches!(request),
+    // In a linked Cabin only a person who showed that they are there decides. The claim's own session and
+    // `rer signin` read and pause.
+    ...(trust(env) ? { provesPerson: (request: Request) => operatorAuth(env).provesPerson!(request) } : {}) })
   async function admitted(person: Person | null): Promise<Person | null> {
     if (!person?.active) return null
     const actor = await memberActor(env.DB, person.id)
@@ -41,6 +45,7 @@ export function cabinPeople(env: Bindings): PeopleAdapter {
     // A key ends when its owner's role or status changes.
     accessVersion: operators.accessVersion,
     provenNow: operators.provenNow,
+    ...(operators.provesPerson ? { provesPerson: operators.provesPerson } : {}),
     async businessMember(person) {
       if (!await admitted(await operators.person(person.id))) return null
       const settings = await env.DB.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{ stopped: number }>()
