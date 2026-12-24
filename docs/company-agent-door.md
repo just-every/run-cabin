@@ -77,15 +77,16 @@ link as the way to decide.
 
 The owner makes a key for their own agent at `/agents/keys`, with or without a
 Business. "Look only" opens `records:read`, which no writing tool has. "Look and
-work" adds `drafts:write`. The key is shown once and stored as a digest. Company
+work" adds `drafts:write`, `records:write` and `money:write`, so it can do the
+jobs of a month above. The key is shown once and stored as a digest. Company
 policy, approvals, Pause and audit apply to it as to any agent. Stopping it, or a
 change of the owner's role or status, ends it on its next call. Backups leave
 these keys out.
 
 Imports are open in a Cabin linked to a Business. The owner turns them off and on
 under **Records coming in** on `/agents`. The switch covers
-`cabin.calendar.prepare` and `calendar.prepare` with a preparation token, because
-a calendar file brings stays in from another service. Pause closes them too, and
+`cabin.calendar.prepare`, `calendar.prepare` with a preparation token and
+`cabin.payouts.import`, because they bring stays and payouts in from another service. Pause closes them too, and
 `RER_IMPORT_DOOR=off` closes them for the whole installation. The refusal is
 `imports_closed`. The owner's own Move in and calendar review stay open.
 

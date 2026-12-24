@@ -32,6 +32,8 @@ export interface Job {
   required: string[]
   output: Record<string, JsonSchema>
   authority?: ToolDefinition['authority']
+  /** Brings records in from another service, so the owner's switch for imports covers it. */
+  imports?: true
   /** The record to read back afterwards. */
   kind?: Collection
   plan(args: Record<string, any>, desk: Desk): Plan | Promise<Plan>
@@ -91,7 +93,7 @@ export function jobTool(env: Bindings, job: Job): ToolDefinition {
     name: job.name, title: job.title, description: job.description, scope: job.scope ?? 'records:write', readOnly: false,
     inputSchema: { type: 'object', properties: job.properties, required: job.required, additionalProperties: false },
     outputSchema: { type: 'object', properties: { id: string, ...job.output }, required: ['id'], additionalProperties: false },
-    classes: job.classes, clauses: job.clauses, ...(job.authority ? { authority: job.authority } : {}),
+    classes: job.classes, clauses: job.clauses, ...(job.authority ? { authority: job.authority } : {}), ...(job.imports ? { imports: true } : {}),
     async classify(args, ctx, completed) {
       // A finished job may have used up what it was planned from; its own evidence stands.
       if (completed) { await plain(() => open(env, ctx)); return [...completed] }

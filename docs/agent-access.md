@@ -5,10 +5,10 @@ If you already use an AI agent or a script, Cabin can give it a token to prepare
 If your assistant speaks MCP, give it a key. You need no Business account.
 
 1. As the owner, open **Agent access** and choose **Make or stop a key**.
-2. Name the key and choose what it opens. **Look only** reads your records. **Look and work** also prepares drafts.
+2. Name the key and choose what it opens. **Look only** reads your records. **Look and work** also does the jobs of a rental month, such as closing a month or asking to refund a guest.
 3. Copy the key. It is shown once and never again.
 
-Your company rules, the questions that wait for you and Pause apply to it. To end it, choose **Stop** beside the key. Its next call is refused.
+Your agent policy decides what it does by itself and what waits for you. Until you have a policy, money always waits. Pause applies to it too. To end it, choose **Stop** beside the key. Its next call is refused.
 
 ## Create a token
 
@@ -40,7 +40,7 @@ It may run three commands, each of which prepares a draft:
 
 The inputs for each are in the [Command reference](/docs/commands). Drafts appear in the app beside your own, for you or a manager to approve.
 
-In a Cabin linked to a Business you can turn off calendar files that agents bring in, under **Records coming in** at `/agents`. `calendar.prepare` then answers 403 until you turn it on again. Your own uploads are not affected.
+In a Cabin linked to a Business you can turn off calendar files and payouts that agents bring in, under **Records coming in** at `/agents`. `calendar.prepare` then answers 403 until you turn it on again. Your own uploads are not affected.
 
 ## Revoke a token
 

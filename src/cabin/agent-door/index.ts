@@ -25,8 +25,9 @@ export function cabinAgentOptions(original: Bindings): AgentDoorOptions {
     db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env), people: cabinPeople(env),
     capabilities: ['tools', 'resources', 'prompts', 'policy', 'pause', 'audit', 'idempotency'],
     tools: cabinTools(env), resources: cabinResources(env), prompts: cabinPrompts, notTools, limits,
-    // The owner makes a key at /agents/keys. "Look only" opens records and no tool that writes.
-    ownKeys: { look: ['records:read'], work: ['drafts:write'] },
+    // The owner makes a key at /agents/keys. "Look only" opens records and no tool that writes. "Look and work" opens
+    // every job of a rental month; company policy decides which of them wait for a person.
+    ownKeys: { look: ['records:read'], work: ['drafts:write', 'records:write', 'money:write'] },
     // The owner turns imports off and on under Agents. RER_IMPORT_DOOR=off closes them for the whole installation.
     imports: { setting: env.RER_IMPORT_DOOR },
     // Existing local keys retain only the three draft verbs; they cannot gain resource scopes.

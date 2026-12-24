@@ -39,7 +39,7 @@ export const bookJobs: Job[] = [
   },
   {
     name: 'cabin.payouts.import', title: 'Import payouts', description: 'Without csv, read the paid payouts of the connected Stripe account. With csv, import a report of airbnb, vrbo, booking.com or stripe for one home (propertyId); the last two also need evidenceReference. Lines that fit no single booking come back as unmatched.',
-    classes: ['standard'], clauses: ['CONTROL-002', 'FIN-004'],
+    imports: true, classes: ['standard'], clauses: ['CONTROL-002', 'FIN-004'],
     properties: { source: { type: 'string', enum: ['airbnb', 'vrbo', 'booking.com', 'stripe'] }, propertyId: string, csv: long(900000), evidenceReference: long(500) }, required: [], output: { imported: count(0, 1000000), matched: count(0, 1000000), alreadyKnown: count(0, 1000000), unmatched: { type: 'array', maxItems: 100, items: { type: 'object', properties: { id: string, source: string, reference: { type: 'string' }, date: string, netCents: signed }, required: ['id', 'source', 'reference', 'date', 'netCents'], additionalProperties: false } } },
     plan(args) { return args.csv ? { command: 'payout.import', input: args, classes: standard, home: args.propertyId, items: [`${args.source} report`] } : { command: 'payout.stripe', input: {}, classes: standard, items: ['Stripe payouts'] } },
     result: row => ({ id: 'payouts', imported: row.imported.length, matched: row.matched, alreadyKnown: row.duplicates.length, unmatched: row.imported.filter((line: { match: string }) => line.match !== 'matched').map(({ id, source, reference, date, netCents }: { id: string; source: string; reference: string; date: string; netCents: number }) => ({ id, source, reference, date, netCents })).slice(0, 100) }),
