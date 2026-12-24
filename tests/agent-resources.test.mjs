@@ -103,6 +103,18 @@ test('Record resources match native role fields, fence policy and scope, and rea
     const local = await h.cmd('agent.create', { label: 'Synthetic draft-only key' })
     assert.deepEqual((await c.mcp(templatesMethod, {}, { token: local.token })).result.resourceTemplates, [])
     assert.equal((await c.mcp(readMethod, { uri: uri('homes', f.home.id) }, { token: local.token })).status, 403)
+    // The owner's switch closes a calendar file to every agent, by either door, and never to the owner.
+    const file = { propertyId: f.home.id, channel: 'vrbo', calendar: f.calendar }
+    const byKey = () => h.send('/api/cabin/agent/command', { name: 'calendar.prepare', input: file }, '', { authorization: `Bearer ${local.token}` })
+    const owned = { origin: h.origin, 'sec-fetch-site': 'same-origin' }
+    assert.equal((await h.send('/agents/api/imports/off', {}, c.person.cookie, owned)).status, 200)
+    assert.equal(errorCode(await c.tool('cabin.calendar.prepare', { ...file, idempotency_key: randomUUID() })), 'imports_closed')
+    const closed = await byKey()
+    assert.equal(closed.status, 403)
+    assert.match(closed.text, /owner turned imports off/)
+    await h.cmd('calendar.prepare', file)
+    assert.equal((await h.send('/agents/api/imports/on', {}, c.person.cookie, owned)).status, 200)
+    assert.equal((await byKey()).status, 200)
     for (const [client, cookie] of [[c, h.owner], [cleaner, f.cleaner.cookie]]) {
       const native = await h.state(cookie)
       for (const [kind, collection] of Object.entries(kinds)) {

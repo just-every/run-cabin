@@ -1,4 +1,5 @@
 import type { Bindings } from '../auth.server'
+import { importsClosed } from '../modules/owner-claim/import-switch.mjs'
 import { importHistory } from './audit/imports'
 import { channelAgentCommand } from './channel-agent/commands'
 import { channelCommand } from './channels'
@@ -38,6 +39,10 @@ export async function execute(env: Bindings, who: Actor, name: string, input: Re
  await commandScope(env.DB, who, name, input)
  if (name.startsWith('rentalOwner.')) return ownerAction(env, who.email, name.slice('rentalOwner.'.length), input, who)
  if (who.isAgent) need(AGENT_COMMANDS.includes(name), 'Agents may only prepare drafts. Human approval is required.', 403)
+ if (who.isAgent && name === 'calendar.prepare') {
+  const closed = await importsClosed(env.DB, { setting: env.RER_IMPORT_DOOR, app: 'Cabin', origin: env.AUTH_ORIGIN })
+  need(!closed, `${closed?.message} ${closed?.next}`, 403)
+ }
  if (name.startsWith('listing.')) return listingCommand(env.DB, who, name, input)
  if (name === 'question.ask') return answerQuestion(env.DB, { actor: who }, input)
  if (name === 'reservationApi.issue' || name === 'reservationApi.revoke') return reservationApiCredentialCommand(env.DB, who, name, input)

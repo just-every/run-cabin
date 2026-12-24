@@ -46,6 +46,8 @@ export interface Bindings {
  RER_OWNER_CLAIM_ISSUER?: string
  RER_OWNER_CLAIM_INSTALLATION_ID?: string
  RER_OWNER_CLAIM_APP_ORIGIN?: string
+ /** `off` keeps agents from bringing records in, whatever the owner chose under Agents. */
+ RER_IMPORT_DOOR?: string
  AUTH_ALLOW_LIST?: string
  OWNER_EMAIL: string
  SESSION_SECRET: string

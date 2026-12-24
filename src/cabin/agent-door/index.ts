@@ -27,6 +27,8 @@ export function cabinAgentOptions(original: Bindings): AgentDoorOptions {
     tools: cabinTools(env), resources: cabinResources(env), prompts: cabinPrompts, notTools, limits,
     // The owner makes a key at /agents/keys. "Look only" opens records and no tool that writes.
     ownKeys: { look: ['records:read'], work: ['drafts:write'] },
+    // The owner turns imports off and on under Agents. RER_IMPORT_DOOR=off closes them for the whole installation.
+    imports: { setting: env.RER_IMPORT_DOOR },
     // Existing local keys retain only the three draft verbs; they cannot gain resource scopes.
     async localCredentials(request) {
       if (!request.headers.get('authorization')?.startsWith('Bearer cabin_')) return null
