@@ -1,6 +1,6 @@
 // The only fake is the paid mail transport. Native invitations and token
 // confirmation still run through the production HTTP handlers and real D1.
-export { operatorMailHooks } from '../src/mail.server.mjs'
+export { operatorMailHooks, silentMail, teamMail } from '../src/mail.server.mjs'
 export function operatorMail(env) {
   return { async send(message) {
     let outcome

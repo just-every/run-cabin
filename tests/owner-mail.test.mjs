@@ -12,7 +12,7 @@ test('a Business owner claim and pending link confer no mail authority until nat
   assert.equal(app.deliveries.length,0)
 
   assert.equal((await app.post('/auth/magic-link',{email:owner})).status,202)
-  assert.equal(app.deliveries.length,1)
+  await app.delivered(1)
   const link = new URL(app.deliveries[0].text.match(/https:\/\/[^\s]+\/auth\/confirm\?token=[A-Za-z0-9_-]+/)[0])
   assert.equal(link.origin,origin)
   const token = link.searchParams.get('token')
@@ -33,10 +33,10 @@ test('a Business owner claim and pending link confer no mail authority until nat
   await assertUnverified(app)
   // The relay reaches the old address, so its owner is told. It also reaches the
   // address asked for next, so that one counts only once its link is opened.
-  assert.equal(app.deliveries.length,3)
+  await app.delivered(3)
   assert.equal((await app.post('/auth/email',{email:owner},cookie)).status,202)
+  await app.delivered(4)
   await assertUnverified(app)
-  assert.equal(app.deliveries.length,4)
   assert.equal(await app.db.prepare("SELECT email FROM oa_operators WHERE role='owner'").first('email'),'new-owner@birchwood.example')
 })
 

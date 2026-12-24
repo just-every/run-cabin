@@ -83,6 +83,12 @@ export async function ownerMailFixture(t, {mail = 'rer', business = false} = {})
       const {path, claimToken} = await ownerClaim({claim:setupMode,hosted:runtime,keys,email:owner})
       return post(path,{token:claimToken,displayName:'Birchwood Owner'})
     },
+    // An answer does not wait for its mail. Wait for the delivery, then count exactly.
+    async delivered(count) {
+      const until = Date.now()+5_000
+      while (deliveries.length < count && Date.now() < until) await new Promise(resolve => setTimeout(resolve,25))
+      assert.equal(deliveries.length,count)
+    },
     replayIdpClaim: () => post('/auth/owner-claim',{token:idpClaim}),
     async proof() {
       const nonce = randomBytes(32).toString('base64url')

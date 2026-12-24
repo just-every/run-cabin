@@ -1,6 +1,6 @@
 import type { Bindings } from '../../auth.server'
 import { record } from './write'
-const actions:Record<string,string>={'/auth/operator/role':'authority.role','/auth/operator/status':'authority.status','/auth/invite/cancel':'authority.invitation.cancel','/auth/session/revoke':'authority.session.revoke','/auth/providers/unlink':'authority.provider.unlink','/auth/providers/relink':'authority.provider.relink','/auth/email':'authority.email'}
+const actions:Record<string,string>={'/auth/operator/role':'authority.role','/auth/operator/status':'authority.status','/auth/invite/cancel':'authority.invitation.cancel','/auth/session/revoke':'authority.session.revoke','/auth/providers/unlink':'authority.provider.unlink','/auth/providers/relink':'authority.provider.relink','/auth/email':'authority.email','/auth/operator/email':'authority.operator.email'}
 /** Shared auth owns authorization. Record intent before its write and the exact safe result it returns. */
 export async function nativeHistory(request:Request,env:Bindings,auth:any,handle:()=>Promise<Response|null>){
  const action=actions[new URL(request.url).pathname]

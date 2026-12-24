@@ -8,7 +8,9 @@ import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
-import { authResponse, runtimeBindings, type Bindings } from './auth.server'
+import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
+import { expireSignInRows } from './modules/operator-auth/index.mjs'
+import { expireReplayCalls } from './modules/agent-door/index.ts'
 import { identity } from './identity'
 import { cabinResponse } from './cabin/http'
 import { directDue } from './cabin/direct/payments'
@@ -34,6 +36,17 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
+// Ended sessions and links, finished sign-in counters and expired agent replays leave the store.
+// Each runs by itself: one that fails is reported and keeps neither the others nor calendar work back.
+async function expireAccess(env: Bindings) {
+  const failures = (await Promise.allSettled([
+    expireSignInRows(env.DB),
+    (async () => operatorAuth(env).expireLimits())(),
+    expireReplayCalls({ options: { db: env.DB }, now: Date.now }),
+  ])).flatMap(result => result.status === 'rejected' ? [result.reason] : [])
+  if (failures.length) throw new AggregateError(failures, 'Scheduled access cleanup failed')
+}
+
 export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindings, ExportedHandler<Bindings>>({
   async fetch(request, env, execution) {
     const business = await cabinBusinessSettings(env).handle(request)
@@ -45,7 +58,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindin
     // Sign-in settings open inside the workspace (/app/signin); Base still saves them.
     const { pathname } = new URL(request.url)
     if (pathname === '/auth/settings/identity' && request.method === 'GET' && /text\/html/.test(request.headers.get('accept') ?? '')) return new Response(null, { status: 303, headers: { location: '/app/signin' } })
-    const auth = await authResponse(request, env)
+    const auth = await authResponse(request, env, promise => execution.waitUntil(promise))
     if (auth) return auth
     const cabin = await cabinResponse(request, env)
     if (cabin) return cabin
@@ -65,6 +78,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>(withFirstRun<Bindin
       execution.waitUntil(sweepClosureExceptions(env.DB))
       return
     }
+    execution.waitUntil(expireAccess(runtimeBindings(env)))
     execution.waitUntil(Promise.all([syncDue(runtimeBindings(env)),directDue(runtimeBindings(env)),pollChannels(runtimeBindings(env)).catch(error => console.error('Cabin channel messages', error.message))]).then(async () => { await promotionDue(runtimeBindings(env)); await settle(runtimeBindings(env)) }))
   },
   // Cloudflare Email Routing delivers the inbox address here: guest email and replies (MESSAGE-001).

@@ -48,6 +48,7 @@ import { portalState } from './owners/access'
 import { portalPage } from './owners/ui'
 import { ownersResponse } from './owners/http'
 import { runtimeBindings,type Bindings } from '../auth.server'
+import { silentMail,teamMail } from '../mail.server.mjs'
 import { snapshot,turnoverPhoto } from './domain'
 import { statementCsv } from './statements'
 import { principal,credentialCommand } from './credentials'
@@ -77,7 +78,7 @@ async function submit(request:Request,env:Bindings,who:Actor,name:string,input:R
  return credentialCommand(request,env,who,name,input)
 }
 async function renderCabinApp(env:Bindings,state:any,path:string,extras:Extras){
- if(path==='/app/people')extras.reservationApiCredentials=await reservationApiCredentials(env.DB,state.actor)
+ if(path==='/app/people'){extras.reservationApiCredentials=await reservationApiCredentials(env.DB,state.actor);extras.teamMail=teamMail(env)||silentMail(env)}
  return renderApp(state,path,extras)
 }
 /** Photo forms save through the command API in the browser, then return here with ?done=NAME: say what was saved and where it shows. */

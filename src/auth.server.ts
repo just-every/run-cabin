@@ -72,7 +72,9 @@ export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN &
 export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, allowList: env.AUTH_ALLOW_LIST?.split(/[\s,]+/).map(email => email.trim().toLowerCase()).filter(Boolean), origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
 type MailStatus = Awaited<ReturnType<MailSender['send']>>['status']
 
-export function operatorAuth(env: Bindings, observeMail?: (status: MailStatus) => void) {
+type WaitUntil = (promise: Promise<unknown>) => void
+
+export function operatorAuth(env: Bindings, observeMail?: (status: MailStatus) => void, waitUntil?: WaitUntil) {
  const sender = env.MAIL_PROVIDER === 'none' ? undefined : operatorMail(env)
  const mailSender = sender && observeMail ? {
   async send(message: MailMessage) {
@@ -85,6 +87,7 @@ export function operatorAuth(env: Bindings, observeMail?: (status: MailStatus) =
  return createOperatorAuth({ db: env.DB, config: authConfig(env), mailSender, hooks: operatorMailHooks(env),
   // A signed Open of the linked Business shows that its owner is there, without a mail.
   ...(link ? { businessOpenProof: businessOpenProof({ db: env.DB, trust: link }) } : {}),
+  waitUntil,
   clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
@@ -102,7 +105,7 @@ async function html(body: string) {
  return new Response(`<!doctype html><html lang="en"${frame.htmlClass}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(branding.name)}</title>${fontHead}${frame.head}</head><body><main>${frame.brand}${body}</main></body></html>`, { headers: { ...privateHeaders, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; ${frame.policy}` } })
 }
 
-async function handleAuthResponse(request: Request, original: Bindings): Promise<Response | null> {
+async function handleAuthResponse(request: Request, original: Bindings, waitUntil?: WaitUntil): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  // A signed owner claim when its keys are configured; a missing part fails closed.
  if (env.RER_OWNER_CLAIM_PUBLIC_KEYS) {
@@ -116,14 +119,14 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  if (url.pathname === '/auth/owner-claim') return createIdpOwnerClaimHandler({db:env.DB,authConfig:authConfig(env),clientIp:req=>req.headers.get('CF-Connecting-IP')??''})(request)
  // The shared server-rendered sign-in page: plain forms that work before any script.
  if (url.pathname === '/signin') {
-  const page = await createSignInHandler(operatorAuth(env), {
+  const page = await createSignInHandler(operatorAuth(env, undefined, waitUntil), {
    defaultReturnTo: '/setup',
   })(request)
   if (page) return fontDocumentResponse(page)
  }
  const proof = await ownerMailProof(request, env)
  if (proof) return proof
- if (url.pathname.startsWith('/auth/')) {const auth=operatorAuth(env);return fontDocumentResponse(await nativeHistory(request,env,auth,()=>createAuthHandler(auth)(request)))}
+ if (url.pathname.startsWith('/auth/')) {const auth=operatorAuth(env,undefined,waitUntil);return fontDocumentResponse(await nativeHistory(request,env,auth,()=>createAuthHandler(auth)(request)))}
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (setup) return setup
@@ -132,7 +135,8 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  return null
 }
 
-export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
- const response = await handleAuthResponse(request, original)
+/** With `waitUntil` a sign-in answer does not wait for its mail, so its timing never tells who has an account. */
+export async function authResponse(request: Request, original: Bindings, waitUntil?: WaitUntil): Promise<Response | null> {
+ const response = await handleAuthResponse(request, original, waitUntil)
  return response ? rejectedResponse(request, response) : null
 }
