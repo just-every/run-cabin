@@ -142,8 +142,8 @@ Business bindings, policy, agent admission and replay state; pending approvals
 expire and saved Undo payloads are removed. Restoring an archive requires fresh
 Business pairing and policy before any new agent action.
 
-An earlier Cabin runs on the updated store without a change to its rows. It does
-not know the receipt that this version saves beside the company policy, and
+An earlier Cabin runs on the updated store without a change to its rows. It
+refuses `rer export` there, so make a backup before you go back. It does not know the receipt that this version saves beside the company policy, and
 answers a renewal of the same policy with 409 `policy_stale` until the Business
 sends a newer one. After going back to 0.1.11, run this once on the installation's
 database, after the earlier version is live:

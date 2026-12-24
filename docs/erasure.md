@@ -65,7 +65,13 @@ rer import --input old.rer --journal later.rer --yes
 ```
 
 Cabin refuses a pre-erasure archive (`staged_validation`) before anything is
-published when the later journal is supplied. Import `later.rer` by itself instead. The later archive includes
+published when the later journal is supplied. Import `later.rer` by itself
+instead. Without `--journal`, an old archive brings the person back. Restoring a
+hosted backup (`backup:hosted --restore`) takes no journal and has no such check,
+so delete hosted backups made before an erasure.
+
+An agent's request that waits for a yes and names the erased person closes in the
+same step. Nobody can approve it afterwards. The later archive includes
 receipts, contact fences and retained holds. An isolated old backup cannot learn
 about future erasures. Delete downloaded backups, device drafts, attachments and
 exports separately; Cabin cannot recall external copies or guarantee a partner's

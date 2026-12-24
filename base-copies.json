@@ -423,7 +423,16 @@
       },
       "originFiles": [
         "foundation/template/ONBOARDING.md"
-      ]
+      ],
+      "adapted": {
+        "ONBOARDING.md": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "ONBOARDING.md": {
+          "sha256": "1017648c51bc70ecd1a4f49daa78bb9764cc2885b180c2446f68ba752421bf50",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "public/brand/band.svg",
@@ -1887,7 +1896,16 @@
       },
       "originFiles": [
         "foundation/template/src/mail.server.d.mts"
-      ]
+      ],
+      "adapted": {
+        "src/mail.server.d.mts": "0ada1e64389f21687bb9d2d327dd3e5653627076"
+      },
+      "acknowledged": {
+        "src/mail.server.d.mts": {
+          "sha256": "49e47c103f36fb8829e1efb5c585e14d18c1870d68e14fd657f7d56a95443f08",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/agent-access-revocation/index.ts",
