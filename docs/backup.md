@@ -67,11 +67,13 @@ After restarting a reviewed reservation with an open lock repair, approve fresh 
 
 As the owner, open **Properties & people**, then **Erase property data** on the home's card. This permanently removes the home with its calendars, bookings, turnovers and photos, statements and move-in source. It cannot be undone, so export first if you need to keep anything.
 
-An archive made before the erasure still contains the home. To restore it without bringing the home back, supply a later archive from the same installation as its journal:
+An archive made before an erasure, of a home, a guest or a team member, still contains what was erased. Restore an archive made after the last erasure instead. If you are not sure, give a later archive from the same installation as the journal:
 
 ```sh
 rer import --input OLD.rer --journal LATER.rer --yes
 ```
+
+If somebody was erased in between, Cabin refuses `OLD.rer` with `staged_validation` and changes nothing. Import `LATER.rer` by itself then.
 
 Old copies kept offline cannot learn about a later erasure by themselves: protect or retire them.
 

@@ -1,4 +1,5 @@
 import { defineTool, ToolRefusal, type ClassAndFacts, type JsonSchema, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
+import { withMoneyDisplay } from '../../modules/agent-door/page-words.ts'
 import type { Bindings } from '../../auth.server'
 import { execute } from '../execute'
 import { type Actor, type Context, type Data, manager, need } from '../model'
@@ -95,7 +96,7 @@ export function jobTool(env: Bindings, job: Job): ToolDefinition {
     await commandScope(env.DB, desk.actor, plan.command, plan.input)
     return { desk, plan }
   })
-  return defineTool({
+  const tool = defineTool({
     name: job.name, title: job.title, description: job.description, scope: job.scope ?? 'records:write', readOnly: false,
     inputSchema: { type: 'object', properties: job.properties, required: job.required, additionalProperties: false },
     outputSchema: { type: 'object', properties: { id: string, ...job.output }, required: ['id'], additionalProperties: false },
@@ -121,4 +122,6 @@ export function jobTool(env: Bindings, job: Job): ToolDefinition {
       return { result, resources: [{ uri, name: `Cabin ${job.kind}` }] }
     },
   })
+  // Every amount in Cabin is in cents; without this the approval page shows a bare number.
+  return withMoneyDisplay(tool, { money: { USD: 'minor' }, commitment: { USD: 'minor' }, summary: { USD: 'minor' } })
 }

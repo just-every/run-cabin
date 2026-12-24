@@ -275,7 +275,16 @@ test('DATA-001: public CLI archive round trip refuses damaged or populated store
       const corrupt=join(temporary,'corrupt.rer');await writeFile(corrupt,bytes.replace('Temporary property','Changed property'),{mode:0o600})
       // Checksum damage is a transfer failure (1); restore policy conflicts remain 4.
       await command(erased,['import','--input',corrupt,'--yes'],1)
-      const original=await harness({root:source,...identity})
+      let original=await harness({root:source,...identity})
+      try {
+        const eraser=await original.signIn(original.auth.OWNER_EMAIL),guest=(await original.state(eraser)).bookings.find(b=>b.guestEmail==='archive-guest@stay.example')
+        await erase(original,{entity:'guest',id:guest.id,revision:guest.revision},eraser)
+      } finally { await original.close() }
+      // The home is still there, so only the guest's erasure can refuse the older archive.
+      const without=join(temporary,'without-guest.rer')
+      await command(source,['export','--output',without])
+      await command(erased,['import','--input',old,'--journal',without,'--yes'],4)
+      original=await harness({root:source,...identity})
       try {
         const eraser=await original.signIn(original.auth.OWNER_EMAIL)
         await erase(original,{entity:'property',id:p.id,revision:p.revision},eraser)

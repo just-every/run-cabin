@@ -64,8 +64,8 @@ give its journal to a local restore:
 rer import --input old.rer --journal later.rer --yes
 ```
 
-The existing portability checkpoint refuses a pre-erasure archive before native
-publication when the later journal is supplied. The later archive includes
+Cabin refuses a pre-erasure archive (`staged_validation`) before anything is
+published when the later journal is supplied. Import `later.rer` by itself instead. The later archive includes
 receipts, contact fences and retained holds. An isolated old backup cannot learn
 about future erasures. Delete downloaded backups, device drafts, attachments and
 exports separately; Cabin cannot recall external copies or guarantee a partner's

@@ -38,8 +38,15 @@ async function validateMessageAttachments(db, records, attachmentTable) {
  }
 }
 
+/** A restore given a later backup with --journal leaves out the rows it can tell were erased. Cabin clears most records in place and
+ * withdraws whole files, so it cannot be told what to leave out and takes no backup from before an erasure. */
+const beforeErasure = db => db.prepare(`SELECT 1 FROM rer_portability_state s JOIN rer_portability_jobs j ON j.id=s.import_job
+ WHERE s.id=1 AND json_type(j.metadata,'$.leftOut') IS NOT NULL`).first()
+
 /** Validate in bounded reads before publication, including installations with long history. */
-export async function validateStaged({ db, tables }) {
+export async function validateStaged({ db, tables, manifest }) {
+ // Only the import passes a manifest; a hosted backup is checked without one.
+ if (manifest && await beforeErasure(db)) return false
  if (!tables.cb_restore_review) throw Error('Archive needs a restore-review fence. Export again using the current Cabin.')
  const table=name=>{if(!tables[name])throw Error('Archive is missing '+name);return quote(tables[name])}
  async function* rows(name) {
