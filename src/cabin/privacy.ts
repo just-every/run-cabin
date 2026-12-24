@@ -5,6 +5,7 @@ import { eraseOwnerProperty } from './owners/privacy'
 import { eraseProfiles } from './guests/erase'
 import { eraseGuest } from './audit/privacy'
 import { eraseProviderSource } from './movein/provider-erasure'
+import { heldCallErasure } from '../modules/agent-door/index.ts'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 // @ts-ignore Shared with Base's JavaScript archive CLI.
 import archivePolicy from './archive-policy.mjs'
@@ -13,7 +14,7 @@ import { importContext } from './movein'
 import { type Context, type Query, kinds, owner, text, integer, need, query, sha, newId } from './model'
 import { commit, transaction } from './storage'
 import { reviewErasure, checkReview, completion, holdCommand } from './privacy/records'
-import { erasureScope } from './privacy/scope'
+import { erasureScope, type ErasureScope } from './privacy/scope'
 import { retainedRecords } from './privacy/holds'
 import { eraseMember } from './privacy/member'
 import { eraseAttachments, fenceSending, scrubOperational } from './privacy/attachments'
@@ -21,22 +22,30 @@ import { eraseSources } from './privacy/sources'
 import { fenceContacts } from './privacy/contacts'
 /** Preserve Base's generated statements as inert SQL for the kit's shared batch.
  * Reads still use the real D1 binding; no independent erasure commits occur. */
-export async function checkpoint(db:D1Database):Promise<Query[]>{
+function traced(db:D1Database):D1Database{
  const prepare=(sql:string,params:any[]=[]):D1PreparedStatement=>{
   const native=params.length?db.prepare(sql).bind(...params):db.prepare(sql)
   return new Proxy(native,{get(target,key){if(key==='cabinQuery')return query(sql,...params);if(key==='bind')return (...args:any[])=>prepare(sql,args);const value=(target as any)[key];return typeof value==='function'?value.bind(target):value}})
  }
- const traced=new Proxy(db,{get(target,key){if(key==='prepare')return (sql:string)=>prepare(sql);const value=(target as any)[key];return typeof value==='function'?value.bind(target):value}})
- const portability=await createPortability({db:traced,policy:archivePolicy})
- const statements=[...await portability.redactionStatements(),...await portability.invalidateTransfersStatements()]
- return statements.map((s:any)=>{const q=s.cabinQuery;need(q&&typeof q.sql==='string','Base erasure statement could not be bound',500);return q})
+ return new Proxy(db,{get(target,key){if(key==='prepare')return (sql:string)=>prepare(sql);const value=(target as any)[key];return typeof value==='function'?value.bind(target):value}})
+}
+const inert=(statements:D1PreparedStatement[]):Query[]=>statements.map((s:any)=>{const q=s.cabinQuery;need(q&&typeof q.sql==='string','Base erasure statement could not be bound',500);return q})
+export async function checkpoint(db:D1Database):Promise<Query[]>{
+ const portability=await createPortability({db:traced(db),policy:archivePolicy})
+ return inert([...await portability.redactionStatements(),...await portability.invalidateTransfersStatements()])
+}
+/** An agent's request that names the erased person closes in the same commit, so a later yes finds nothing to run.
+ * Records are matched by ID and people by address, number or full name; a single short word would close other requests. */
+function closeAgentRequests(c:Context,s:ErasureScope):Query[]{
+ const named=s.values.filter(v=>v.trim().length>=5&&/[@\d]|\S\s+\S/.test(v))
+ return inert(heldCallErasure(traced(c.db),[s.id,...s.bookings,...named],Date.parse(c.now)))
 }
 export async function privacyCommand(c:Context,p:Record<string,unknown>,name='privacy.erase'){
  owner(c.actor);if(name==='privacy.review')return reviewErasure(c,p)
  if(name.startsWith('privacy.hold.'))return holdCommand(c,name,p,name==='privacy.hold.release'?await checkpoint(c.db):[])
  need(name==='privacy.erase','Unknown privacy command',404)
  await checkReview(c,p)
- const scope=await erasureScope(c,p),entity=scope.entity,id=scope.id,fence=await checkpoint(c.db)
+ const scope=await erasureScope(c,p),entity=scope.entity,id=scope.id,fence=[...await checkpoint(c.db),...closeAgentRequests(c,scope)]
  if(entity==='member')return eraseMember(c,scope,p,fence)
  if(entity==='guest')return eraseGuest(c,p,fence)
  const revision=integer(p.revision,'revision',1)
