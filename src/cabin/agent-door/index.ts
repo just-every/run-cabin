@@ -9,6 +9,8 @@ import { cabinTools } from './tools'
 import { agentDocs } from './docs'
 import { agentCatalogue, catalogueInstructions } from './catalogue'
 import { trust } from './trust'
+import { aiHold } from '../ai-hold'
+import { ownAiLine } from '../ai-hold-ui'
 
 const limits = { requestsPerMinute: 600, maxBodyBytes: 1048576 }
 
@@ -46,8 +48,13 @@ export function cabinAgentOptions(original: Bindings): AgentDoorOptions {
 export function cabinAgentDoor(env: Bindings) {
   const options = cabinAgentOptions(env), door = createAgentDoor(options)
   return { ...door, async handle(request: Request) {
-    const response = await door.handle(request)
-    if (new URL(request.url).pathname !== '/mcp' || !response?.ok || !response.headers.get('content-type')?.includes('application/json')) return response
+    const response = await door.handle(request), path = new URL(request.url).pathname
+    // Base's page speaks of agents only. Until it takes such a line itself, Cabin adds what they mean for its own AI.
+    if (path === '/agents' && request.method === 'GET' && response?.ok) {
+      const headers = new Headers(response.headers), line = ownAiLine(await aiHold(runtimeBindings(env))); headers.delete('content-length')
+      return new Response((await response.text()).replace(/<p data-agents-state>[^<]*<\/p>/, state => state + line), { status: response.status, headers })
+    }
+    if (path !== '/mcp' || !response?.ok || !response.headers.get('content-type')?.includes('application/json')) return response
     // Discovery and initialize share the public registry projection, never fixture arguments.
     const body = await response.clone().json() as { result?: { instructions?: string } }
     if (typeof body.result?.instructions !== 'string') return response

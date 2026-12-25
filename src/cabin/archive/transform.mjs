@@ -106,7 +106,8 @@ export function exportRow(table, row) {
   delete data.approval.bodySealed
   data.approval.retired = true
  }
- if (kind === 'inbox') data.ai = null
+ if (kind === 'inbox') { data.ai = null; delete data.aiAfterStop }
+ if (kind === 'messages') { delete data.aiHeld; delete data.aiCallAt }
  if (kind === 'promotionOffers') { data.restorePaused=true; data.tokenHash=null; delete data.tokenSealed; delete data.checkoutUrl }
  if (kind === 'promotionPolicies' || kind === 'hostReviewPolicies') data.enabled=false
  if (kind === 'staffQuotes') { if(data.status==='issued')data.status='expired'; data.tokenHash=null; delete data.tokenSealed }

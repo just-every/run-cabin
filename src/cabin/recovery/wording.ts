@@ -2,7 +2,8 @@ import { sharingAllowed } from '../connections/guard'
 import { record } from '../audit/write'
 import type { Bindings } from '../../auth.server'
 import { type Actor, exact, manager, need, newId } from '../model'
-import { load, mutate } from '../storage'
+import { load } from '../storage'
+import { aiHoldWhy, mutateAi, needAi } from '../ai-hold'
 import { inboxSettings } from '../inbox/settings'
 import { aiKey, DraftError } from '../inbox/ai'
 import { managedInstall } from '../channels'
@@ -24,13 +25,15 @@ async function opening(db: D1Database, config: { key: string; model: string; wor
 export async function recoveryWording(env: Bindings, actor: Actor, name: string, input: Record<string, unknown>) {
  manager(actor); need(!managedInstall(env), 'AI wording is not available yet on RER Managed.', 409)
  const data = await load(env.DB), config = await aiKey(env, inboxSettings(data)); need(config, 'Save this install’s own AI key first.', 409)
+ await needAi(env)
  const recovery=data.recoveries.find(r=>r.id===input.id),scope={kind:'recoveries',id:recovery?.id??null,propertyId:recovery?.propertyId??null,bookingId:recovery?.bookingId??null,revision:recovery?.revision??null,sourceVersion:data.version}
  await record(env.DB,actor,'recovery.ai.request',{...scope,result:'requested'})
  try {
   const words = await opening(env.DB, config,recovery?.propertyId)
   await record(env.DB,actor,'recovery.ai.result',{...scope,result:'draft'})
-  if (name === 'recovery.ai.test') return { message: 'AI connection works. No stay is needed and nothing was sent to a guest.' }
-  return mutate(env.DB, actor, name, c => {
+  if (name === 'recovery.ai.test') { await needAi(env); return { message: 'AI connection works. No stay is needed and nothing was sent to a guest.' } }
+  return mutateAi(env, actor, name, (c, hold) => {
+   need(!hold, hold ? aiHoldWhy(hold) : '', 409)
    const r = c.data.recoveries.find(r => r.id === input.id); need(r?.proposal && r.status === 'proposed', 'Choose an unapplied proposal', 409); exact(r, input.revision)
    need(r.proposal.baseline === baseline(c, r, r.proposal.cleanerId), 'The proposal changed. Prepare it again.', 409)
    r.proposal.guestText = `${words}\n\n${r.proposal.guestText}`; note(c, r, 'AI wording drafted', 'The install’s own key supplied an opening; deterministic actions and amounts are unchanged. This revision needs approval.'); return r

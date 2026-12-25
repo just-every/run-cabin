@@ -5,6 +5,7 @@ import { homeSettings } from '../homes'
 import { wall } from '../clock'
 import { inboxSettings, stored, mailbox } from './settings'
 import { facts } from './render'
+import { messageKey } from './threads'
 import { replySources } from './reply-sources'
 export { replySources } from './reply-sources'
 
@@ -31,16 +32,21 @@ export function attachControl(c: Context, origin: string, m: GuestMessage, owner
  if (!b || !(p?.managerEmail || ownerEmail)) return
  m.control = { topic: 'other', confidence: 0, needsHost: true, instructionId: null, baseline: JSON.stringify(replySources(c.data, origin, b)), assignedEmail: p?.managerEmail || ownerEmail, dueAt: new Date(Date.parse(c.now) + (p?.replyMinutes ?? 30) * 60_000).toISOString() }
 }
+/** The guest already has a reply to this question, from a person or sent earlier. */
+export function answered(data: Data, m: GuestMessage) {
+ const asked = data.messages.findIndex(r => r.id === m.replyTo), key = messageKey(data, m)
+ return data.messages.some((r, i) => i > asked && r.id !== m.id && r.direction === 'out' && r.source !== 'scheduled' && !!r.replyTo && (['pending', 'sending', 'sent', 'suppressed'].includes(r.status) || r.send?.state === 'uncertain') && messageKey(data, r) === key)
+}
 /** Automatic authority covers source-rendered facts only, never an AI-created promise. */
 export function automaticStillAllowed(data: Data, origin: string, m: GuestMessage, now = Date.now()) {
  const control = m.control, b = data.bookings.find(b => b.id === m.bookingId), p = replyPolicy(data, m.propertyId)
- if (!control || !b || b.status !== 'confirmed' || b.guestErasedAt || !p?.enabled || control.needsHost || control.confidence < p.minConfidence || !p.topics.includes(control.topic)) return false
+ if (!control || !b || b.status !== 'confirmed' || b.guestErasedAt || !p?.enabled || control.needsHost || control.confidence < p.minConfidence || !p.topics.includes(control.topic) || answered(data, m)) return false
  const local = wall(now, homeSettings(data, b.propertyId).timeZone).slice(11)
  return local >= p.from && local < p.until && control.baseline === JSON.stringify(replySources(data, origin, b))
 }
 export function automaticReply(c: Context, origin: string, m: GuestMessage) {
  const control = m.control, b = c.data.bookings.find(b => b.id === m.bookingId), p = replyPolicy(c.data, m.propertyId)
- if (!control || !b || b.status !== 'confirmed' || b.guestErasedAt || !p?.enabled || m.source !== 'ai' || control.needsHost || control.confidence < p.minConfidence || !p.topics.includes(control.topic)) return
+ if (!control || !b || b.status !== 'confirmed' || b.guestErasedAt || !p?.enabled || m.source !== 'ai' || control.needsHost || control.confidence < p.minConfidence || !p.topics.includes(control.topic) || answered(c.data, m)) return
  const latest = c.data.messages.find(r => r.id === m.replyTo)
  if (!latest || /\b(early|earlier|late|later|refund|discount|credit|cancel|safe\w*|emergency|relocat\w*|spend|compensat\w*|before|after|instead|change)\b/i.test(latest.text)) return
  const local = wall(Date.parse(c.now), homeSettings(c, b.propertyId).timeZone).slice(11)
@@ -56,14 +62,14 @@ export function automaticReply(c: Context, origin: string, m: GuestMessage) {
 }
 export async function escalateReplies(env: Bindings) {
  const data = await load(env.DB)
- const pending = data.messages.filter(m => m.status === 'draft' && m.control && !m.control.escalatedAt && (m.control.needsHost || m.control.confidence < (replyPolicy(data, m.propertyId)?.minConfidence ?? 80) || Date.parse(m.control.dueAt) <= Date.now()))
+ const pending = data.messages.filter(m => m.status === 'draft' && m.control && !m.control.escalatedAt && (m.aiHeld || m.control.needsHost || m.control.confidence < (replyPolicy(data, m.propertyId)?.minConfidence ?? 80) || Date.parse(m.control.dueAt) <= Date.now()))
  if (!pending.length) return
  await mutate(env.DB, SYSTEM, 'inbox.reply.escalated', c => {
   for (const old of pending) {
    const m = c.data.messages.find(m => m.id === old.id)
    if (!m?.control || m.status !== 'draft' || m.control.escalatedAt) continue
    m.control.escalatedAt = c.now; m.revision = newId()
-   c.data.notices.push({ id: newId(), revision: newId(), propertyId: m.propertyId ?? '', memberId: '', email: m.control.assignedEmail, kind: 'inbox', recordId: m.id, subject: 'Guest reply needs your decision', text: `A guest reply needs your decision in Cabin. ${m.control.needsHost ? 'The question is uncertain or needs separate authority.' : 'The reply deadline has passed.'} Nothing was sent. Open the guest inbox to review the sources and draft.`, status: 'pending', detail: null, createdAt: c.now, sentAt: null })
+   c.data.notices.push({ id: newId(), revision: newId(), propertyId: m.propertyId ?? '', memberId: '', email: m.control.assignedEmail, kind: 'inbox', recordId: m.id, subject: 'Guest reply needs your decision', text: `A guest reply needs your decision in Cabin. ${m.aiHeld ? 'Cabin’s own AI stands still, so no reply goes out by itself.' : m.control.needsHost ? 'The question is uncertain or needs separate authority.' : 'The reply deadline has passed.'} Nothing was sent. Open the guest inbox to review the sources and draft.`, status: 'pending', detail: null, createdAt: c.now, sentAt: null })
   }
  })
 }

@@ -3,6 +3,7 @@ import { authorizeEffect } from './authorization'
 import type { Bindings } from '../../auth.server'
 import { need,sha,newId,type Actor,type Context } from '../model'
 import { assertLive,mutate } from '../storage'
+import { aiHold,aiHoldWhy,mutateAi,needAi,type AiHold } from '../ai-hold'
 import { seal,unseal } from '../seal'
 import { held, overlaps } from '../inventory'
 import { rows,save } from './store'
@@ -37,15 +38,19 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
  if(p.op==='authorize'){
   const action=(await rows<Action>(env.DB,ACTION)).find(a=>a.id===p.id),profile=(await rows<Profile>(env.DB,PROFILE)).find(r=>r.id===action?.profileId)
   need(action&&profile&&action.status==='running'&&action.lease===p.lease&&action.leaseUntil!>new Date().toISOString(),'Browser action lease expired',409)
+  // Asked before every model call and every step in the browser. A person's sign-in is not AI.
+  if(action.kind!=='connect')await needAi(env)
   await authorizeEffect(env,action,profile);return {allowed:true}
  }
+ // While Cabin's own AI stands still its browser work stays queued. Only a person's sign-in is handed out.
  if(p.op==='claim'){
-  const pending=await env.DB.prepare("SELECT 1 FROM cb_records a LEFT JOIN cb_records p ON p.kind=? AND p.id=json_extract(a.data,'$.profileId') WHERE a.kind=? AND ((json_extract(a.data,'$.status')='queued' AND json_extract(a.data,'$.nextAt')<=? AND ((json_extract(a.data,'$.kind')='connect' AND json_extract(p.data,'$.status')='connecting') OR (json_extract(a.data,'$.kind')!='connect' AND json_extract(p.data,'$.status')='connected'))) OR (json_extract(a.data,'$.status')='running' AND json_extract(a.data,'$.leaseUntil')<?)) LIMIT 1").bind(PROFILE,ACTION,new Date().toISOString(),new Date().toISOString()).first()
+  const held=await aiHold(env)
+  const pending=await env.DB.prepare("SELECT 1 FROM cb_records a LEFT JOIN cb_records p ON p.kind=? AND p.id=json_extract(a.data,'$.profileId') WHERE a.kind=? AND ((json_extract(a.data,'$.status')='queued' AND json_extract(a.data,'$.nextAt')<=? AND ((json_extract(a.data,'$.kind')='connect' AND json_extract(p.data,'$.status')='connecting') OR (json_extract(a.data,'$.kind')!='connect' AND ?=0 AND json_extract(p.data,'$.status')='connected'))) OR (json_extract(a.data,'$.status')='running' AND json_extract(a.data,'$.leaseUntil')<?)) LIMIT 1").bind(PROFILE,ACTION,new Date().toISOString(),held?1:0,new Date().toISOString()).first()
   if(!pending)return {job:null}
  }
  // Read imports reuse Cabin domain transactions. A durable source identity makes
  // replay safe if transport fails between the import and this job receipt.
- let readImported:number|undefined,readError=false,discardReadEvidence=false
+ let readImported:number|undefined,readError=false,discardReadEvidence=false,readHeld:AiHold|null=null
  if(p.op==='complete'&&p.outcome==='succeeded'){
   const action=(await rows<Action>(env.DB,ACTION)).find(a=>a.id===p.id),profile=(await rows<Profile>(env.DB,PROFILE)).find(r=>r.id===action?.profileId)
   if(action?.kind.startsWith('read-')){
@@ -53,10 +58,10 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
    await authorizeEffect(env,action,profile)
    need(p.result==='read','Expected a source read')
    try {const result=await importChannelRead(env,actor,{...action,kind:action.kind as 'read-reservations'|'read-messages'|'read-payouts',readUrl:action.readUrl!,profileGeneration:action.profileGeneration!},profile,p.read);readImported=result.count}
-   catch(error) {readError=true;discardReadEvidence=!!(error as {discardChannelEvidence?:boolean})?.discardChannelEvidence}
+   catch(error) {readError=true;readHeld=await aiHold(env);discardReadEvidence=!!(error as {discardChannelEvidence?:boolean})?.discardChannelEvidence}
   }
  }
- const update=()=>mutate(env.DB,actor,'channelAgent.runner',async c=>{
+ const work=async(c:Context,hold:AiHold|null)=>{
   const actions=await rows<Action>(env.DB,ACTION),profiles=await rows<Profile>(env.DB,PROFILE)
   if(p.op==='claim'){
    for(const a of actions.filter(a=>a.status==='running'&&a.leaseUntil!<c.now)){
@@ -64,7 +69,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
     if(!c.data.notices.some(n=>n.recordId===a.id&&n.subject==='Interrupted channel work'))c.data.notices.push({id:newId(),revision:newId(),propertyId:a.propertyId,memberId:actor.id,email:env.OWNER_EMAIL,kind:'inbox',recordId:a.id,subject:'Interrupted channel work',text:a.detail,status:'pending',detail:null,createdAt:c.now,sentAt:null})
     const profile=profiles.find(r=>r.id===a.profileId);if(profile){profile.status='needs_you';profile.challenge='uncertain';profile.updatedAt=c.now;save(c,PROFILE,profile)}
    }
-   const candidate=actions.find(a=>a.status==='queued'&&a.nextAt<=c.now&&!actions.some(o=>o.profileId===a.profileId&&o.status==='running')&&profiles.some(r=>r.id===a.profileId&&(a.kind==='connect'?r.status==='connecting':r.status==='connected')))
+   const candidate=actions.find(a=>a.status==='queued'&&(!hold||a.kind==='connect')&&a.nextAt<=c.now&&!actions.some(o=>o.profileId===a.profileId&&o.status==='running')&&profiles.some(r=>r.id===a.profileId&&(a.kind==='connect'?r.status==='connecting':r.status==='connected')))
    if(!candidate)return {job:null}
    const profile=profiles.find(r=>r.id===candidate.profileId)!
    if(candidate.kind==='close'){
@@ -82,7 +87,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
   const a=actions.find(a=>a.id===p.id),profile=profiles.find(r=>r.id===a?.profileId)
   need(a&&profile&&a.status==='running'&&a.lease===p.lease&&a.leaseUntil!>c.now,'Browser action lease expired or already completed',409)
   if(p.op==='checkpoint'){
-   need(a.kind!=='connect','Sign-in screenshots are never retained');await authorizeEffect(env,a,profile)
+   need(a.kind!=='connect','Sign-in screenshots are never retained');await needAi(env);await authorizeEffect(env,a,profile)
    // Read images can contain erased people. Retain them only after the completed source payload passes reconciliation.
    if(a.kind.startsWith('read-'))return {recorded:false,pendingSourceReview:true}
    need(p.before,'Operational screenshot required');a.beforeSealed=await screenshot(env,c,a.id,'before',p.before);save(c,ACTION,a);return {recorded:true}
@@ -91,7 +96,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
   need(['succeeded','needs_you','failed','uncertain'].includes(String(p.outcome)),'Invalid browser outcome')
   const outcome=(readError?'needs_you':p.outcome) as Action['status']
   const isRead=a.kind.startsWith('read-')
-  if(isRead&&outcome==='needs_you'&&!p.challenge)a.detail='Source records could not be reconciled. Check identifiers, dates, settlement amounts and any Cabin changes, then queue a fresh read. Nothing was sent to a guest or bank.'
+  if(isRead&&outcome==='needs_you'&&!p.challenge)a.detail=readHeld?aiHoldWhy(readHeld)+' Nothing from this page was imported. Queue a fresh read then.':'Source records could not be reconciled. Check identifiers, dates, settlement amounts and any Cabin changes, then queue a fresh read. Nothing was sent to a guest or bank.'
   if(readImported!==undefined)a.imported=readImported
   if(p.storageState!==undefined)profile.stateSealed=await seal(env.SESSION_SECRET,`channel-profile:${profile.id}`,stateValue(p.storageState,profile.channel))
   if(outcome==='succeeded'){
@@ -121,7 +126,9 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
    c.data.notices.push({id:newId(),revision:newId(),propertyId:profile.propertyId,memberId:actor.id,email:env.OWNER_EMAIL??'',kind:'inbox',recordId:a.id,subject:'Channel needs you',text:`${profile.channel} stopped for your help. Open Channels in Cabin and review the source action. Finish any sign-in or security check yourself in the isolated profile.`,status:'pending',detail:null,createdAt:c.now,sentAt:null})
   }
   return {id:a.id,status:a.status}
- })
+ }
+ // Only the claim starts AI work. A receipt of what already happened on a channel is always saved.
+ const update=():Promise<unknown>=>p.op==='claim'?mutateAi(env,actor,'channelAgent.runner',work):mutate(env.DB,actor,'channelAgent.runner',c=>work(c,null))
  return p.op==='complete'&&p.outcome==='succeeded'&&p.result==='closed'?retryClosureConflict(update):update()
 }
 export async function evidence(env:Bindings,actor:Actor,id:string,side:string){

@@ -1,6 +1,8 @@
 import type { Bindings } from '../../auth.server'
 import { type Context, type GuestMessage, newId } from '../model'
-import { load, mutate, SYSTEM } from '../storage'
+import { load, SYSTEM } from '../storage'
+import { aiHold, mutateAi } from '../ai-hold'
+import { followHold, templateInstead } from './ai-held'
 import { facts } from './render'
 import { inboxSettings } from './settings'
 import { aiDraft, aiKey, DraftError } from './ai'
@@ -19,12 +21,21 @@ export function startDraft(c: Context, origin: string, inbound: GuestMessage, ai
  const draft: GuestMessage = { ...inbound, attachments: undefined, id: newId(), revision: newId(), direction: 'out', source: ai ? 'ai' : 'template', status: ai ? 'drafting' : 'draft', subject: inbound.subject ? (/^re:/i.test(inbound.subject) ? inbound.subject : `Re: ${inbound.subject}`) : `Your stay at ${f?.home ?? 'our home'}`, text: ai ? '' : base.text, detail: ai ? null : base.detail, replyTo: inbound.id, headerId: null, sentBy: null, approvalId: null, scheduledId: null, providerId: null, grounds: ai ? [] : base.grounds, createdAt: c.now, sentAt: null }
  attachControl(c, origin, draft, ownerEmail); c.data.messages.push(draft); return draft
 }
+/** The one call for this draft. A Stop or a second run that came first makes none. */
+const claimDraft = (env: Bindings, id: string) => mutateAi(env, SYSTEM, 'message.ai.asked', (c, hold) => {
+ const m = c.data.messages.find(r => r.id === id)
+ if (hold || m?.status !== 'drafting' || m.aiCallAt) return null
+ m.aiCallAt = c.now; return { d: structuredClone(m), data: c.data }
+}, () => false)
 /** Fills AI drafts after their commit. A failed call leaves a visible failure and an empty reply for the host. */
 export async function finishDrafts(env: Bindings) {
- const data = await load(env.DB), waiting = data.messages.filter(m => m.status === 'drafting').slice(0, 5)
- if (!waiting.length) return
+ let data = await load(env.DB); const hold = await aiHold(env)
+ if (await followHold(env, data, hold)) data = await load(env.DB)
+ if (hold) return
  const config = await aiKey(env, inboxSettings(data))
- for (const d of waiting) {
+ for (const { id } of data.messages.filter(m => m.status === 'drafting' && !m.aiCallAt).slice(0, 5)) {
+  const claim = await claimDraft(env, id).catch(() => null); if (!claim) continue
+  const { d, data } = claim
   const b = d.bookingId ? data.bookings.find(r => r.id === d.bookingId) ?? null : null, f = b ? facts(data, env.AUTH_ORIGIN, b) : null
   const key = messageKey(data, d), history = data.messages.filter(m => m.id !== d.id && (b?m.bookingId===b.id:m.bookingId===null) && (m.direction === 'in' || m.status === 'sent') && messageKey(data, m) === key).sort((x, y) => (x.sentAt ?? x.createdAt).localeCompare(y.sentAt ?? y.createdAt)).map(m => ({ from: m.direction === 'in' ? 'guest' as const : 'host' as const, text: m.text }))
   let result: { text: string; grounds: string[]; detail: string | null; source: GuestMessage['source']; classification?: { confidence: number; topic: 'checkin' | 'checkout' | 'instructions' | 'other'; needsHost: boolean; instructionId: string | null } }
@@ -35,6 +46,13 @@ export async function finishDrafts(env: Bindings) {
   } catch (error) {
    result = { text: '', grounds: [], detail: `AI draft failed: ${error instanceof DraftError ? error.message : 'unexpected error'} Write the reply here, or fix the AI settings before the next guest message.`, source: 'ai' }
   }
-  await mutate(env.DB, SYSTEM, 'message.drafted', c => { const row = c.data.messages.find(m => m.id === d.id); if (!row || row.status !== 'drafting') return null; const { classification, ...fields } = result; Object.assign(row, { ...fields, status: 'draft', revision: newId() }); if (row.control && classification) Object.assign(row.control, classification); automaticReply(c, env.AUTH_ORIGIN, row); c.entityId = row.id; return row }).catch(() => null)
+  await mutateAi(env, SYSTEM, 'message.drafted', (c, hold) => {
+   const row = c.data.messages.find(m => m.id === d.id); if (!row || row.status !== 'drafting') return null
+   const { classification, ...fields } = result; delete row.aiCallAt; c.entityId = row.id
+   if (row.control && classification) Object.assign(row.control, classification)
+   // A Stop came while the model wrote. Its text is dropped; what it made of the question is paid for and kept for later.
+   if (hold) { templateInstead(c, env.AUTH_ORIGIN, row, row.control && classification ? 'reply' : undefined); return row }
+   Object.assign(row, { ...fields, status: 'draft', revision: newId() }); automaticReply(c, env.AUTH_ORIGIN, row); return row
+  }).catch(() => null)
  }
 }

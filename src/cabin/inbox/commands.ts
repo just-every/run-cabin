@@ -14,6 +14,7 @@ import { arrivalCommand } from './arrival'
 import { receiveEmail } from './inbound'
 import { lifecycleCommand } from './lifecycle-settings'
 import { facts } from './render'
+import { aiHold, aiHoldWhy } from '../ai-hold'
 import { AI_MANAGED, AI_MODEL, AI_PURPOSE, aiDraft, aiKey, DraftError } from './ai'
 // What a person does in the inbox. A draft is sent only by message.send, which
 // records who approved exactly which text; message.compose is a reply the
@@ -34,10 +35,12 @@ export async function inboxCommand(env: Bindings, who: Actor, name: string, p: R
  if (name === 'inbox.ai.test') {
   const data = await load(env.DB), config = await aiKey(env, inboxSettings(data))
   if (!config) return { ok: false, message: managedInstall(env) ? AI_MANAGED : 'Save a key first.' }
+  const hold = await aiHold(env); if (hold) return { ok: false, message: aiHoldWhy(hold) }
   const stay = [...data.bookings].filter(b => b.kind === 'stay' && b.status === 'confirmed').sort((a, b) => b.start.localeCompare(a.start))[0]
   if (!stay) return { ok: false, message: 'Add a confirmed stay in Calendar first. The test uses its real saved details; nothing is sent to the guest.' }
   try {
    const f = facts(data, env.AUTH_ORIGIN, stay), d = await aiDraft(config, f, [{ from: 'guest', text: 'Any chance we can check in early, around 1 pm?' }], { db: env.DB, actor: who, kind: 'bookings', id: stay.id, revision: stay.revision, propertyId: stay.propertyId, bookingId: stay.id })
+   const stopped = await aiHold(env); if (stopped) return { ok: false, message: aiHoldWhy(stopped) }
    if (!d.needsHost) return { ok: false, message: `Anthropic replied, but did not flag early check-in for your approval. Review the model setting before using it. Test reply for ${f.home}: “${d.text}” Nothing was sent.` }
    return { ok: true, message: `Working with ${config.model}, using ${f.home}'s saved stay: “${d.text}” Needs you: ${d.note || 'Early check-in requires your approval.'} Nothing was sent to the guest.` }
   }
@@ -57,6 +60,12 @@ export async function inboxCommand(env: Bindings, who: Actor, name: string, p: R
   const arrival = arrivalCommand(c, name, p); if (arrival !== undefined) return arrival
   const settled = settingsCommand(c, name, p); if (settled !== undefined) return settled
   const team = teamSettingsCommand(c, name, p) ?? await teamCommand(env, c, name, p); if (team !== undefined) return team
+  if (name === 'inbox.ai.resume') {
+   owner(c.actor); need(!c.actor.agent, 'Only the owner can let Cabin’s AI go on', 403)
+   const stop = await c.db.prepare('SELECT token FROM bs_settings WHERE singleton=1 AND stopped=1').first<{ token: string }>()
+   need(stop, 'Your Business has not stopped this Cabin. Resume agents where they were paused.', 409)
+   stored(c, p.revision).aiAfterStop = { stop: stop.token, by: who.email, at: c.now }; return { resumed: true }
+  }
   if (name === 'inbox.ai.remove') { stored(c, p.revision).ai = null; return { removed: true } }
   if (name === 'message.send' || name === 'message.discard') {
    const m = c.data.messages.find(r => r.id === text(p.id, 'message ID')); need(m && m.direction === 'out', 'Draft not found', 404); exact(m, p.revision)
@@ -68,7 +77,7 @@ export async function inboxCommand(env: Bindings, who: Actor, name: string, p: R
    if (m.control && booking) need(m.control.baseline === JSON.stringify(replySources(c.data, env.AUTH_ORIGIN, booking)), 'The stay, instructions or readiness changed. Discard this draft and write a current reply.', 409)
    const approval = { id: newId(), kind: 'message', recordId: m.id, revision: m.revision, actorId: who.id, at: c.now }
    c.data.approvals.push(approval)
-   Object.assign(m, { text: text(p.text ?? m.text, 'reply', 4000), status: 'pending', sentBy: who.id, authority:structuredClone(who), approvalId: approval.id, revision: newId() }); markReply(c, tid); return m
+   Object.assign(m, { text: text(p.text ?? m.text, 'reply', 4000), status: 'pending', sentBy: who.id, authority:structuredClone(who), approvalId: approval.id, revision: newId() }); delete m.aiHeld; markReply(c, tid); return m
   }
   if (name === 'message.reconcile') {
    owner(c.actor)

@@ -5,6 +5,8 @@ import { secureAccount } from '../connections/credentials'
 import { messageAccessBlocked } from '../agreements/access'
 import { accessBlocked } from '../agreements/records'
 import { automaticStillAllowed } from './reply-policy'
+import { holdReply } from './ai-held'
+import { mutateAi } from '../ai-hold'
 import { record } from '../audit/write'
 import type { Bindings } from '../../auth.server'
 import { operatorMail } from '../connections/mail'
@@ -58,10 +60,11 @@ function claimDue(env: Bindings, id: string) {
   Object.assign(row, { status: 'sending', messageId: m.id, revision: newId() }); return structuredClone(m)
  }, () => false).catch(() => null)
 }
-const claimReply = (env: Bindings, id: string) => mutate(env.DB, INBOX_SYSTEM, 'message.claim', c => {
+const claimReply = (env: Bindings, id: string) => mutateAi(env, INBOX_SYSTEM, 'message.claim', (c, hold) => {
  const m = c.data.messages.find(r => r.id === id)
  if (!m || m.status !== 'pending') return null
  if (m.send?.state === 'uncertain') { m.status='failed';m.detail=UNCERTAIN_SEND;m.revision=newId();return null }
+ if (hold && m.control?.automatic) { holdReply(m); return null }
  if(messageAccessBlocked(c.data,m))return null
  if (m.control?.automatic && !automaticStillAllowed(c.data, env.AUTH_ORIGIN, m)) { m.status = 'draft'; m.control.automatic = false; m.control.needsHost = true; m.detail = 'Automatic authority or sources changed before sending. Review this reply.'; m.revision = newId(); return null }
  startSend(m,c.now,m.createdAt,m.control?.assignedEmail||lifecycleHome(c.data,m.propertyId??'').managerEmail||env.OWNER_EMAIL)

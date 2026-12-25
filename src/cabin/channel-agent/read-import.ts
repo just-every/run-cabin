@@ -5,6 +5,7 @@ import { type Actor, type Booking, type Context, need, manager, newId, sha, text
 import { assertContactsAllowed } from '../privacy/contacts'
 import { sharingAllowed } from '../connections/guard'
 import { mutate } from '../storage'
+import { aiHoldGuard } from '../ai-hold'
 import { reservationCommand } from '../inventory'
 import { applyChanges } from '../calendars'
 import { lifecycle } from '../reservations/history'
@@ -49,7 +50,9 @@ function payloadFor(action:ReadAction,value:unknown):ReadPayload{
  need(JSON.stringify(records).length<=2_000_000,'Source read is too large')
  return {observedAt,records}
 }
-async function current(c:Context,a:ReadAction,p:Profile){
+async function current(env:Bindings,c:Context,a:ReadAction,p:Profile){
+ // What the browser agent read lands only while Cabin's own AI may work.
+ c.queries.push(await aiHoldGuard(env,null))
  const account=await assertAccount(c.db,p,a as import('./types').Action)
  p.accountNickname=account.nickname
  await sharingAllowed(c.db,'calendars','calendar:read',p.propertyId)
@@ -161,13 +164,13 @@ export async function importChannelRead(env:Bindings,actor:Actor,action:ReadActi
  need(profile.listingId&&payload.records.every(r=>r.listingId===profile.listingId),'The source records do not belong to this channel listing',409)
  if(action.kind==='read-payouts'){
   const csv=await payoutCsv(profile,payload)
-  await mutate(env.DB,actor,'channelAgent.read.check',async c=>{await current(c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of payload.records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,await fingerprint(r));need(!old||old.fingerprint===await fingerprint(r),'Source settlement changed; owner review required',409)}})
-  const result=payload.records.length?await financeImport(env,actor,'payout.import',{source:profile.channel,propertyId:profile.propertyId,csv,evidenceReference:`channel-host-profile:${profile.id}:${profile.generation}`},{accountId:accountIdFor(profile),check:c=>current(c,action,profile)}):{imported:[],duplicates:[],matched:0}
-  await mutate(env.DB,actor,'channelAgent.read.observed',async c=>{await current(c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of payload.records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),hash=await fingerprint(r),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,hash);need(!old||old.fingerprint===hash,'Source settlement changed; owner review required',409);save(c,READ_SOURCE,anchor(profile,action,id,payload.observedAt,hash))}await observation(c,profile,action,payload)})
+  await mutate(env.DB,actor,'channelAgent.read.check',async c=>{await current(env,c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of payload.records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,await fingerprint(r));need(!old||old.fingerprint===await fingerprint(r),'Source settlement changed; owner review required',409)}})
+  const result=payload.records.length?await financeImport(env,actor,'payout.import',{source:profile.channel,propertyId:profile.propertyId,csv,evidenceReference:`channel-host-profile:${profile.id}:${profile.generation}`},{accountId:accountIdFor(profile),check:c=>current(env,c,action,profile)}):{imported:[],duplicates:[],matched:0}
+  await mutate(env.DB,actor,'channelAgent.read.observed',async c=>{await current(env,c,action,profile);const saved=await rows<ReadSource>(c.db,READ_SOURCE);for(const r of payload.records){const id='channel-read-source:'+await sourceKey(profile,'transaction',r.transactionId),hash=await fingerprint(r),old=saved.find(s=>s.id===id);freshSource(old,payload.observedAt,hash);need(!old||old.fingerprint===hash,'Source settlement changed; owner review required',409);save(c,READ_SOURCE,anchor(profile,action,id,payload.observedAt,hash))}await observation(c,profile,action,payload)})
   return {kind:action.kind,count:payload.records.length,result,evidenceClass:'host-page-readback' as const}
  }
  return mutate(env.DB,actor,'channelAgent.read.import',async c=>{
-  await current(c,action,profile)
+  await current(env,c,action,profile)
   const ids=action.kind==='read-reservations'?await reservations(c,profile,action,payload):await messages(c,env,profile,action,payload)
   await observation(c,profile,action,payload)
   return {kind:action.kind,count:payload.records.length,ids,evidenceClass:'host-page-readback' as const}

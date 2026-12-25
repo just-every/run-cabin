@@ -3,6 +3,7 @@ import type { Bindings } from '../../auth.server'
 import { need,text,newId,sha,type Actor } from '../model'
 import { held,channel,overlaps } from '../inventory'
 import { mutate } from '../storage'
+import { needAi } from '../ai-hold'
 import { setDirectStopSell } from '../direct/stop-sell'
 import { rows,save } from './store'
 import { PROFILE,ACTION,KEY,type Profile,type Action,type RunnerKey } from './types'
@@ -23,6 +24,7 @@ export async function channelAgentCommand(env:Bindings,actor:Actor,name:string,p
   })
   return {token,origin:env.AUTH_ORIGIN,expiresInHours:24}
  }
+ if(['channelAgent.read','channelAgent.undo','channelAgent.retry'].includes(name))await needAi(env)
  return mutate(env.DB,actor,name,async c=>{
   const profiles=await rows<Profile>(env.DB,PROFILE),actions=await rows<Action>(env.DB,ACTION)
   const accounts=await ensureAccounts(c,profiles)

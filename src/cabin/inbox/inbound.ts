@@ -18,6 +18,7 @@ import { deliverGuestMessages } from './deliver'
 import { escalateReplies } from './reply-policy'
 import { deliverNotices } from '../notify'
 import { aiKey } from './ai'
+import { aiHold } from '../ai-hold'
 import { latestBooking } from './adapters/booking'
 // Guest messages arriving: email routed to the inbox address (the Worker's
 // email handler, through Cloudflare Email Routing on the owner's domain), texts
@@ -35,7 +36,7 @@ export function freshText(text: string) {
  return (kept || t.trim()).slice(0, 8000)
 }
 export interface Incoming { channel: MessageChannel; email?: string | null; phone?: string | null; ref?: string | null; subject: string; text: string; headerId?: string | null; providerId?: string | null; bookingId?:string; propertyId?:string; sentAt?:string; attachments?: MailAttachment[] }
-export async function receiveGuestInContext(c:Context,env:Bindings,m:Incoming,{ai=false,scoped=false}={}){
+export async function receiveGuestInContext(c:Context,env:Bindings,m:Incoming,{ai=false,held=false,scoped=false}={}){
   const seen = c.data.messages.find(r => r.direction === 'in' && ((m.providerId && r.providerId === m.providerId) || (m.headerId && r.headerId === m.headerId)))
   if (seen) return seen
   const b = m.bookingId ? c.data.bookings.find(r=>r.id===m.bookingId&&r.propertyId===m.propertyId&&r.channel===m.channel)??null : m.ref ? c.data.bookings.find(r => r.channel === m.channel && r.channelRef === m.ref) ?? null : stayFor(c.data, { email: m.email, phone: m.phone })
@@ -45,11 +46,12 @@ export async function receiveGuestInContext(c:Context,env:Bindings,m:Incoming,{a
   if (b && !b.guestErasedAt && m.channel === 'email' && m.attachments?.length && !await contactWasErased(c.db, [row.email])) {
    await storeMessageAttachments(c, row, m.attachments)
   }
-  c.data.messages.push(row); const issue=incomingIssue(c,b,row,env.OWNER_EMAIL??''); const draft=startDraft(c, env.AUTH_ORIGIN, row, issue?.issue?.category==='emergency'?false:ai, env.OWNER_EMAIL ?? ''); if(issue?.issue?.category==='emergency'){draft.text=issue.issue.emergencyInstructions!;draft.detail='Emergency escalated immediately to '+issue.issue.assignedName+'; requires a human.'} if(issue&&draft.control)draft.control.needsHost=true; c.entityId = row.id; return row
+  c.data.messages.push(row); const issue=incomingIssue(c,b,row,env.OWNER_EMAIL??''); const useAi=ai&&issue?.issue?.category!=='emergency', draft=startDraft(c, env.AUTH_ORIGIN, row, useAi&&!held, env.OWNER_EMAIL ?? ''); if(useAi&&held)draft.aiHeld='draft'; if(issue?.issue?.category==='emergency'){draft.text=issue.issue.emergencyInstructions!;draft.detail='Emergency escalated immediately to '+issue.issue.assignedName+'; requires a human.'} if(issue&&draft.control)draft.control.needsHost=true; c.entityId = row.id; return row
 }
 export async function receiveGuest(env: Bindings, m: Incoming) {
  const ai = !!(await aiKey(env, inboxSettings(await load(env.DB))))
- const save = () => mutate(env.DB, INBOX_SYSTEM, 'message.received', c => receiveGuestInContext(c,env,m,{ai}))
+ const held = ai && !!await aiHold(env)
+ const save = () => mutate(env.DB, INBOX_SYSTEM, 'message.received', c => receiveGuestInContext(c,env,m,{ai,held}))
  let row: GuestMessage
  try { row = await save() } catch (error) {
   // If another delivery committed first, re-read the replay identity before writing.

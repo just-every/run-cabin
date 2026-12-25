@@ -15,6 +15,7 @@ import { canReadPropertyRegister } from './properties/register'
 import { cabinProfile } from './profile'
 import { expireQuotes } from './reservations/quotes'
 import { agentState, emptyAgentState } from './channel-agent/store'
+import { aiHold } from './ai-hold'
 import { promotionState } from './promotions/store'
 import { gapRecommendations } from './promotions/recommendations'
 import { issueCommand } from './issues/commands'
@@ -118,7 +119,7 @@ export async function snapshot(env:Bindings,actor:Actor,page?:{data:import('./mo
  data.rateObservations=[]
  const gaps=includeGapRecommendations&&'promotions' in full&&full.promotions?await gapRecommendations(env.DB,actor,data,full.direct.homes,full.direct.stays,full.promotions.policies):undefined
  const reviewAccess = !actor.isAgent && ['owner', 'manager'].includes(actor.role)
- const state={...data,...full,hostReviewPolicies:reviewAccess?data.hostReviewPolicies:[],hostReviews:reviewAccess?hostReviewQueue(data,Date.now()):[],gapRecommendations:gaps,lockRepairAssignees,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),...(env.RER_DEMO==='1'&&{demo:true})}
+ const state={...data,...full,aiHold:reviewAccess?await aiHold(env):null,hostReviewPolicies:reviewAccess?data.hostReviewPolicies:[],hostReviews:reviewAccess?hostReviewQueue(data,Date.now()):[],gapRecommendations:gaps,lockRepairAssignees,actor,origin:env.AUTH_ORIGIN,local:env.AUTH_LOCAL==='true',workerName:env.CABIN_WORKER_NAME??(new URL(env.AUTH_ORIGIN).hostname.endsWith('.workers.dev')?new URL(env.AUTH_ORIGIN).hostname.split('.')[0]:null),managed:managedInstall(env),...(env.RER_DEMO==='1'&&{demo:true})}
  await assertLive(env.DB,actor);return projectState(state,actor)
 }
 /** A completed turnover's cover photo, or any photo by id: owners and managers, the turnover's cleaner once it is done, a task's assignee or reporter. */

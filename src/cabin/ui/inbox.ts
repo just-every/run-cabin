@@ -7,6 +7,8 @@ import { type Thread } from '../inbox/threads'
 import type { InboxPage } from '../pages/inbox'
 import { inboxLink, pagination, localInboxPage } from './inbox/paging'
 import { RULE_NAMES } from '../inbox/settings'
+import { aiHoldNotice } from '../ai-hold-ui'
+import { aiHoldWhy } from '../ai-hold'
 import { replySettings, replyEvidence, earlyArrival } from '../inbox/reply-ui'
 import { inboxSetup } from '../inbox/setup-ui'
 import { lateMinutes, dueFrom } from '../inbox/schedule'
@@ -44,7 +46,7 @@ function attachmentLinks(m: GuestMessage) {
 function draft(s: any, t: Thread, m: any) {
   if (m.status === 'drafting') return `<article class="msg out draft"><p class="meta">Drafting a reply with your AI key…</p><p class="muted">Reload in a moment. Nothing is sent until you send it.</p></article>`
   const body = hidden('id', m.id) + hidden('revision', m.revision) + `<label>Reply to ${h(t.name)} by ${h(CHANNEL[m.channel].toLowerCase())}<textarea name="text" rows="8" maxlength="4000" required>${h(m.text)}</textarea></label>`
-  return `<article class="msg out draft" id="draft"><div class="record-title"><p class="meta">${m.source === 'ai' ? 'AI draft' : 'Drafted reply'} · waiting for your nod</p>${chip('Not sent', 'wait')}</div>${m.grounds?.length ? `<p class="muted">Uses: ${h(m.grounds.join(', '))}</p>` : ''}${m.detail ? `<p class="note">${h(m.detail)}</p>` : ''}${replyEvidence(m)}${browserRead(s,m)?channelReply(m)+`<label>Draft to copy<textarea rows="8" readonly>${h(m.text)}</textarea></label>`:form('message.send', page(t), body, 'Send to guest')}${form('message.discard', page(t), hidden('id', m.id) + hidden('revision', m.revision), 'Discard draft', 'class="quiet"')}</article>`
+  return `<article class="msg out draft" id="draft"><div class="record-title"><p class="meta">${m.source === 'ai' ? 'AI draft' : 'Drafted reply'} · waiting for your nod</p>${chip('Not sent', 'wait')}</div>${m.grounds?.length ? `<p class="muted">Uses: ${h(m.grounds.join(', '))}</p>` : ''}${m.detail ? `<p class="note">${h(m.detail)}</p>` : ''}${s.aiHold && m.aiHeld ? `<p class="note">${h(aiHoldWhy(s.aiHold))} This question waits for you.</p>` : ''}${replyEvidence(m)}${browserRead(s,m)?channelReply(m)+`<label>Draft to copy<textarea rows="8" readonly>${h(m.text)}</textarea></label>`:form('message.send', page(t), body, 'Send to guest')}${form('message.discard', page(t), hidden('id', m.id) + hidden('revision', m.revision), 'Discard draft', 'class="quiet"')}</article>`
 }
 function schedule(s: any, t: Thread) {
   const rows = [...t.scheduled].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(r => {
@@ -75,6 +77,6 @@ export function inbox(s: any, thread?: string | null) {
   const list = p.threads.length ? p.threads.map(t => row(s,t,t.id===open?.id,p)).join('') : empty(p.query?'No guests match this search. Try a name, contact or words from a message.':'No guests yet. Each stay’s guest gets a thread here with its scheduled messages; guest email lands in it.')
   const search=`<form method="get" action="/app/inbox" role="search"><label>Search guests and messages<input type="search" name="q" maxlength="200" value="${h(p.query)}"></label><button type="submit">Search inbox</button>${p.query?'<a href="/app/inbox">Clear search</a>':''}</form>`
   return heading('Guest inbox', 'One thread per guest', 'Email, text and every stay from Airbnb, Vrbo, Booking.com or booked direct join one thread per guest. Check-in details, checkout reminders and review requests go out on time; each guest message gets a drafted reply that waits for your nod.')
-    + search + `<div class="inbox${thread && open ? ' has-thread' : ''}"><aside class="threads" aria-label="Guests">${pagination(p)}${list}</aside><section class="conversation" aria-label="Conversation">${open ? conversation(s, open,p) : empty(thread ? 'That conversation is not here any more.' : 'Choose a guest.')}</section></div>`
+    + aiHoldNotice(s, 'Each guest question waits here with a template reply, and the responsible manager is told. Nothing answers a guest until you press Send. Afterwards the AI takes up, once, what nobody has answered.') + search + `<div class="inbox${thread && open ? ' has-thread' : ''}"><aside class="threads" aria-label="Guests">${pagination(p)}${list}</aside><section class="conversation" aria-label="Conversation">${open ? conversation(s, open,p) : empty(thread ? 'That conversation is not here any more.' : 'Choose a guest.')}</section></div>`
     + replySettings(s) + teamSettingsCard(s) + inboxSetup(s)
 }

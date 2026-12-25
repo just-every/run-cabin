@@ -67,9 +67,12 @@ export async function runRunner(configPath, { once = false, signal, log = messag
         const storageState = scopedStorage(job.storageState, job.channel);
         context = await browser.newContext({ ...(storageState ? { storageState } : {}), viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', acceptDownloads: false });
         const page = await context.newPage();
-        completion = await (job.kind.startsWith('read-') ? executeRead : executeJob)(page, job, driver, {
+        const authorize = () => runnerRequest(config, { op: 'authorize', id: job.id, lease: job.lease });
+        // Cabin is asked before every model call: a Pause or Stop there ends the job here.
+        const asked = driver && (async input => { await authorize(); return driver(input); });
+        completion = await (job.kind.startsWith('read-') ? executeRead : executeJob)(page, job, asked, {
           onBefore: async (_job, before) => { await runnerRequest(config, { op: 'checkpoint', id: job.id, lease: job.lease, before }); },
-          beforeAction: async () => { await runnerRequest(config, { op: 'authorize', id: job.id, lease: job.lease }); },
+          beforeAction: async () => { await authorize(); },
           connect: async (page, job, guard) => {
             viewer = await startSigninViewer(page, job, guard);
             log(`Cabin sign-in viewer: ${viewer.url}`);
