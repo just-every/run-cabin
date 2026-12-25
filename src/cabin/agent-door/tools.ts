@@ -1,9 +1,10 @@
 import { defineTool, ToolRefusal, type JsonSchema, type ToolContext, type ToolDefinition } from '../../modules/agent-door/index.ts'
 import type { Bindings } from '../../auth.server'
 import { command, snapshot } from '../domain'
+import { keyOpen } from '../ai-hold'
 import { inboxSettings } from '../inbox/settings'
 import { bookJobs } from './book-jobs'
-import { jobTool } from './job'
+import { jobTool, plain } from './job'
 import { listingJobs } from './listing-jobs'
 import { paymentJobs } from './payment-jobs'
 import { commandScope } from '../permissions/commands'
@@ -95,9 +96,12 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
     async run(args, ctx) {
       const actor = await draftActor(env, ctx)
       await commandScope(env.DB, actor, draft.command, args)
+      // This door knows Pause itself. A preparation token also ends with a Stop, which is Cabin's own rule.
+      const keyId = 'keyId' in actor ? actor.keyId : undefined
+      const guards = keyId ? [await plain(() => keyOpen(env, keyId))] : []
       const prepared = { id: ctx.agent.id, name: ctx.agent.name, label: ctx.actor.label }
       // This is the existing draft-only native agent path, with the current sponsor's grants.
-      const row = await command(env.DB, { ...actor, isAgent: true, agent: prepared }, draft.command, args) as { id: string; revision: string }
+      const row = await command(env.DB, { ...actor, isAgent: true, agent: prepared }, draft.command, args, guards) as { id: string; revision: string }
       ctx.emit(`${draft.kind}.prepared`, recordUri(draft.kind, row.id), { id: row.id })
       return { result: { id: row.id, revision: row.revision }, resources: [{ uri: recordUri(draft.kind, row.id), name: `Cabin ${draft.kind}` }] }
     },

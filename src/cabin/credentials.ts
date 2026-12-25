@@ -1,3 +1,4 @@
+import { type AiHold, keyHoldSql } from './ai-hold'
 import { memberActor } from './permissions/authority'
 import { sharingAllowed } from './connections/guard'
 import { event, record } from './audit/write'
@@ -14,7 +15,12 @@ export async function principal(request:Request,env:Bindings,isAgent=false):Prom
  const op=session.operator,email=op.email.trim().toLowerCase()
  const actor=await memberActor(env.DB,op.id);need(actor,'Team access is not granted',403);await assertLive(env.DB,actor);return actor
 }
-export async function agentKeys(env:Bindings,actor:Actor){if(actor.role!=='owner')return [];return (await env.DB.prepare('SELECT id,label,created_at AS createdAt,expires_at AS expiresAt,revoked_at AS revokedAt FROM cb_agent_keys WHERE owner_id=? ORDER BY created_at DESC').bind(actor.id).all<Record<string,unknown>>()).results}
+/** `hold`: whether Pause or Stop holds the token's changes now. */
+export async function agentKeys(env:Bindings,actor:Actor){
+ if(actor.role!=='owner')return []
+ const hold=await keyHoldSql(env,'a.id')
+ return (await env.DB.prepare(`SELECT a.id,a.label,a.created_at AS createdAt,a.expires_at AS expiresAt,a.revoked_at AS revokedAt,(${hold.sql}) AS hold FROM cb_agent_keys a WHERE a.owner_id=? ORDER BY a.created_at DESC`).bind(...hold.params,actor.id).all<Record<string,unknown>&{hold:AiHold|null}>()).results
+}
 export async function credentialCommand(request:Request,env:Bindings,actor:Actor,name:string,p:Record<string,unknown>){
  owner(actor);await assertLive(env.DB,actor);const a=authority(actor),at=Date.now(),id=newId()
  if(name==='member.invite'){

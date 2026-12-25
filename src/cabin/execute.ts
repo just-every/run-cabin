@@ -1,5 +1,6 @@
 import type { Bindings } from '../auth.server'
 import { importsClosed } from '../modules/owner-claim/import-switch.mjs'
+import { keyOpen } from './ai-hold'
 import { importHistory } from './audit/imports'
 import { channelAgentCommand } from './channel-agent/commands'
 import { channelCommand } from './channels'
@@ -15,7 +16,7 @@ import { quickBooksCommand } from './finance/quickbooks'
 import { inboxCommand } from './inbox/commands'
 import { listingCommand } from './listings/review'
 import { lockReadinessAction } from './locks/backup'
-import { type Actor, need } from './model'
+import { type Actor, need, type Query } from './model'
 import { importCommand } from './movein'
 import { ownerAction } from './owners/actions'
 import { commandScope } from './permissions/commands'
@@ -38,7 +39,11 @@ export async function execute(env: Bindings, who: Actor, name: string, input: Re
  if (name === 'rentalOwner.perform') name = 'rentalOwner.' + String(input.action ?? '')
  await commandScope(env.DB, who, name, input)
  if (name.startsWith('rentalOwner.')) return ownerAction(env, who.email, name.slice('rentalOwner.'.length), input, who)
- if (who.isAgent) need(AGENT_COMMANDS.includes(name), 'Agents may only prepare drafts. Human approval is required.', 403)
+ const guards: Query[] = []
+ if (who.isAgent) {
+  need(AGENT_COMMANDS.includes(name), 'Agents may only prepare drafts. Human approval is required.', 403)
+  if (who.keyId) guards.push(await keyOpen(env, who.keyId))
+ }
  if (who.isAgent && name === 'calendar.prepare') {
   const closed = await importsClosed(env.DB, { setting: env.RER_IMPORT_DOOR, app: 'Cabin', origin: env.AUTH_ORIGIN })
   need(!closed, `${closed?.message} ${closed?.next}`, 403)
@@ -47,12 +52,12 @@ export async function execute(env: Bindings, who: Actor, name: string, input: Re
  if (name === 'question.ask') return answerQuestion(env.DB, { actor: who }, input)
  if (name === 'reservationApi.issue' || name === 'reservationApi.revoke') return reservationApiCredentialCommand(env.DB, who, name, input)
  if (name.startsWith('import.')) return importHistory(env.DB, who, name, input, () => importCommand(env.DB, who, name, input))
- const result = await route(env, who, name, input)
+ const result = await route(env, who, name, input, guards)
  if (name === 'privacy.review' || name === 'privacy.hold.read' || name.startsWith('direct.chargeback.') || isPayoutBatchPreview(name, input)) return result
  await settle(env)
  return result
 }
-function route(env: Bindings, who: Actor, name: string, input: Record<string, unknown>): Promise<unknown> {
+function route(env: Bindings, who: Actor, name: string, input: Record<string, unknown>, guards: Query[]): Promise<unknown> {
  const area = name.slice(0, name.indexOf('.') + 1)
  if (name === 'provider.sharing') return sharingCommand(env, who, input)
  if (name === 'recovery.wording' || name === 'recovery.ai.test') return recoveryWording(env, who, name, input)
@@ -71,5 +76,5 @@ function route(env: Bindings, who: Actor, name: string, input: Record<string, un
   case 'channel.': return channelCommand(env, who, name, input)
   case 'message.': case 'inbox.': case 'thread.': return inboxCommand(env, who, name, input)
  }
- return lockReadinessAction(name) ? backupEntryCommand(env, who, name, input) : command(env.DB, who, name, input)
+ return lockReadinessAction(name) ? backupEntryCommand(env, who, name, input) : command(env.DB, who, name, input, guards)
 }

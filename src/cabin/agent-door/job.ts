@@ -78,7 +78,7 @@ async function open(env: Bindings, ctx: ToolContext): Promise<Desk> {
   return { env, actor, data, context: { db: env.DB, actor, before: data, data, queries: [], now: new Date(ctx.now()).toISOString(), entityId: null } }
 }
 /** Cabin's own refusals say what is wrong in plain words, so the agent gets exactly what a person would read. */
-async function plain<T>(work: () => Promise<T>): Promise<T> {
+export async function plain<T>(work: () => Promise<T>): Promise<T> {
   try { return await work() } catch (error) {
     const status = Number((error as { status?: number }).status)
     if (error instanceof ToolRefusal || !status) throw error

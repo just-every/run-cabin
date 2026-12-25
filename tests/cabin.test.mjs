@@ -120,6 +120,15 @@ test('bearer agents prepare all three jobs but no approval door, and revocation 
     assert.equal((await send(name.replace('.prepare','.approve'),{id:d.id,revision:d.revision})).status,403)
   }
   assert.equal((await h.send('/api/cabin/command',{name:'statement.approve',input:{}},'',headers)).status,401)
+  // Pause holds a token that was given before it. A person goes on, and so does the token after Resume.
+  const pause=paused=>h.send('/agents/api/pause',{paused},h.owner),jobs=[['calendar.prepare',{propertyId:p.id,channel:'Booking.com',calendar:ics([{uid:'held',start:'20261112',end:'20261114'}])}],['turnover.prepare',{bookingId:b.id,cleanerId:cleaner.id,checklist:['Check keys']}],['statement.prepare',{propertyId:p.id,month:'2026-10',lines:[{description:'Income',amountCents:10000}]}]]
+  assert.equal((await pause(true)).status,200)
+  const version=()=>h.db.prepare('SELECT version FROM cb_meta WHERE id=1').first('version'),before=await version()
+  for(const [name,input] of jobs)assert.equal((await send(name,input)).status,403,name)
+  assert.equal(await version(),before)
+  for(const [name,input] of jobs)await h.cmd(name,input)
+  assert.equal((await pause(false)).status,200)
+  for(const [name,input] of jobs)assert.equal((await send(name,input)).status,200,name)
   await h.cmd('agent.revoke',{id:key.id})
   assert.equal((await h.send('/api/cabin/agent/context',undefined,'',headers)).status,401)
 }))

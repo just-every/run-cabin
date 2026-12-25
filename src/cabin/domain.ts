@@ -43,7 +43,7 @@ import { qboState } from './finance/qbo'
 import { booksState } from './finance/books'
 import { withCountedTax } from './finance/statement-tax'
 import type { Bindings } from '../auth.server'
-import { type Actor, type Context, type State, need, text, kinds } from './model'
+import { type Actor, type Context, type Query, type State, need, text, kinds } from './model'
 import { load, assertLive, commit } from './storage'
 import { peopleCommand } from './people'
 import { calendarCommand } from './calendars'
@@ -61,9 +61,10 @@ import { importJobs } from './movein'
 import { directState } from './direct/admin'
 import { agentKeys } from './credentials'
 export type * from './model'
-export async function command(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>){
+/** `guards` must still hold when the change commits. */
+export async function command(db:D1Database,actor:Actor,name:string,input:Record<string,unknown>,guards:Query[]=[]){
  await assertLive(db,actor);need(!actor.isAgent||['calendar.prepare','turnover.prepare','statement.prepare'].includes(name),'Agents may only prepare drafts',403)
- const before=await load(db),c:Context={db,actor,before,data:structuredClone(before),queries:[],now:new Date().toISOString(),entityId:null}
+ const before=await load(db),c:Context={db,actor,before,data:structuredClone(before),queries:[...guards],now:new Date().toISOString(),entityId:null}
 expireQuotes(c)
 if(name.startsWith('privacy.'))return privacyCommand(c,input,name)
  if(isPayoutBatchPreview(name,input)){

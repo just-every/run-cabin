@@ -42,6 +42,14 @@ The inputs for each are in the [Command reference](/docs/commands). Drafts appea
 
 In a Cabin linked to a Business you can turn off calendar files and payouts that agents bring in, under **Records coming in** at `/agents`. `calendar.prepare` then answers 403 until you turn it on again. Your own uploads are not affected.
 
+## When agents are paused or stopped
+
+Pause at `/agents` and a pause in your Business hold these tokens too, whenever they were made. All three commands answer 403 and say why, and nothing is saved. After Resume the same token works again. Your own preparation in the app goes on.
+
+**Stop** in your Business ends every token made before it. **Let Cabin's AI go on** in the Inbox does not bring them back. If you still want a script of your own to work here, create a new token under **Agent access**.
+
+A paused or stopped token can still read `/api/cabin/agent/context`. To end that too, revoke it.
+
 ## Revoke a token
 
 Under **Credentials**, choose **Revoke agent access**. The token stops working on its next request. **Approval history** lists the approvals people have made, with who approved what and when.

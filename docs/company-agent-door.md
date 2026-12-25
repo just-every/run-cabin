@@ -108,7 +108,8 @@ checks the reply rule, the hours, the stay and the sources again. It does not as
 the AI a second time about a question where it cannot know whether the first
 answer was paid for. A Business that pressed **Stop** can no longer resume this
 Cabin. The owner then presses **Let Cabin's AI go on** in the Inbox. That does not
-link the Business again and lets no outside agent in. Pause at `/agents` still
+link the Business again and lets no outside agent in: a preparation token made
+before the Stop stays refused, at both doors. Pause at `/agents` still
 holds it afterwards.
 
 Imports are open in a Cabin linked to a Business. The owner turns them off and on
