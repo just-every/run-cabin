@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.14 — 2026-12-25
+
+Pausing agents now also holds the preparation tokens you made for your own scripts. Until now a script could go on preparing drafts while agents were paused. A date is no longer masked because a door code has the digits of its year.
+
+- **What stops while agents are paused:** the three commands of a preparation token, for calendar reviews, turnovers and owner statements. It holds for **Pause** under **Agents** and for **Stop all agent work** in your Business. Nothing is saved, and the script reads why. After **Resume** in the same place the same token works again.
+- **When the link to your Business was ended,** every preparation token made before that is over for good. You can make a new one. **Let Cabin's AI go on** in the Inbox is only for this case and does not bring a token back.
+- **Your own agent keys** from **Agent access → Make or stop a key** also end at once when the link is ended. Until now they worked on for up to 15 minutes, and so did a key made afterwards. The page for keys says so.
+- **Agent access** shows for each token whether it is active, paused, ended, expired or revoked, and why. An expired token was shown as active before.
+- **Dates:** with a door code such as 2026, dates in that year were shown as "[restricted]-10-12" to agents and to some team members. They stay whole now. The code itself is still masked everywhere else.
+- What you and your team do in the app goes on while agents are paused.
+
+**Who was affected.** Cabins from v0.1.1 to v0.1.13 with a preparation token under **Agent access**, linked to a Business or not. A token prepares drafts only: a person approved everything that went further. Your own agent keys exist since v0.1.12, and only a Cabin whose link to a Business was ended was affected there.
+
+**What to check after the update**
+
+- Under **Agent access**, read the state of each token and revoke those you no longer use. A token that is paused, or that ended with the link, can still read Cabin's records until you revoke it.
+- If you ever paused or stopped agents, look at the calendar reviews, turnovers and owner statements that still wait for approval. Approve only what you expected.
+- If the link to your Business was ended and you had a key of your own, look under **Agents** at what it did in the 15 minutes after that.
+- If agents are paused now, your scripts are refused as soon as the update runs. Resume agents if you want them to go on.
+
+There are no migrations.
+
+**Returning to v0.1.13.** Use its source on the same stores. There are no migrations and no data change is needed. **It brings the fault back:** in v0.1.13 a preparation token prepares drafts while agents are paused, and one that had ended works again. Before you return, revoke the tokens under **Agent access**. If the link to your Business was ended, also stop your keys under **Make or stop a key**. A revoked token stays revoked after you update again, so make a new one then.
+
 ## 0.1.13 — 2026-12-25
 
 Pausing or stopping agents now also stops Cabin's own AI. Until now it did not: Cabin went on writing AI drafts and sending automatic replies to guests.

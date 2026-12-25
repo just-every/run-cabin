@@ -107,9 +107,9 @@ Business follows its own Pause. While it is held:
 
 **Stop all agent work** keeps the link and ends with **Resume** in the Business, as
 Pause at `/agents` ends with Resume there. After Resume, Cabin takes up each
-question once that nobody has answered. It checks the reply rule, the hours, the stay and the sources again. It does not ask
-the AI a second time about a question where it cannot know whether the first
-answer was paid for.
+question once that nobody has answered. It checks the reply rule, the hours, the
+stay and the sources again. It does not ask the AI a second time
+about a question where it cannot know whether the first answer was paid for.
 
 A Business whose link to this Cabin was ended can no longer resume it. Only then
 does the owner press **Let Cabin's AI go on** in the Inbox. That does not link the
