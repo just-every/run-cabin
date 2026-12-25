@@ -86,6 +86,31 @@ can answer with a lasting yes. Stopping it, or a
 change of the owner's role or status, ends it on its next call. Backups leave
 these keys out.
 
+**Pause and Stop hold Cabin's own AI too.** Pause at `/agents`, a pause in your
+Business and Stop in your Business all stand still what Cabin's AI does by itself:
+AI drafts, automatic guest replies, AI wording for stay recovery and the channel
+browser agent. A policy that ran out is not a stop, and a Cabin without a
+Business follows its own Pause. While it is held:
+
+- Each guest question gets a template draft, and the responsible manager is told
+  at once. An automatic reply that was waiting to go becomes a draft.
+- A reply the mail or message provider was already asked to send is not called
+  back. An AI answer that comes in afterwards is not used.
+- The channel browser agent gets no work. Nights it had to close stay open on the
+  other channels, so close them there yourself. A sign-in you do yourself works.
+- Buttons for AI help say why not. The Inbox, Stay recovery and Channels pages
+  say it too. An agent is refused at the door and reads the reason there.
+- Scheduled messages, templates, reminders and replies a person sends go on. They
+  are your own rules and use no AI.
+
+After Resume, Cabin takes up each question once that nobody has answered. It
+checks the reply rule, the hours, the stay and the sources again. It does not ask
+the AI a second time about a question where it cannot know whether the first
+answer was paid for. A Business that pressed **Stop** can no longer resume this
+Cabin. The owner then presses **Let Cabin's AI go on** in the Inbox. That does not
+link the Business again and lets no outside agent in. Pause at `/agents` still
+holds it afterwards.
+
 Imports are open in a Cabin linked to a Business. The owner turns them off and on
 under **Records coming in** on `/agents`. The switch covers
 `cabin.calendar.prepare`, `calendar.prepare` with a preparation token and

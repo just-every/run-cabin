@@ -185,6 +185,7 @@ function actionMessage(name:string,result:any,local:boolean,state:any){
  if(name==='inbox.schedule')return 'Scheduled messages saved. Every upcoming stay follows them.'
  if(name==='inbox.ai.save')return 'AI key saved. New guest messages get an AI draft.'
  if(name==='inbox.ai.remove')return 'AI key removed. Drafts come from templates.'
+ if(name==='inbox.ai.resume')return 'Cabin’s AI goes on. It takes up the guest messages nobody has answered.'
  if(name==='inbox.ai.test')return result.message
  if(name==='inbox.try')return 'Received: it is in the sender’s thread with a drafted reply.'
  if(name==='export.publish')return 'Export links ready. Paste each one into its channel; older links stop working.'

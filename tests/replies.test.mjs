@@ -8,9 +8,10 @@ const day = n => homeDay(n, 'America/New_York')
 const mime = (id, question) => `From: Guest <guest@stay.example>\r\nTo: guests@stay.example\r\nSubject: Arrival\r\nMessage-ID: <${id}@stay.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${question}`
 
 test('MESSAGE-004: narrow property authority, sourced drafts, escalation and exact human sending', async () => {
- let question = 'checkin', confidence = 99
+ let question = 'checkin', confidence = 99, calls = 0
  const h = await harness({outbound: async request => {
   if(new URL(request.url).hostname !== 'api.anthropic.com') return new Response('unexpected',{status:599})
+  calls++
   return Response.json({content:[{type:'text',text:JSON.stringify({reply:'A reply from the saved facts.', grounds:['check-in time'], needs_host:question==='other', note:question==='other'?'Unknown amenity requires a person.':'',topic:question,confidence,instruction_id:null})}]})
  }})
  try {
@@ -50,9 +51,22 @@ test('MESSAGE-004: narrow property authority, sourced drafts, escalation and exa
   question='checkin';confidence=99
   await receive('compensation','Can we have early check-in and a refund?')
   assert.ok((await h.accessState()).messages.some(m=>m.status==='draft'&&m.replyTo))
+  // Pause stops Cabin's own AI: an automatic reply waiting to go and a new question both stay with a person.
+  const cron=async()=>(await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'}),pause=paused=>h.send('/agents/api/pause',{paused},h.owner)
+  const latest=async()=>(await h.accessState()).messages.findLast(m=>m.direction==='out')
+  await policy()
+  await receive('waiting','What is check-in time?')
+  const {send,...waiting}=await latest();assert.equal(waiting.status,'sent')
+  await h.db.prepare('UPDATE cb_records SET data=? WHERE id=?').bind(JSON.stringify({...waiting,status:'pending'}),waiting.id).run()
+  assert.equal((await pause(true)).status,200)
+  await cron()
+  assert.equal((await latest()).status,'draft','a waiting automatic reply is not sent')
+  const asked=calls
+  await receive('paused','When can we check in?')
+  const held=await latest();assert.deepEqual([held.status,held.source,calls-asked],['draft','template',0]);assert.ok(held.control.escalatedAt)
+  await pause(false);await cron();await cron()
+  assert.deepEqual([(await latest()).id,(await latest()).status,calls-asked],[held.id,'sent',1],'after Resume the open question is answered once')
   await policy({enabled:false})
-  await receive('off','What is check-in time?')
-  assert.ok((await h.accessState()).messages.some(m=>m.status==='draft'))
   const queued=JSON.parse((await h.db.prepare('SELECT data FROM cb_records WHERE id=?').bind(auto.id).first()).data);queued.status='pending';await h.db.prepare('UPDATE cb_records SET data=? WHERE id=?').bind(JSON.stringify(queued),auto.id).run()
   await (await h.mf.getWorker()).scheduled({cron:'*/5 * * * *'})
   assert.equal((await h.accessState()).messages.find(m=>m.id===auto.id).status,'draft','revoked automatic authority fences a queued send')

@@ -39,7 +39,8 @@ The equivalent HTML routes are `/app`, `/app/calendar`, `/app/readiness`, `/app/
 | `inbox.address` | `address, revision` | Owner or manager. The address routed to Cabin; guest email to exactly it lands in threads, and Cabin's messages ask guests to reply to it. Empty removes it. `revision` is the inbox settings revision (empty for the first save). |
 | `inbox.schedule` | `revision` and for each of `checkin`, `checkout`, `review`: `…Enabled, …Hours, …Subject, …Template` | Owner or manager. The three lifecycle messages: hours before check-in or check-out, or after check-out (0–720). Every upcoming stay follows them at once. |
 | `inbox.ai.save` | `revision, key?, model?, workspace?` | Owner or manager. Seals the install's Anthropic key (needed the first time); state shows only its last four characters. Refused on RER Managed hosting. |
-| `inbox.ai.remove` / `inbox.ai.test` | `revision` / none | Owner or manager. Removes the key, or drafts a reply for a made-up stay and returns `{ok, message}`. |
+| `inbox.ai.remove` / `inbox.ai.test` | `revision` / none | Owner or manager. Removes the key, or drafts a reply for a made-up stay and returns `{ok, message}`. The test is refused while agents are paused or stopped. |
+| `inbox.ai.resume` | `revision` | Owner. Lets Cabin's own AI go on after the Business stopped this Cabin. Links nothing and lets no agent in; a later Pause or Stop holds it again. |
 | `inbox.channels` | `revision`, `booking_PROPERTYID` | Owner or manager. Each home's Booking.com property ID, used once a Booking.com machine account is connected. |
 | `message.send` | `id, revision, text?` | Owner or manager. Approves a waiting draft with that exact text (edited or not), records the approval and sends it once on the guest's channel. |
 | `message.discard` | `id, revision` | Owner or manager. Discards a draft; nothing is sent. |

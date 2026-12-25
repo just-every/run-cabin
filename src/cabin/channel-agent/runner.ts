@@ -120,6 +120,8 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
   a.status=outcome;a.completedAt=a.kind==='close'&&outcome==='succeeded'?receivedAt:c.now;a.performedBy=actor.email||actor.id;delete a.lease;delete a.leaseUntil
   await recordClosureReceipt(c,a)
   // Only failures reported before any mutation are retryable. Uncertain writes always need the host.
+  // One that a Pause or Stop ended before it changed anything goes again after Resume and costs no attempt.
+  if(outcome==='failed'&&hold&&a.kind!=='connect'){if(isRead)a.detail=aiHoldWhy(hold)+' Nothing from this page was imported. Queue a fresh read then.';else a.attempts--}
   if(outcome==='failed'&&a.kind!=='connect'&&!isRead&&a.attempts<3){a.status='queued';a.nextAt=new Date(Date.now()+30000*4**(a.attempts-1)).toISOString()}
   profile.updatedAt=c.now;save(c,PROFILE,profile);save(c,ACTION,a)
   if(outcome==='needs_you'||outcome==='uncertain'){
@@ -128,7 +130,7 @@ export async function runnerOperation(env:Bindings,request:Request,p:Record<stri
   return {id:a.id,status:a.status}
  }
  // Only the claim starts AI work. A receipt of what already happened on a channel is always saved.
- const update=():Promise<unknown>=>p.op==='claim'?mutateAi(env,actor,'channelAgent.runner',work):mutate(env.DB,actor,'channelAgent.runner',c=>work(c,null))
+ const update=():Promise<unknown>=>p.op==='claim'?mutateAi(env,actor,'channelAgent.runner',work):mutate(env.DB,actor,'channelAgent.runner',async c=>work(c,await aiHold(env)))
  return p.op==='complete'&&p.outcome==='succeeded'&&p.result==='closed'?retryClosureConflict(update):update()
 }
 export async function evidence(env:Bindings,actor:Actor,id:string,side:string){

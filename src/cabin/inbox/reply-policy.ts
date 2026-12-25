@@ -32,10 +32,10 @@ export function attachControl(c: Context, origin: string, m: GuestMessage, owner
  if (!b || !(p?.managerEmail || ownerEmail)) return
  m.control = { topic: 'other', confidence: 0, needsHost: true, instructionId: null, baseline: JSON.stringify(replySources(c.data, origin, b)), assignedEmail: p?.managerEmail || ownerEmail, dueAt: new Date(Date.parse(c.now) + (p?.replyMinutes ?? 30) * 60_000).toISOString() }
 }
-/** The guest already has a reply to this question, from a person or sent earlier. */
+/** The guest already has a reply to this question, or a person has written to them since. */
 export function answered(data: Data, m: GuestMessage) {
  const asked = data.messages.findIndex(r => r.id === m.replyTo), key = messageKey(data, m)
- return data.messages.some((r, i) => i > asked && r.id !== m.id && r.direction === 'out' && r.source !== 'scheduled' && !!r.replyTo && (['pending', 'sending', 'sent', 'suppressed'].includes(r.status) || r.send?.state === 'uncertain') && messageKey(data, r) === key)
+ return data.messages.some((r, i) => i > asked && r.id !== m.id && r.direction === 'out' && r.source !== 'scheduled' && !!r.replyTo && (r.replyTo === m.replyTo || !r.control?.automatic) && (['pending', 'sending', 'sent', 'suppressed'].includes(r.status) || r.send?.state === 'uncertain') && messageKey(data, r) === key)
 }
 /** Automatic authority covers source-rendered facts only, never an AI-created promise. */
 export function automaticStillAllowed(data: Data, origin: string, m: GuestMessage, now = Date.now()) {
