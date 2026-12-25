@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.13 — 2026-12-25
+
+Pausing or stopping agents now also stops Cabin's own AI. Until now it did not: Cabin went on writing AI drafts and sending automatic replies to guests.
+
+- **What stops:** AI drafts, automatic guest replies, AI wording for stay recovery and the channel browser agent. It holds for **Pause** under **Agents**, for a pause in your Business and for **Stop** in your Business, and also for work that had already begun.
+- **What guests get meanwhile:** each question waits in the Inbox with a template draft, and the responsible manager is told at once. An automatic reply that was waiting to go becomes a draft. Scheduled messages, templates, reminders and replies a person sends go on.
+- **After Resume** Cabin takes up, once, each question nobody has answered. It checks your reply rule, its hours and the saved facts again. A guest you answered yourself gets nothing more from the AI.
+- **After Stop in your Business** that Business can no longer resume this Cabin. The owner chooses **Let Cabin's AI go on** in the Inbox. This does not link the Business again.
+- The Inbox, Stay recovery, Channels and Agents pages say why the AI stands still and what starts it again. Buttons for AI help say it too.
+
+**Who was affected.** Installs you host yourself, linked to a Business or not, from v0.1.1 to v0.1.12, that had saved an AI key or ran the channel browser agent. With an automatic reply rule switched on, guests could get automatic replies while agents were paused or stopped. Cabin on Managed hosting has no AI of its own. An agent policy that ran out is not a stop, before or now.
+
+**What to check after the update**
+
+- If you ever paused or stopped agents, open the Inbox and read the automatic replies sent in that time.
+- If agents are paused or stopped now, Cabin's AI stands still as soon as the update runs. Resume agents, or choose **Let Cabin's AI go on**, if you want it.
+- While it is held, the channel browser agent closes no nights. Close the nights of new bookings on your other channels yourself.
+- A reply handed to the mail or message provider before the Pause cannot be called back.
+
+There are no migrations.
+
+**Returning to v0.1.12.** To return to v0.1.12, use its source on the same stores. There are no migrations and no data change is needed. **It brings the fault back:** v0.1.12 writes AI drafts and sends automatic replies while agents are paused or stopped. Before you return, remove the AI key under **Inbox → Drafted replies** and stop the channel browser runner if you want the AI to stand still. Drafts that wait for a person stay drafts there. After you update again, Cabin takes them up once agents are resumed.
+
 ## 0.1.12 — 2026-12-24
 
 An owner's statement now counts only the owner's money. Lodging tax has its own line, is not income and carries no commission. Your own agent can do the jobs of a rental month, and the first yes it needs no longer depends on mail.
