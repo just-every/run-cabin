@@ -1,9 +1,11 @@
+// A door code can have the digits of a year, as in 0001-01-01 or Jan 14, 2026. Inside a whole date they are the year.
+const DATE = String.raw`\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) \d{1,2}, (?:19|20)\d\d`
 /** Text boundaries supplement structured omission; never use them to store credentials safely. */
 export function sensitiveTextRedactor(secrets: readonly string[] = []) {
  const values=[...new Set(secrets.filter(v=>v.length>=4))].sort((a,b)=>b.length-a.length)
- const tokens=values.length?new RegExp(`(?<![A-Za-z0-9])(?:${values.map(secret=>secret.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')})(?![A-Za-z0-9])`,'g'):undefined
+ const tokens=values.length?new RegExp(`(?<![A-Za-z0-9])(?:(${DATE})(?!\\d)|(?:${values.map(secret=>secret.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')})(?![A-Za-z0-9]))`,'g'):undefined
  return (value:string) => {
- const result=tokens?value.replace(tokens,'[restricted]'):value
+ const result=tokens?value.replace(tokens,(_hit,date?:string)=>date??'[restricted]'):value
  return result
   .replace(/https?:\/\/[^\s<>"']*\/(?:offers\/|stay\/|ical\/|message-preferences\/|book\/stay\/|book\/quote\/|book\/return\/|owners\/confirm\?|auth\/confirm\?)[^\s<>"']*/gi, '[private link]')
   .replace(/(?:https?:\/\/[^\s<>"']*)?\/(?:message-preferences|stay-feedback)\/[a-z0-9_-]+\/[a-f0-9]{64}/gi, '[private link]')
