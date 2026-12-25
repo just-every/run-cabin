@@ -34,7 +34,9 @@ test('Specialist prompts and MCP transport agree under both policies without cha
     const c = createProtocol({ fetch: (url, init) => h.mf.dispatchFetch(url, init), origin: h.origin, surface, signer, person, business,
       consent: 'synthetic-cabin-consent', agentId: 'synthetic-cabin-agent', seq: 0, revision: 0, points: [], listed: new Map() })
     await h.cmd('property.save', { name: 'Synthetic private cabin', ownerName: 'Synthetic host', ownerEmail: ['synthetic-cabin-host', 'stay.example'].join('@'), commissionBps: 1500 })
-    const before = await h.state()
+    // The hold on Cabin's own AI follows the Business policy; it is no record that a retrieval could change.
+    const native = async () => { const { aiHold, ...state } = await h.state(); return state }
+    const before = await native()
     const refused = async (code, options = {}) => {
       for (const version of ['2026-07-28', '2025-11-25']) {
         const answer = await c.mcp(get, { name: 'cabin.records.inspect' }, { version })
@@ -48,7 +50,7 @@ test('Specialist prompts and MCP transport agree under both policies without cha
           assert.equal(listing.result, undefined)
         } else if (options.empty) assert.deepEqual(success(listing).prompts, [])
       }
-      assert.deepEqual(await h.state(), before, 'refused retrieval must have no native effect')
+      assert.deepEqual(await native(), before, 'refused retrieval must have no native effect')
     }
     await refused('unauthenticated', { unauthorized: true })
     t.diagnostic('PROBE BASE-AGENT-004.8 unbound: a Business token before the first signed envelope -> 401 and no content or native effect')
@@ -105,7 +107,7 @@ test('Specialist prompts and MCP transport agree under both policies without cha
         assert.equal(unknown.result, undefined)
       }
       assert.deepEqual([...mentioned].sort(), [...tools].sort(), 'guidance covers every registered tool')
-      assert.deepEqual(await h.state(), before, 'discovery and retrieval must leave seeded native business state unchanged')
+      assert.deepEqual(await native(), before, 'discovery and retrieval must leave seeded native business state unchanged')
       t.diagnostic(`PROBE BASE-AGENT-001 ${phase}: modern and legacy MCP -> deterministic private prompt lists, all registered jobs retrievable, unknown prompt refused; six transport acceptance points and undeclared-family conformance passed`)
       await c.adopt(document, { paused: true })
       await refused('agents_paused', { empty: true })
