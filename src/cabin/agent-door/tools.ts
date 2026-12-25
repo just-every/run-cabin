@@ -96,7 +96,7 @@ export function cabinTools(env: Bindings): ToolDefinition[] {
     async run(args, ctx) {
       const actor = await draftActor(env, ctx)
       await commandScope(env.DB, actor, draft.command, args)
-      // This door knows Pause itself. A preparation token also ends with a Stop, which is Cabin's own rule.
+      // This door knows Pause itself. A preparation token also ends with the link to the Business, which is Cabin's own rule.
       const keyId = 'keyId' in actor ? actor.keyId : undefined
       const guards = keyId ? [await plain(() => keyOpen(env, keyId))] : []
       const prepared = { id: ctx.agent.id, name: ctx.agent.name, label: ctx.actor.label }

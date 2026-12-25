@@ -8,7 +8,7 @@ If your assistant speaks MCP, give it a key. You need no Business account.
 2. Name the key and choose what it opens. **Look only** reads your records. **Look and work** also does the jobs of a rental month, such as closing a month or asking to refund a guest.
 3. Copy the key. It is shown once and never again.
 
-Your agent policy decides what it does by itself and what waits for you. Until you have a policy, money always waits. So does the first owner statement and the first automatic guest message: say yes to that one only, or let later ones go too. You take a lasting yes back under **Agents**. Other changes, such as prices and booking pages, happen at once. Pause applies to it too. To end it, choose **Stop** beside the key. Its next call is refused.
+Your agent policy decides what it does by itself and what waits for you. Until you have a policy, money always waits. So does the first owner statement and the first automatic guest message: say yes to that one only, or let later ones go too. You take a lasting yes back under **Agents**. Other changes, such as prices and booking pages, happen at once. Pause applies to it too. To end it, choose **Stop** beside the key. Its next call is refused. If this Cabin was linked to a Business and that link was ended, no key works here, whenever it was made.
 
 ## Create a token
 
@@ -44,11 +44,11 @@ In a Cabin linked to a Business you can turn off calendar files and payouts that
 
 ## When agents are paused or stopped
 
-Pause at `/agents` and a pause in your Business hold these tokens too, whenever they were made. All three commands answer 403 and say why, and nothing is saved. After Resume the same token works again. Your own preparation in the app goes on.
+**Pause** at `/agents` and **Stop all agent work** in your Business hold these tokens too, whenever they were made. All three commands answer 403 and say why, and nothing is saved. Both keep the link to your Business. After **Resume** in the same place the same token works again. Your own preparation in the app goes on.
 
-**Stop** in your Business ends every token made before it. **Let Cabin's AI go on** in the Inbox does not bring them back. If you still want a script of your own to work here, create a new token under **Agent access**.
+Ending the link between your Business and this Cabin is something else: it ends every token made before it for good. **Let Cabin's AI go on** in the Inbox is only for a link that was ended, and does not bring the tokens back. If you still want a script of your own to work here, create a new token under **Agent access**.
 
-A paused or stopped token can still read `/api/cabin/agent/context`. To end that too, revoke it.
+A token that is held or ended in these ways can still read `/api/cabin/agent/context`. To end that too, revoke it.
 
 ## Revoke a token
 

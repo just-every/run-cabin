@@ -8,14 +8,15 @@ import { mutate, RECORDS_CHANGED } from './storage'
 // same SQL again inside the commit.
 // A preparation token of an outside agent stands still for the same presses.
 // It asks keyOpen, and what keyOpen returns goes into its commit.
-/** 'here': Pause at /agents. 'business': the signed pause of this installation's Business. 'stopped': the link to the
- * Business was stopped. No Resume can come from there any more, so the owner goes on in the Inbox (inbox.ai.resume). */
+/** 'here': Pause at /agents. 'business': "Stop all agent work" in this installation's Business, a signed pause that keeps
+ * the link and ends with Resume there. 'stopped': the link to the Business was ended. No Resume can come from there any
+ * more, so the owner goes on in the Inbox (inbox.ai.resume). */
 export type AiHold = 'here' | 'business' | 'stopped'
 const tables = ['agent_door_state', 'bs_settings']
 /** One SQL expression: who holds Cabin's own AI now, or NULL. A policy that ran out or never came holds nothing. Neither
- * does another installation's policy, nor the last pause of a Business whose Stop the owner has ended here.
+ * does another installation's policy, nor the last pause of a Business whose link was ended, once the owner let the AI go on here.
  * With `key`, an ID of cb_agent_keys as SQL: who holds that preparation token. The owner's word for Cabin's own AI lets
- * no outside agent in, so a Stop ends for good every token made before it. One the owner makes afterwards works. */
+ * no outside agent in, so the end of the link ends every token made before it for good. One the owner makes afterwards works. */
 async function holdSql(env: Bindings, key?: Query): Promise<Query> {
  const found = (await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?)`).bind(...tables).all<{ name: string }>()).results.map(row => row.name)
  const door = found.includes(tables[0]), settings = found.includes(tables[1])
@@ -45,14 +46,14 @@ export async function mutateAi<T>(env: Bindings, actor: Actor, name: string, cha
 }
 const WHY: Record<AiHold, string> = {
  here: 'Agents are paused in this Cabin, so Cabin’s own AI is paused too. It goes on when the owner resumes agents under Agents.',
- business: 'Your Business paused its agents, so Cabin’s own AI is paused too. It goes on when agents are resumed there.',
- stopped: 'The link to your Business was stopped, so Cabin’s own AI stopped too. The owner can let it go on in the Inbox.',
+ business: '“Stop all agent work” is on in your Business, so Cabin’s own AI is paused too. It goes on after Resume there.',
+ stopped: 'The link to your Business was ended, so Cabin’s own AI stopped too. The owner can let it go on in the Inbox.',
 }
 export const aiHoldWhy = (hold: AiHold) => WHY[hold]
 const KEY_WHY: Record<AiHold, string> = {
  here: 'Agents are paused in this Cabin, so this token changes nothing here. It works again when the owner resumes agents under Agents.',
- business: 'The Business of this Cabin paused its agents, so this token changes nothing here. It works again when agents are resumed there.',
- stopped: 'The link to the Business was stopped after this token was made, so it changes nothing here any more. The owner can make a new one under Agent access.',
+ business: '“Stop all agent work” is on in the Business of this Cabin, so this token changes nothing here. It works again after Resume there.',
+ stopped: 'The link to the Business was ended after this token was made, so it changes nothing here any more. The owner can make a new one under Agent access.',
 }
 export const keyHoldWhy = (hold: AiHold) => KEY_WHY[hold]
 /** Who holds the preparation token whose ID this SQL names. For the owner's list. */

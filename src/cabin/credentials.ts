@@ -15,11 +15,11 @@ export async function principal(request:Request,env:Bindings,isAgent=false):Prom
  const op=session.operator,email=op.email.trim().toLowerCase()
  const actor=await memberActor(env.DB,op.id);need(actor,'Team access is not granted',403);await assertLive(env.DB,actor);return actor
 }
-/** `hold`: whether Pause or Stop holds the token's changes now. */
+/** `hold`: whether Pause or Stop holds the token's changes now. `over`: why `principal` no longer accepts it at all. */
 export async function agentKeys(env:Bindings,actor:Actor){
  if(actor.role!=='owner')return []
  const hold=await keyHoldSql(env,'a.id')
- return (await env.DB.prepare(`SELECT a.id,a.label,a.created_at AS createdAt,a.expires_at AS expiresAt,a.revoked_at AS revokedAt,(${hold.sql}) AS hold FROM cb_agent_keys a WHERE a.owner_id=? ORDER BY a.created_at DESC`).bind(...hold.params,actor.id).all<Record<string,unknown>&{hold:AiHold|null}>()).results
+ return (await env.DB.prepare(`SELECT a.id,a.label,a.created_at AS createdAt,a.expires_at AS expiresAt,a.revoked_at AS revokedAt,(${hold.sql}) AS hold,CASE WHEN a.expires_at<=? THEN 'expired' WHEN NOT EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=a.owner_id AND o.version=a.owner_version) THEN 'access' END AS over FROM cb_agent_keys a WHERE a.owner_id=? ORDER BY a.created_at DESC`).bind(...hold.params,Date.now(),actor.id).all<Record<string,unknown>&{hold:AiHold|null;over:'expired'|'access'|null}>()).results
 }
 export async function credentialCommand(request:Request,env:Bindings,actor:Actor,name:string,p:Record<string,unknown>){
  owner(actor);await assertLive(env.DB,actor);const a=authority(actor),at=Date.now(),id=newId()

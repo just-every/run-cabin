@@ -9,6 +9,7 @@ import { cabinTools } from './tools'
 import { agentDocs } from './docs'
 import { agentCatalogue, catalogueInstructions } from './catalogue'
 import { trust } from './trust'
+import { endWithLink, linkEnded, linkEndedLine } from './link-ended'
 import { aiHold } from '../ai-hold'
 import { ownAiLine } from '../ai-hold-ui'
 
@@ -26,7 +27,7 @@ export function cabinAgentOptions(original: Bindings): AgentDoorOptions {
   return { seed: 'cabin', name: 'Cabin', specialist: 'rental operations coordinator',
     db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env), people: cabinPeople(env),
     capabilities: ['tools', 'resources', 'prompts', 'policy', 'pause', 'audit', 'idempotency'],
-    tools: cabinTools(env), resources: cabinResources(env), prompts: cabinPrompts, notTools, limits,
+    ...endWithLink(env, { tools: cabinTools(env), resources: cabinResources(env) }), prompts: cabinPrompts, notTools, limits,
     // The owner makes a key at /agents/keys. "Look only" opens records and no tool that writes. "Look and work" opens
     // every job of a rental month; company policy decides which of them wait for a person.
     ownKeys: { look: ['records:read'], work: ['drafts:write', 'records:write', 'money:write'] },
@@ -53,6 +54,11 @@ export function cabinAgentDoor(env: Bindings) {
     if (path === '/agents' && request.method === 'GET' && response?.ok) {
       const headers = new Headers(response.headers), line = ownAiLine(await aiHold(runtimeBindings(env))); headers.delete('content-length')
       return new Response((await response.text()).replace(/<p data-agents-state>[^<]*<\/p>/, state => state + line), { status: response.status, headers })
+    }
+    // Nor does Base's page of the owner's keys know that they end with the link.
+    if (path === '/agents/keys' && request.method === 'GET' && response?.ok && await linkEnded(runtimeBindings(env))) {
+      const headers = new Headers(response.headers); headers.delete('content-length')
+      return new Response((await response.text()).replace(/<p class="lead">.*?<\/p>/s, lead => lead + linkEndedLine), { status: response.status, headers })
     }
     if (path !== '/mcp' || !response?.ok || !response.headers.get('content-type')?.includes('application/json')) return response
     // Discovery and initialize share the public registry projection, never fixture arguments.

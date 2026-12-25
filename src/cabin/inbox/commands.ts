@@ -63,7 +63,7 @@ export async function inboxCommand(env: Bindings, who: Actor, name: string, p: R
   if (name === 'inbox.ai.resume') {
    owner(c.actor); need(!c.actor.agent, 'Only the owner can let Cabin’s AI go on', 403)
    const stop = await c.db.prepare('SELECT token FROM bs_settings WHERE singleton=1 AND stopped=1').first<{ token: string }>()
-   need(stop, 'Your Business has not stopped this Cabin. Resume agents where they were paused.', 409)
+   need(stop, 'The link to your Business was not ended. Resume agents where they were paused.', 409)
    stored(c, p.revision).aiAfterStop = { stop: stop.token, by: who.email, at: c.now }; return { resumed: true }
   }
   if (name === 'inbox.ai.remove') { stored(c, p.revision).ai = null; return { removed: true } }

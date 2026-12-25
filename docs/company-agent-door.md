@@ -83,12 +83,14 @@ policy, approvals, Pause and audit apply to it as to any agent. Where no policy
 rule names `external` and lets it go, the first `cabin.statements.send` and the
 first `cabin.messages.schedule` that turns a message on wait for the owner, who
 can answer with a lasting yes. Stopping it, or a
-change of the owner's role or status, ends it on its next call. Backups leave
-these keys out.
+change of the owner's role or status, ends it on its next call. Once the link to a
+Business was ended, every call of such a key answers `business_link_ended`,
+whenever the key was made, while Cabin still has the settings of that link.
+Backups leave these keys out.
 
-**Pause and Stop hold Cabin's own AI too.** Pause at `/agents`, a pause in your
-Business and Stop in your Business all stand still what Cabin's AI does by itself:
-AI drafts, automatic guest replies, AI wording for stay recovery and the channel
+**Pause and Stop hold Cabin's own AI too.** Pause at `/agents`, **Stop all agent
+work** in your Business and the end of the link to your Business all stand still
+what Cabin's AI does by itself: AI drafts, automatic guest replies, AI wording for stay recovery and the channel
 browser agent. A policy that ran out is not a stop, and a Cabin without a
 Business follows its own Pause. While it is held:
 
@@ -103,13 +105,16 @@ Business follows its own Pause. While it is held:
 - Scheduled messages, templates, reminders and replies a person sends go on. They
   are your own rules and use no AI.
 
-After Resume, Cabin takes up each question once that nobody has answered. It
-checks the reply rule, the hours, the stay and the sources again. It does not ask
+**Stop all agent work** keeps the link and ends with **Resume** in the Business, as
+Pause at `/agents` ends with Resume there. After Resume, Cabin takes up each
+question once that nobody has answered. It checks the reply rule, the hours, the stay and the sources again. It does not ask
 the AI a second time about a question where it cannot know whether the first
-answer was paid for. A Business that pressed **Stop** can no longer resume this
-Cabin. The owner then presses **Let Cabin's AI go on** in the Inbox. That does not
-link the Business again and lets no outside agent in: a preparation token made
-before the Stop stays refused, at both doors. Pause at `/agents` still
+answer was paid for.
+
+A Business whose link to this Cabin was ended can no longer resume it. Only then
+does the owner press **Let Cabin's AI go on** in the Inbox. That does not link the
+Business again and lets no outside agent in: a preparation token made before the
+link was ended stays refused, at both doors. Pause at `/agents` still
 holds it afterwards.
 
 Imports are open in a Cabin linked to a Business. The owner turns them off and on
