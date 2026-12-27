@@ -7336,7 +7336,7 @@
       "executable": false
     },
     "tests/prepare-agent-month.mjs": {
-      "sha256": "a2f5c2c113e9a4253453e1aef801eb48feb067d6a2601a32c0c235c83a0626a4",
+      "sha256": "5469a699e3ff441a6599be12efca28c84758b98950115834f52980b47ebc26a3",
       "executable": false
     },
     "tests/pricing-browser.mjs": {
@@ -7448,7 +7448,7 @@
       "executable": false
     },
     "tests/replies.test.mjs": {
-      "sha256": "036909663b7a92df24a13c0c14f551c524771333ebb1551afca49171c39b4927",
+      "sha256": "332ee9e7d917f2b43fbc3216ba56ddf7917af3b401c739e9406337f456346af0",
       "executable": false
     },
     "tests/reports-support.mjs": {
