@@ -57,16 +57,49 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
   const sum = values => values.reduce((a, b) => a + b, 0)
   let shownValues
 
+  const details = panel.closest('details')
+  const summary = details?.querySelector(':scope > summary')
+  const status = document.createElement('span')
+  // Keep the visible status in the disclosure's accessible name.
+  status.setAttribute('aria-live', 'polite')
+  status.setAttribute('aria-atomic', 'true')
+  summary?.append(' ', status)
+
+  function homeAndDateEdits() {
+    return {
+      home: propertyId.value !== panel.dataset.amendmentPreview,
+      arrival: start.value !== start.defaultValue,
+      checkout: end.value !== end.defaultValue,
+    }
+  }
+
+  function showFoldedStatus({ home, arrival, checkout }) {
+    if (!summary) return
+    let text = ''
+    if (!details.open) {
+      const dates = arrival || checkout
+      if (home && dates) text = 'Unsaved home and date changes'
+      else if (home) text = 'Unsaved home change'
+      else if (dates) text = 'Unsaved date change'
+    }
+    if (status.textContent === text) return
+    status.className = text ? 'chip chip-wait' : ''
+    status.textContent = text
+  }
+  details?.addEventListener('toggle', () => showFoldedStatus(homeAndDateEdits()))
+
   function preview() {
     shownValues = fields.map(field => field.value)
+    const edits = homeAndDateEdits()
+    showFoldedStatus(edits)
     const lines = []
-    if (propertyId.value !== panel.dataset.amendmentPreview) lines.push('Different home. Check its dates and agreed terms.')
+    if (edits.home) lines.push('Different home. Check its dates and agreed terms.')
     const next = (end.valueAsNumber - start.valueAsNumber) / day
     if (!Number.isInteger(next) || next < 1) return show(panel, 'Choose a checkout after arrival to preview the change.')
-    if (start.value !== start.defaultValue) lines.push(`Arrival ${start.defaultValue} → ${start.value}.`)
-    if (end.value !== end.defaultValue) {
+    if (edits.arrival) lines.push(`Arrival ${start.defaultValue} → ${start.value}.`)
+    if (edits.checkout) {
       lines.push(`Checkout ${end.defaultValue} → ${end.value}.`)
-      if (start.value === start.defaultValue) {
+      if (!edits.arrival) {
         const later = next > count
         const first = later ? end.defaultValue : end.value
         const last = previousNight(later ? end.valueAsNumber : Date.parse(end.defaultValue))
