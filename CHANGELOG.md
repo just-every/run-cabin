@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.18 — 2026-12-27
+
+When the browser’s **Back** button restored a home or date change, folding **Amend guest, dates, home or price** could hide the unsaved edit. The folded summary now says **Unsaved home change**, **Unsaved date change** or **Unsaved home and date changes**. The label clears when you restore the saved home and dates. Nothing saves automatically. The booking stays unchanged until you save.
+
+Rely on the label only for home changes and edits to valid original **Arrival** and **Checkout** dates. It doesn’t flag guest or price edits.
+
+1. After **Back**, close the phone menu if needed and open the amendment even if there’s no label.
+2. Compare every field with the saved home and **Reservation terms and history**. Check all terms and amounts, including nights, last night, rent, fees, tax and total.
+3. Choose **Save exact amendment** only for an agreed change. To start over, choose **Discard unsaved edits** and reopen the stay to confirm the saved values.
+
+The preview doesn’t check availability or recalculate rates. Pet fees remain estimates. In **Direct bookings**, “Saved.” after a price preview means Cabin added one activity log entry. No price or stay was saved.
+
+No migrations or settings changes. Keep rer 0.2.282.
+
+**Returning to v0.1.17.** Save or discard all open edits before stopping the app. Use the signed v0.1.17 release with the same store, settings and rer 0.2.282. Restoring a backup would lose later work. Reopen the stay and check every field, term and amount manually after **Back**. The folded summary in v0.1.17 can hide unsaved home and date changes.
+
 ## 0.1.17 — 2026-12-27
 
 In v0.1.16, **Change preview · not saved** refreshed when the browser’s **Back** button restored edited dates. It now also refreshes when **Back** restores just the home, rent, fees or tax. Previously the preview could miss a home change or say “unchanged” beside an edited amount. Unsaved edits never change the booking.
