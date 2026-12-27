@@ -54,8 +54,11 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
   const count = (Date.parse(end.defaultValue) - Date.parse(start.defaultValue)) / day
   const priced = panel.dataset.priced === 'true'
   const sum = values => values.reduce((a, b) => a + b, 0)
+  let shownStart, shownEnd
 
   function preview() {
+    shownStart = start.value
+    shownEnd = end.value
     const lines = []
     if (propertyId.value !== panel.dataset.amendmentPreview) lines.push('Different home. Check its dates and agreed terms.')
     const next = (end.valueAsNumber - start.valueAsNumber) / day
@@ -92,5 +95,10 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
   }
   for (const field of [start, end, propertyId, ...amounts]) field.addEventListener('input', preview)
   form.addEventListener('reset', () => setTimeout(preview, 0))
+  // Back can restore dates without firing input, even on a fresh document.
+  // Let restoration finish before updating the live region if the dates changed.
+  window.addEventListener('pageshow', () => requestAnimationFrame(() => {
+    if (start.value !== shownStart || end.value !== shownEnd) preview()
+  }))
   preview()
 }
