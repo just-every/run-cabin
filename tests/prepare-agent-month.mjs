@@ -1,3 +1,5 @@
+import { homeDay } from './home-calendar.mjs'
+
 /** Conformance fixture: each round gets its own homes, paid stays and channel payout, made through the owner's and the guest's own HTTP doors. */
 export default async function prepare({ request, origin, cookie, phase: round }) {
   const phase = round.replaceAll(':', '-')
@@ -9,8 +11,12 @@ export default async function prepare({ request, origin, cookie, phase: round })
   }
   const command = async (name, input) => (await send('/api/cabin/command', { name, input }, { Cookie: cookie })).result
   const state = () => send('/api/cabin/state', undefined, { Cookie: cookie })
-  const address = name => [name, 'stay.example'].join('@'), zone = 'America/New_York'
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date()), day = days => new Date(Date.parse(today) + days * 86400000).toISOString().slice(0, 10)
+  const address = name => [name, 'stay.example'].join('@')
+  // Checkout rejects past arrivals, and an immediate return needs check-in to have passed.
+  // Give the whole round one local day, even if midnight falls during a checkout request.
+  const now = Date.now(), eastern = 'America/New_York'
+  const zone = homeDay(0, eastern, now) === homeDay(0, eastern, now + 2 * 3_600_000) ? eastern : 'Pacific/Honolulu'
+  const day = days => homeDay(days, zone, now)
   const home = async name => {
     const row = await command('property.save', { name: `${name} (${phase})`, ownerName: 'Morgan Reed', ownerEmail: address('synthetic-cabin-host'), commissionBps: 1500 })
     await command('ledger.configure', { propertyId: row.id, legalEntity: 'Synthetic trust' })

@@ -8,8 +8,10 @@ const day = n => homeDay(n, 'America/New_York')
 const mime = (id, question) => `From: Guest <guest@stay.example>\r\nTo: guests@stay.example\r\nSubject: Arrival\r\nMessage-ID: <${id}@stay.example>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${question}`
 
 test('MESSAGE-004: narrow property authority, sourced drafts, escalation and exact human sending', async () => {
+ // Hold the worker and fixture dates at New York noon, inside the saved reply window.
+ const now = '2026-12-31T17:00:00Z', day = n => homeDay(n, 'America/New_York', Date.parse(now))
  let question = 'checkin', confidence = 99, calls = 0
- const h = await harness({outbound: async request => {
+ const h = await harness({now, outbound: async request => {
   if(new URL(request.url).hostname !== 'api.anthropic.com') return new Response('unexpected',{status:599})
   calls++
   return Response.json({content:[{type:'text',text:JSON.stringify({reply:'A reply from the saved facts.', grounds:['check-in time'], needs_host:question==='other', note:question==='other'?'Unknown amenity requires a person.':'',topic:question,confidence,instruction_id:null})}]})
@@ -41,7 +43,7 @@ test('MESSAGE-004: narrow property authority, sourced drafts, escalation and exa
   assert.equal(draft.control.automatic,undefined)
   // A deadline passes without approval; Cron escalates and never sends the draft.
   const stored=JSON.parse((await h.db.prepare("SELECT data FROM cb_records WHERE id=?").bind(draft.id).first()).data)
-  stored.control.dueAt=new Date(Date.now()-60000).toISOString()
+  stored.control.dueAt=new Date(Date.parse(now)-60000).toISOString()
   await h.db.prepare('UPDATE cb_records SET data=? WHERE id=?').bind(JSON.stringify(stored),draft.id).run()
   await h.mf.getWorker().then(w=>w.scheduled({cron:'*/5 * * * *'}))
   s=await h.accessState();assert.equal(s.messages.find(m=>m.id===draft.id).status,'draft');assert.ok(s.messages.find(m=>m.id===draft.id).control.escalatedAt)
