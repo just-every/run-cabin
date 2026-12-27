@@ -49,16 +49,16 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
   const { form } = panel
   const { start, end, propertyId, rentDollars, feesDollars, taxDollars } = form.elements
   const amounts = [rentDollars, feesDollars, taxDollars]
+  const fields = [start, end, propertyId, ...amounts]
   const labels = ['Rent', 'Fees', 'Tax']
   const original = amounts.map(input => cents(input.defaultValue))
   const count = (Date.parse(end.defaultValue) - Date.parse(start.defaultValue)) / day
   const priced = panel.dataset.priced === 'true'
   const sum = values => values.reduce((a, b) => a + b, 0)
-  let shownStart, shownEnd
+  let shownValues
 
   function preview() {
-    shownStart = start.value
-    shownEnd = end.value
+    shownValues = fields.map(field => field.value)
     const lines = []
     if (propertyId.value !== panel.dataset.amendmentPreview) lines.push('Different home. Check its dates and agreed terms.')
     const next = (end.valueAsNumber - start.valueAsNumber) / day
@@ -93,12 +93,12 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
     }
     show(panel, ...lines)
   }
-  for (const field of [start, end, propertyId, ...amounts]) field.addEventListener('input', preview)
+  for (const field of fields) field.addEventListener('input', preview)
   form.addEventListener('reset', () => setTimeout(preview, 0))
-  // Back can restore dates without firing input, even on a fresh document.
-  // Let restoration finish before updating the live region if the dates changed.
+  // Back can restore fields without firing input, even on a fresh document.
+  // Wait for restoration and avoid announcing an unchanged preview again.
   window.addEventListener('pageshow', () => requestAnimationFrame(() => {
-    if (start.value !== shownStart || end.value !== shownEnd) preview()
+    if (fields.some((field, i) => field.value !== shownValues[i])) preview()
   }))
   preview()
 }
