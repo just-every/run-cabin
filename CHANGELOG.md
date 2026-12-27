@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.16 — 2026-12-27
+
+When you change a stay's dates without saving, open another page and return with the browser's Back button, **Change preview** now counts the nights from the dates on screen. Until now it could show an old night count and an old last night beside your changed dates.
+
+- **Only the preview was wrong.** It never changes the saved stay. The dates and amounts you type are proposed until you choose **Save exact amendment**.
+- **After Back,** open **Amend guest, dates, home or price** again if it is closed. On a phone the menu can also come back open: close it first. Compare **Arrival** and **Checkout** with the number of nights and the last night. **Discard unsaved edits** brings the saved values back.
+- **Still check by hand:** if you changed only the home, rent, fees or tax, the preview can say "unchanged" after Back while the field shows your edit. Read the fields themselves, or discard and enter the change again.
+- **"Saved." after a price preview** in **Direct bookings** does not mean that a price or a stay was saved. The preview adds one entry to the activity log. This is the same as before.
+- Pet amounts remain estimates.
+
+Two test fixtures now stay within one local day when the checks run near midnight. This does not change the app.
+
+No new migrations. Keep rer 0.2.282 and existing installation settings.
+
+**Returning to v0.1.15.** First save or discard every open edit, because unsaved edits exist only in the browser. Stop the app, then use the v0.1.15 source with the same stores and settings. No data change is needed. **It brings the fault back:** after Back, count the nights yourself from **Arrival** and **Checkout**, or discard the edit. Do not import the backup for an ordinary return, because that loses later work.
+
 ## 0.1.15 — 2026-12-27
 
 Keep saved nights, rates, fees and tax visible alongside unsaved departure and Direct previews. Optional pet estimates remain previews.
