@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.15 — 2026-12-27
+
+Keep saved nights, rates, fees and tax visible alongside unsaved departure and Direct previews. Optional pet estimates remain previews.
+
+No new migrations. Keep rer 0.2.282 and existing installation settings.
+
 ## 0.1.14 — 2026-12-25
 
 Pausing agents now also holds the preparation tokens you made for your own scripts. Until now a script could go on preparing drafts while agents were paused. A date is no longer masked because a door code has the digits of its year.
