@@ -65,6 +65,11 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
   status.setAttribute('aria-atomic', 'true')
   summary?.append(' ', status)
 
+  // Back may already have restored a proposal. Look up the saved option by ID.
+  const currentHome = [...propertyId.options].find(option =>
+    option.value && option.value === panel.dataset.amendmentPreview
+  )?.label
+
   function homeAndDateEdits() {
     return {
       home: propertyId.value !== panel.dataset.amendmentPreview,
@@ -93,9 +98,15 @@ for (const panel of document.querySelectorAll('[data-amendment-preview]')) {
     const edits = homeAndDateEdits()
     showFoldedStatus(edits)
     const lines = []
-    if (edits.home) lines.push('Different home. Check its dates and agreed terms.')
+    if (currentHome) lines.push(`${edits.home ? 'Current home' : 'Home unchanged'} · ${currentHome}`)
+    else lines.push('Current home not listed.')
+    if (edits.home) {
+      const proposedHome = propertyId.selectedOptions[0]
+      if (proposedHome?.value) lines.push(`Proposed home · ${proposedHome.label}`, 'Check its dates and agreed terms.')
+      else lines.push('Choose a home to compare.')
+    }
     const next = (end.valueAsNumber - start.valueAsNumber) / day
-    if (!Number.isInteger(next) || next < 1) return show(panel, 'Choose a checkout after arrival to preview the change.')
+    if (!Number.isInteger(next) || next < 1) return show(panel, ...lines, 'Choose a checkout after arrival to preview the change.')
     if (edits.arrival) lines.push(`Arrival ${start.defaultValue} → ${start.value}.`)
     if (edits.checkout) {
       lines.push(`Checkout ${end.defaultValue} → ${end.value}.`)
