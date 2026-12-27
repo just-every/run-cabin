@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.17 — 2026-12-27
+
+In v0.1.16, **Change preview · not saved** refreshed when the browser’s **Back** button restored edited dates. It now also refreshes when **Back** restores just the home, rent, fees or tax. Previously the preview could miss a home change or say “unchanged” beside an edited amount. Unsaved edits never change the booking.
+
+1. After **Back**, close the phone menu if it’s open and reopen **Amend guest, dates, home or price** if needed.
+2. Compare the fields with the saved home and **Reservation terms and history**. Look for **Different home** if you switched homes. For price edits, check each amount and the proposed total. Check the nights and last night against **Arrival** and **Checkout**.
+3. To start over, choose **Discard unsaved edits** and reopen the stay. Confirm the saved values are back. Use **Save exact amendment** only for an agreed change.
+
+The preview doesn’t check availability or recalculate rates. Pet fees remain estimates. In **Direct bookings**, “Saved.” after a price preview means Cabin added one activity log entry. No price or stay was saved.
+
+No migrations or settings changes. Keep rer 0.2.282.
+
+**Returning to v0.1.16.** Save or discard all open edits before stopping the app. Use the v0.1.16 source with the same store, settings and rer 0.2.282. No data change is needed. Restoring a backup would lose later work. After **Back**, check every field manually against the saved terms, including dates, home, rent, fees and tax. The preview can miss home or price edits again.
+
 ## 0.1.16 — 2026-12-27
 
 When you change a stay's dates without saving, open another page and return with the browser's Back button, **Change preview** now counts the nights from the dates on screen. Until now it could show an old night count and an old last night beside your changed dates.
