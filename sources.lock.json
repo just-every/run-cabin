@@ -296,7 +296,7 @@
       "executable": false
     },
     "docs/native-pricing.md": {
-      "sha256": "942b916d1bdbc4bd89844d6a06d7f0c613059f341a44829ce743596ef451bc21",
+      "sha256": "46ab07995b7e5ba858f2ce73787a46b270291e2304cabc099d5e608a14172721",
       "executable": false
     },
     "docs/owner-blocks.md": {
@@ -1101,6 +1101,10 @@
     },
     "public/site/theme.css": {
       "sha256": "510e78dc6345a81d270aec878b4ebdd576d7b983564ad2330ca05c98655bf228",
+      "executable": false
+    },
+    "public/stay-preview.js": {
+      "sha256": "0e8a1a8ecab4d1ba22ad77d6fdd157eb3c09e16499ea316ebfa98138776a09cb",
       "executable": false
     },
     "README.md": {
@@ -3379,6 +3383,10 @@
       "sha256": "567774e768983accdf638ce5825cce6c9d7d2d5e3ba9f73418ec23f245da2847",
       "executable": false
     },
+    "src/cabin/pricing/quote-summary.ts": {
+      "sha256": "def56a4b36d31267bb5deabf3acd1cea713709b461afef794d2a4991f6c18401",
+      "executable": false
+    },
     "src/cabin/pricing/source.ts": {
       "sha256": "7a68f6ee55d898277ff9a2ad1be0a2c1c884e789d0ade5230f6b1fcdecd39943",
       "executable": false
@@ -3388,7 +3396,7 @@
       "executable": false
     },
     "src/cabin/pricing/ui.ts": {
-      "sha256": "babfc8b808b01cf85684b6764a0c1feacc2c5e480d053557988671353714331d",
+      "sha256": "a5c7de99f06016e2c07597e1c104e6628daafa1edc5ec55f485ffd410468da45",
       "executable": false
     },
     "src/cabin/privacy.ts": {
@@ -3728,7 +3736,7 @@
       "executable": false
     },
     "src/cabin/reservations/quotes-ui.ts": {
-      "sha256": "dafe81a9c68f3dd135bc9423a59e79bd80088bec66b1f4eb6964943cf60ce185",
+      "sha256": "1d113da0990bfe9c6e8b5e3bc54ad9cef018686a5eb8e06a5c952012868d08a3",
       "executable": false
     },
     "src/cabin/reservations/quotes.ts": {
@@ -3752,7 +3760,7 @@
       "executable": false
     },
     "src/cabin/reservations/ui.ts": {
-      "sha256": "b3033f42dcfd3d5bf4356e6e507b79edb8edca855393fbff07f6584095ced8fa",
+      "sha256": "168361d5df76c3e56740fb13c7487e8df4bcf50720e02676bcee000d97309692",
       "executable": false
     },
     "src/cabin/seal.ts": {
@@ -3852,7 +3860,7 @@
       "executable": false
     },
     "src/cabin/ui/calendar-detail.ts": {
-      "sha256": "1f83afd1822e28130a90cc120beb60cc0e2ae651f9556764e195bcb6c15e2a4b",
+      "sha256": "88e236ddb8a7d5f36d6d3470dcc629e577189cfeeddfa03c5f7687dabac710c3",
       "executable": false
     },
     "src/cabin/ui/calendar-grid.ts": {
@@ -3884,7 +3892,7 @@
       "executable": false
     },
     "src/cabin/ui/direct.ts": {
-      "sha256": "208233b2358cdcea7ba3991779b74cae63e46541fa1f320a83961e4301dbf546",
+      "sha256": "00f1b3048a07865bf255a734d183cf1e7eeb0295afb3dc6775f0d2e163e59c6e",
       "executable": false
     },
     "src/cabin/ui/fit.ts": {
@@ -6904,7 +6912,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "2f1ed4ae82f80ce3d0bea25aa4a16f9e32d59b36e2dc10aae17ef7afcbd9249f",
+      "sha256": "cc3842b5885a4c177d02c0babf44556c5a27163eea49b4bf60d03d4191d45d85",
       "executable": false
     },
     "tests/ach-probe.mjs": {
@@ -7384,7 +7392,7 @@
       "executable": false
     },
     "tests/quotes-browser.test.mjs": {
-      "sha256": "bae273da7d871f760ec8f37e958da2418b94ebc8ce05d3ce743f9f2d73fbef6e",
+      "sha256": "95712e97c58b538fce071ab7f0496492d402232b766f3bfa7934b7e97f997bba",
       "executable": false
     },
     "tests/quotes-support.mjs": {
@@ -7465,6 +7473,10 @@
     },
     "tests/site/site.test.mjs": {
       "sha256": "b733524cb6c06c3ae949d5270e82f486b248ca2def80ef56475a27e657e15d79",
+      "executable": false
+    },
+    "tests/stay-preview.mjs": {
+      "sha256": "154b66df827d2ee4287d66a3d77971e94ba992fb557e1c0192601e7d0a88826d",
       "executable": false
     },
     "tests/stripe-edge.mjs": {

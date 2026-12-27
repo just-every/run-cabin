@@ -60,6 +60,11 @@ test('native pricing settings and channel previews explain fees, direct discount
  const {pricingBrowserJourney}=await import('./pricing-browser.mjs');await pricingBrowserJourney()
 })
 
+test('RES-004: compare a saved stay, an adjacent seasonal preview and a draft departure without replacing terms', async () => {
+ const { stayPreviewJourney } = await import('./stay-preview.mjs')
+ await stayPreviewJourney()
+})
+
 test('the nightly rate planner uploads, fits desktop and phone layouts, and publishes', {timeout:120000}, async () => {
  const {harness}=await import('./harness.mjs')
  const {pricingHome}=await import('./pricing-support.mjs')

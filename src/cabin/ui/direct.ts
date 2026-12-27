@@ -1,5 +1,6 @@
 import { nightlyRatePlanner } from '../pricing/planner-ui'
 import { pricingSettings,pricingPreview,priceDetails } from '../pricing/ui'
+import { quoteNights, petTerms } from '../pricing/quote-summary'
 import { chargebackLink,chargebackPanel,type ChargebackForm } from '../direct/chargeback-ui'
 import { canReadChargebacks,disputeStay,type ChargebackCase } from '../direct/chargebacks'
 import { collectionPanel,manualReceiptPanel } from '../direct/collection-ui'
@@ -88,14 +89,18 @@ function homeSettings(state: any, property: any, plannerSaved: boolean) {
 
 function quote(stay: any) {
   const q = stay.quote
-  return `<details><summary>Quoted total ${h(money(q.totalCents))} · ${h(q.nights)} nights</summary><ul>${[
-    line('Rent', `${q.nights} nights${q.pricing?' at saved rates':q.nightlyRates?' at dated rates':' × '+money(q.nightlyCents)} = ${money(q.rentCents)}`),
+  const length = `${q.nights} ${q.nights === 1 ? 'night' : 'nights'}`
+  const basis = q.pricing ? ' at saved rates' : q.nightlyRates ? ' at dated rates'
+    : q.nights * q.nightlyCents === q.rentCents ? ' × ' + money(q.nightlyCents) : ''
+  return `<details><summary>Quoted total ${h(money(q.totalCents))} · ${h(length)} · ${h(q.start)} → ${h(q.end)} (checkout)</summary>
+    <h4>Original quote</h4>${quoteNights(q)}<ul>${[
+    line('Rent', `${length}${basis} = ${money(q.rentCents)}`),
     line('Cleaning', money(q.cleaningCents)),
     line('Extra guests', money(q.extraGuestCents)),
     ...q.taxes.map((tax: any) => line(`${tax.label} (${rate(tax.bps)})`, money(tax.amountCents))),
     line('Booking total', money(q.totalCents)),
     line('Separate damage deposit authorization', money(q.depositCents)),
-  ].join('')}</ul>${q.pricing?priceDetails(q.pricing):''}</details>`
+  ].join('')}</ul>${petTerms}${q.pricing?priceDetails(q.pricing):''}</details>`
 }
 
 /** A hold the clock leaves alone says so, with the date the card processor ends it. */

@@ -65,6 +65,27 @@ unsupported provider combinations, externally booked reservation provenance and
 actual commission and payout reconciliation require the authorized provider
 accounts. PRICE-002 remains partial until those original outcomes are proven.
 
+## Compare a saved stay with new dates
+
+Open **Reservations → Saved reservations** and select the stay. Check the
+arrival, checkout and agreed amounts in **Reservation terms and history**.
+The original direct quote keeps its own dates and prices. Each retained
+version in **Guest quotes** also shows its own dates and guest count. A
+combined fee on an older record does not establish a pet charge or permission
+to bring a pet.
+
+In **Direct bookings → Channel price preview**, choose **Direct** and enter
+the new dates and guest count. Add the final nightly prices, cleaning and
+extra guests, then the listed taxes. Checkout day adds no night. **Estimate
+an optional pet fee** tries one amount per stay before tax. Each tax rounds
+on the new subtotal. Clear the amount to remove the estimate. It stays in
+the browser and never becomes a saved fee, quote or reservation term.
+
+To try a different departure for the saved stay, open **Amend guest, dates,
+home or price** and edit **Checkout**. **Change preview** compares dates and
+entered amounts. It does not check availability, reprice nights or move a
+turnover. Choose **Discard unsaved edits** to restore the saved values.
+
 ## Compare rates across channels
 
 In **Direct bookings**, open **Compare rates across channels** and choose a home
