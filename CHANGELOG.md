@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.19 — 2027-01-02
+
+In the **Amend guest, dates, home or price** form on a stay, **Change preview · not saved** now names the current home and the proposed home in full. You can compare them before you save. Both names stay visible while the dates need correcting. If you haven’t picked a different home, the preview says **Home unchanged** and names it.
+
+**Check by hand first**
+
+- The comparison is for display only. It doesn’t check availability, recalculate prices or move a turnover. Review the dates, guest and every agreed term and amount yourself.
+- Two homes with the same name still look the same. **Current home** is the home that was saved when the page loaded, so reload the stay before comparing. If you see **Current home not listed**, find out why before saving.
+- **A guest may still be waiting for a reply.** When email is suppressed, as in development mode, the Inbox can show a guest’s message as answered although nothing was sent. Open the thread and look for **Not sent: development mode sends no email**. Confirm delivery separately with the guest or your mail provider. This release doesn’t change that.
+
+**Compare before saving**
+
+1. Open the stay, then open **Amend guest, dates, home or price** and choose the new **Home**.
+2. Read **Current home** and **Proposed home** in the preview. Compare the other fields with **Reservation terms and history**, including nights, last night, rent, fees, tax and total.
+3. Choose **Save exact amendment** only for an agreed change. Otherwise choose **Discard unsaved edits** and reopen the stay to confirm the saved values.
+
+No migrations or settings changes. Keep rer 0.2.282.
+
+**Returning to v0.1.18.** Save or discard all open edits, then stop the app. Use the signed v0.1.18 release with its own lockfile, the same store and settings, and rer 0.2.282. There is no migration to undo. Don’t restore a backup or repeat earlier work. A restore would lose later work, and repeating work could apply it twice. Reopen the stay and check the home, dates and every term by hand. In v0.1.18 the preview says **Different home** without naming either home, and says nothing about the home while the dates are invalid.
+
 ## 0.1.18 — 2026-12-27
 
 When the browser’s **Back** button restored a home or date change, folding **Amend guest, dates, home or price** could hide the unsaved edit. The folded summary now says **Unsaved home change**, **Unsaved date change** or **Unsaved home and date changes**. The label clears when you restore the saved home and dates. Nothing saves automatically. The booking stays unchanged until you save.
